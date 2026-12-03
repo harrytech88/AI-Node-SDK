@@ -514,8 +514,11 @@ outbox with timeout and bounded retries. Delivery is at-least-once; use
   mutated, and `FAILED -> RUNNING` is allowed only through the explicit retry
   policy (`runtime.retry_mode`).
 - `NodeContext.scoped_correlation_id(external_id)` namespaces an external
-  thread/subject id by execution. The event producer must send back the scoped
-  value.
+  thread/subject id by execution. The sample Nodes pass `correlation_namespace`
+  to the mock MCP/workspace, which stores and returns the scoped value on reply.
+- Release images are supply-chain pinned: Docker base images and external Compose
+  images use `@sha256:` digests, and the runtime image installs from the frozen
+  `uv.lock` via `uv sync --frozen`.
 - Structured LLM output defaults to `json_object`; set
   `DW_LLM__STRUCTURED_MODE=json_schema` to send a JSON Schema to compatible
   providers.
@@ -653,11 +656,26 @@ uses both styles.
 ### 5.3 Resources
 
 `resources/<capability>/manifest.yaml` declares Instruction, Prompt, Template,
-Schema and Sample resources with explicit immutable versions. Resolution
-precedence is runtime override → package resource → declared default (the sample
-always pins an explicit version). Missing resources/versions raise
+Schema and Sample resources with explicit immutable versions and a required
+`sha256` content hash. Resolution precedence is runtime override → package
+resource → declared default (the sample always pins an explicit version).
+Missing resources/versions, hash mismatches and invalid JSON Schemas raise
 `RESOURCE_ERROR`; paths cannot escape the capability directory; cross-DW
 resolution is impossible because each deployment loads one package.
+
+Graphs can pin JSON Schema resources:
+
+```python
+GraphSpec(
+    graph_id="document-review",
+    builder=build_document_review,
+    output_schema_resource=ResourceRef(
+        "document-review", "schemas/review_output", "1.0"
+    ),
+)
+```
+
+The schema is validated after Pydantic input/output validation.
 
 Runtime overrides:
 
@@ -752,7 +770,7 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
 
 ## 9. Verification snapshot
 
-- `166 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
+- `173 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
 - Ruff: pass; mypy: pass.
 - Docker smoke: Postgres checkpointer, mock LLM/MCP/workspace/DB/KB, AI Node Service.
 - E2E verified: document review, HITL, chat resume, email resume, product advisor

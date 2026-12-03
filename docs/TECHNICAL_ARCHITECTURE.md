@@ -402,7 +402,7 @@ resources/
 
 ### 11.2 Manifest and resource versioning
 
-The manifest is the metadata contract. Resource identity, version, and content are separate. Published resource versions are immutable; a content change creates a new version. Versions are independent of the DW package version. Resource references should pin an explicit version; where an unpinned default is allowed, it must be explicit in the manifest rather than guessed by the resolver.
+The manifest is the metadata contract. Resource identity, version, content hash, and schema are separate. Every resource declares a `sha256`; published resource versions are immutable, so a content change must update the hash and create a new version. GraphSpec may pin Schema resources for input/output validation. Versions are independent of the DW package version. Resource references should pin an explicit version; where an unpinned default is allowed, it must be explicit in the manifest rather than guessed by the resolver.
 
 Example:
 
@@ -415,14 +415,17 @@ metadata:
 resources:
   instruction:
     path: instructions/v1.2.md
+    sha256: "<64 lowercase hex characters>"
     version: "1.2"
   prompts:
     system:
       path: prompts/system/v2.0.md
+      sha256: "<64 lowercase hex characters>"
       version: "2.0"
   schemas:
     output:
       path: schemas/output/v1.0.json
+      sha256: "<64 lowercase hex characters>"
       version: "1.0"
 ```
 
