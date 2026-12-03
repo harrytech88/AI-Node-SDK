@@ -465,7 +465,11 @@ Debugger calls can use `AI_API_TOKEN` when API auth is enabled.
   terminal replay after an ambiguous Flowable ACK. This is business data; use
   only where retention policy permits.
 - Recovery reconciliation fails waiting executions whose checkpoint is missing
-  (`CHECKPOINT_MISSING`); orphan checkpoint cleanup remains a future task.
+  (`CHECKPOINT_MISSING`). Orphan checkpoint cleanup is opt-in:
+  `DW_RUNTIME__ORPHAN_CHECKPOINT_CLEANUP_ENABLED=true` with
+  `DW_RUNTIME__ORPHAN_CHECKPOINT_RETENTION_SECONDS` (default 86400). It only
+  deletes checkpoints with no ledger record, past retention; the ledger is
+  re-checked immediately before deletion.
 
 CLI:
 
@@ -678,7 +682,7 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
 
 ## 9. Verification snapshot
 
-- `131 passed, 11 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
+- `134 passed, 11 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
 - Ruff: pass; mypy: pass.
 - Docker smoke: Postgres checkpointer, mock LLM/MCP/workspace/DB/KB, AI Node Service.
 - E2E verified: document review, HITL, chat resume, email resume, product advisor

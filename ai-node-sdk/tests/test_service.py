@@ -116,11 +116,20 @@ class _BrokenCheckpoint:
 
 
 class _OrphanCheckpoint:
-    async def alist(self, config, *, limit=None):
-        class _Tuple:
-            config = {"configurable": {"thread_id": "orphan-thread"}}
+    def __init__(self, *, timestamp: str = "2020-01-01T00:00:00+00:00") -> None:
+        self.timestamp = timestamp
+        self.deleted: list[str] = []
 
-        yield _Tuple()
+    async def alist(self, config, *, limit=None):
+        from types import SimpleNamespace
+
+        yield SimpleNamespace(
+            config={"configurable": {"thread_id": "orphan-thread"}},
+            checkpoint={"ts": self.timestamp},
+        )
+
+    async def adelete_thread(self, thread_id: str) -> None:
+        self.deleted.append(thread_id)
 
 
 async def _waiting_execution(store, execution_id: str) -> None:
@@ -208,3 +217,58 @@ async def test_orphan_checkpoint_scan_is_read_only():
     assert await worker.scan_orphan_checkpoints() == 1
     # No ledger record is created or mutated by detection.
     assert await store.get_execution("orphan-thread") is None
+
+
+async def test_orphan_checkpoint_cleanup_requires_explicit_enable():
+    store = MemoryExecutionStore()
+    await store.initialize()
+    checkpointer = _OrphanCheckpoint()
+    configured = settings()
+    configured.runtime.orphan_checkpoint_retention_seconds = 0
+    worker = RecoveryWorker(
+        settings=configured,
+        store=store,
+        ingress=None,  # type: ignore[arg-type]
+        telemetry=Telemetry(enabled=False),
+        checkpointer=checkpointer,
+    )
+    assert await worker.cleanup_orphan_checkpoints() == 0
+    assert checkpointer.deleted == []
+
+
+async def test_orphan_checkpoint_cleanup_deletes_old_orphans():
+    store = MemoryExecutionStore()
+    await store.initialize()
+    checkpointer = _OrphanCheckpoint()
+    configured = settings()
+    configured.runtime.orphan_checkpoint_cleanup_enabled = True
+    configured.runtime.orphan_checkpoint_retention_seconds = 0
+    worker = RecoveryWorker(
+        settings=configured,
+        store=store,
+        ingress=None,  # type: ignore[arg-type]
+        telemetry=Telemetry(enabled=False),
+        checkpointer=checkpointer,
+    )
+    assert await worker.cleanup_orphan_checkpoints() == 1
+    assert checkpointer.deleted == ["orphan-thread"]
+
+
+async def test_orphan_checkpoint_cleanup_respects_retention():
+    store = MemoryExecutionStore()
+    await store.initialize()
+    from datetime import UTC, datetime
+
+    checkpointer = _OrphanCheckpoint(timestamp=datetime.now(UTC).isoformat())
+    configured = settings()
+    configured.runtime.orphan_checkpoint_cleanup_enabled = True
+    configured.runtime.orphan_checkpoint_retention_seconds = 3600
+    worker = RecoveryWorker(
+        settings=configured,
+        store=store,
+        ingress=None,  # type: ignore[arg-type]
+        telemetry=Telemetry(enabled=False),
+        checkpointer=checkpointer,
+    )
+    assert await worker.cleanup_orphan_checkpoints() == 0
+    assert checkpointer.deleted == []

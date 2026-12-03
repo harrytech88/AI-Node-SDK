@@ -51,6 +51,8 @@ class RuntimeSettings(_Model):
     cancel_poll_seconds: float = Field(default=1.0, gt=0)
     output_replay_mode: Literal["none", "ledger"] = "none"
     orphan_checkpoint_scan_limit: int = Field(default=100, ge=0, le=1000)
+    orphan_checkpoint_cleanup_enabled: bool = False
+    orphan_checkpoint_retention_seconds: float = Field(default=86400.0, ge=0)
     resource_overrides: dict[str, str] = Field(default_factory=dict)
 
     @field_validator("per_graph_concurrency")
