@@ -27,7 +27,7 @@ Mục đích của file này là theo dõi các khoản nợ kỹ thuật một 
 - **TD-30 (Partial):** xoá `BoundedExecutor`; còn một số state helper/status chưa dùng.
 - **Bug fix:** `DW_TEST_POSTGRES_DSN` không còn bị ConfigLoader hiểu nhầm thành config key.
 
-Test hiện tại: `173 passed, 21 skipped` mặc định; `194 passed` khi chạy với Postgres DSN.
+Test hiện tại: `174 passed, 21 skipped` mặc định; `195 passed` khi chạy với Postgres DSN.
 
 ## Phase 1 — Implementation progress (2026-12-03)
 
@@ -37,7 +37,7 @@ Test hiện tại: `173 passed, 21 skipped` mặc định; `194 passed` khi ch�
 - **TD-07 (Done):** compatibility fingerprint includes graph IDs, resource content, config hash.
 - **TD-08 (Done):** `runtime.output_replay_mode=ledger` replays final output from the ledger.
 - **TD-02 (Done):** cancellation poller observes DB cancellation across replicas; attempt ID/status fences terminal writes; `NodeContext.call_tool` checks cancellation and uses a stable execution/node/operation idempotency key.
-- **Tests:** `173 passed, 21 skipped` mặc định; `194 passed` với Postgres DSN.
+- **Tests:** `174 passed, 21 skipped` mặc định; `195 passed` với Postgres DSN.
 - **All-in-one:** đã chạy lại; 10 service healthy, Flowable suspend/resume `attempt_count=2`, chat/order-support pass sau khi thêm advisory lock cho LangGraph checkpoint setup.
 
 ## Phase 2 — Implementation progress (2026-12-03)
@@ -49,7 +49,7 @@ Test hiện tại: `173 passed, 21 skipped` mặc định; `194 passed` khi ch�
 - **TD-17 (Done):** HTTP + DB query tracing, W3C `traceparent` extraction, `/metrics`, Prometheus alert rules and a Grafana dashboard under `deploy/observability/`.
 - **TD-18 (Done):** previous event secrets accepted for rotation; key-id/secret provider remains future.
 - **TD-28 (Done):** readiness + startup cleanup (Phase 0).
-- **Tests:** `173 passed, 21 skipped` mặc định; `194 passed` với Postgres DSN.
+- **Tests:** `174 passed, 21 skipped` mặc định; `195 passed` với Postgres DSN.
 
 ## Phase 3 — API & execution contract hardening (2026-12-03)
 
@@ -60,7 +60,7 @@ Test hiện tại: `173 passed, 21 skipped` mặc định; `194 passed` khi ch�
 - **TD-32 (Partial):** `NodeContext.scoped_correlation_id(external_id)` namespaces by execution; samples keep external ids for demo compatibility.
 - **TD-10 (Done):** Flowable protocol matrix tests + unlock on cancellation/shutdown drain timeout.
 - **TD-13 (Done):** `llm.structured_mode=json_schema` passes JSON Schema to the provider; output still Pydantic-validated.
-- **Tests:** `173 passed, 21 skipped` mặc định; `194 passed` với Postgres DSN.
+- **Tests:** `174 passed, 21 skipped` mặc định; `195 passed` với Postgres DSN.
 
 ## Phase 4 — Real integrations and callback completion (2026-12-03)
 
@@ -68,14 +68,21 @@ Test hiện tại: `173 passed, 21 skipped` mặc định; `194 passed` khi ch�
 - **TD-12 (Done):** `mcp.transport=mcp_streamable_http` JSON-RPC client with initialize/session, JSON/SSE responses, and declared-tool `tools/call`.
 - **TD-19 (Done):** async webhook delivery through the durable outbox with allowlist, timeout and bounded retries.
 - **TD-32 (Partial):** execution-scoped correlation helper remains available; sample/mock adoption still future.
-- **Tests:** `173 passed, 21 skipped` mặc định; `194 passed` với Postgres DSN.
+- **Tests:** `174 passed, 21 skipped` mặc định; `195 passed` với Postgres DSN.
 
 ## Phase 5 — Release readiness (2026-12-03)
 
 - **TD-25 (Done):** Docker base images and Compose external images pinned by digest; runtime image installs from the frozen `uv.lock`.
 - **TD-27 (Done):** resource manifests require `sha256`; GraphSpec can pin input/output JSON Schema resources, validated on every invocation.
 - **TD-32 (Done):** sample Nodes pass `correlation_namespace`; mock MCP/workspace store and reply with execution-scoped correlation IDs.
-- **Tests:** `173 passed, 21 skipped` mặc định; `194 passed` với Postgres DSN.
+- **Tests:** `174 passed, 21 skipped` mặc định; `195 passed` với Postgres DSN.
+
+## Phase 6 — Developer experience and operations (2026-12-03)
+
+- **TD-24 (Done):** generated Python API reference, OpenAPI snapshot, CI freshness check, `CONTRIBUTING.md` and proprietary `LICENSE`.
+- **TD-21 (Done):** nightly GitHub Actions workflow runs HA, pod-kill/DB-restart, chaos load and Flowable demo.
+- **TD-31 (Partial):** mock workspace can persist chat/email/deliveries to `WORKSPACE_STATE_FILE`; UI auth and automatic event retry remain demo-only.
+- **Tests:** `174 passed, 21 skipped` mặc định; `195 passed` với Postgres DSN.
 
 ## Tổng quan
 
@@ -101,17 +108,17 @@ Test hiện tại: `173 passed, 21 skipped` mặc định; `194 passed` khi ch�
 | TD-18 | P1 | Security | Previous-secret rotation có; key-id/secret provider còn future | Done |
 | TD-19 | P1 | API | Durable async start + polling + allowlisted webhook outbox | Done |
 | TD-20 | P1 | Errors | Chỉ Pydantic/JSON là validation; lỗi lập trình là execution error | Done |
-| TD-21 | P2 | CI/CD | CI/coverage/pre-commit đã có; còn testcontainers/nightly chaos | Partial |
+| TD-21 | P2 | CI/CD | CI/coverage/pre-commit + nightly HA/chaos workflow | Done |
 | TD-22 | P2 | Node SDK | Thiếu per-node retry/deadline, hook/middleware, typed graph-state helpers | Open |
 | TD-23 | P2 | Evaluation | `AIJudge` đã có; còn thiếu regression comparison, per-node eval CLI, judge dashboard | Partial |
-| TD-24 | P2 | Docs | Thiếu API reference tự sinh, contribution guide, license | Open |
+| TD-24 | P2 | Docs | Generated API reference + OpenAPI snapshot + CONTRIBUTING + LICENSE | Done |
 | TD-25 | P2 | Supply chain | Base/Flowable images pinned by digest; runtime image uses frozen uv lock | Done |
 | TD-26 | P2 | Sample | Version có single source + test; semantics HITL vẫn có thể cải thiện | Done |
 | TD-27 | P2 | Resources | Required sha256 + JSON Schema resources enforced on Graph input/output | Done |
 | TD-28 | P2 | Health | Readiness đã check checkpointer; startup cleanup đã có | Done |
 | TD-29 | P2 | Testing | Conformance suite memory/Postgres đã có | Done |
 | TD-30 | P2 | Code quality | Đã xoá `BoundedExecutor`; còn state helpers/status `CLAIMED` | Partial |
-| TD-31 | P2 | Mock services | Mock workspace lưu state trong RAM, chưa durable; retry event thủ công; không có auth cho UI | Open |
+| TD-31 | P2 | Mock services | Optional JSON-file durability; retry/auth vẫn là demo-only | Partial |
 | TD-32 | P1 | Correlation | Scoped correlation helper + sample/mock adoption + tests | Done |
 | TD-33 | P2 | Mock RAG | Knowledge base mock dùng keyword overlap, chưa có embedding/vector DB thật | Open |
 | TD-34 | P2 | Debugger | Trace mới ở mức graph/node; chưa có LLM/MCP child spans, retention, chưa có auth UI/Flowable write tools | Open |
@@ -561,6 +568,9 @@ Grafana dashboard mẫu.
 
 ### TD-24 — Tài liệu/API reference/license
 
+**Đã xử lý:** `docs/api/reference.md` và `docs/api/openapi.json` được sinh tự động,
+CI check freshness; thêm `CONTRIBUTING.md`, `LICENSE` và hướng dẫn regenerate.
+
 **Hiện trạng**
 - README/runbook/ADR có; chưa có OpenAPI snapshot, API reference tự sinh, contribution guide, license.
 - Design docs bằng tiếng Anh; tech debt/runbook mới bằng tiếng Việt.
@@ -671,6 +681,9 @@ dùng schema output.
 
 ### TD-31 — Mock workspace / mock data services chưa durable
 
+**Đã xử lý:** `WORKSPACE_STATE_FILE` lưu chat/email/deliveries ra JSON; compose dùng
+volume `workspace-data`.
+
 **Hiện trạng**
 - `mock_workspace` giữ chat/email/deliveries trong RAM; restart mất state.
 - `mock_business_db` và `mock_knowledge` cũng là dữ liệu seed trong RAM, read-only, không có persistence.
@@ -772,7 +785,7 @@ Các mục sau là quyết định phạm vi MVP, không cần “trả nợ” 
 
 ## Snapshot kiểm chứng hiện tại
 
-- Unit/integration: `173 passed, 21 skipped` mặc định; `194 passed` khi có `DW_TEST_POSTGRES_DSN`.
+- Unit/integration: `174 passed, 21 skipped` mặc định; `195 passed` khi có `DW_TEST_POSTGRES_DSN`.
 - Postgres store integration: pass khi chạy với Postgres thật.
 - Ruff: pass.
 - Mypy (`ai-node-sdk/src`): pass với `--ignore-missing-imports`.
