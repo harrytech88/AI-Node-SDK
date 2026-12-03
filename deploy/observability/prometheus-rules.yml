@@ -1,0 +1,77 @@
+groups:
+  - name: dw-ai-node-service
+    rules:
+      - alert: DWServiceDown
+        expr: up{job="ai-node-service"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: AI Node Service is not scrapeable
+          description: Prometheus cannot scrape {{ $labels.instance }} for 2 minutes.
+
+      - alert: DWReadinessFailing
+        expr: probe_success{job="ai-node-readyz"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: AI Node Service readiness probe is failing
+          description: /readyz has failed for 2 minutes on {{ $labels.instance }}.
+
+      - alert: DWHttp5xxRateHigh
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+            /
+          clamp_min(sum(rate(http_requests_total[5m])), 0.001)
+            > 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Elevated HTTP 5xx rate
+          description: More than 5% of requests have failed with 5xx for 10 minutes.
+
+      - alert: DWHttpLatencyDegraded
+        expr: |
+          sum(rate(http_request_duration_seconds_sum[5m]))
+            /
+          clamp_min(sum(rate(http_request_duration_seconds_count[5m])), 0.001)
+            > 2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Average HTTP latency is above 2 seconds
+          description: Check downstream LLM, MCP, Flowable and database latency.
+
+      - alert: DWDatabaseLatencyDegraded
+        expr: |
+          sum(rate(db_query_duration_seconds_sum[5m]))
+            /
+          clamp_min(sum(rate(db_query_duration_seconds_count[5m])), 0.001)
+            > 0.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Average PostgreSQL query latency is above 500ms
+          description: Check connection pool saturation, locks and slow queries.
+
+      - alert: DWDatabaseErrors
+        expr: sum(rate(db_queries_total{db_status="error"}[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: PostgreSQL queries are failing
+          description: More than 0.1 database errors/second for 5 minutes.
+
+      - alert: DWNoTraffic
+        expr: sum(rate(http_requests_total[10m])) == 0
+        for: 15m
+        labels:
+          severity: info
+        annotations:
+          summary: AI Node Service has received no requests
+          description: Confirm whether the worker is idle or traffic is not reaching it.

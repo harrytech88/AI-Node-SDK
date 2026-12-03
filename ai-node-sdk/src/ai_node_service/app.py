@@ -18,7 +18,6 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError as PydanticValidationError
 
-from ai_node_service.metrics import MetricsRegistry
 from ai_node_service.runtime.service import ServiceRuntime
 from ai_node_service.security import APIAuthenticator, RateLimiter
 from ai_node_service.settings import AppSettings, load_app_settings
@@ -82,7 +81,7 @@ def create_app(
     app.state.runtime = runtime
     authenticator = APIAuthenticator(runtime.settings.api)
     rate_limiter = RateLimiter(runtime.settings.api)
-    metrics = MetricsRegistry()
+    metrics = runtime.metrics
 
     def authorize(request: Request, scope: str) -> None:
         authenticator.check(request, scope)
