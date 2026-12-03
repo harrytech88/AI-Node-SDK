@@ -38,6 +38,7 @@ from dw_sdk.mcp.client import MCPToolClient, ToolResult
 from dw_sdk.node.base import BaseNode, FunctionNode, NodeHooks, NodeRetryPolicy
 from dw_sdk.node.runner import run_node
 from dw_sdk.observability.telemetry import Telemetry, setup_telemetry
+from dw_sdk.package import DWPackage, GraphSpec, ResourceRef
 from dw_sdk.resources.manifest import PackageResourceResolver
 
 __all__ = [
@@ -52,12 +53,14 @@ __all__ = [
     "ConfigLoader",
     "ContextBuilder",
     "CoreSettings",
+    "DWPackage",
     "ErrorInfo",
     "EvaluationEvent",
     "ExecutionMetadata",
     "FunctionNode",
     "GraphInvocation",
     "GraphResult",
+    "GraphSpec",
     "InboundEvent",
     "JSONParser",
     "JudgeVerdict",
@@ -72,6 +75,7 @@ __all__ = [
     "PromptBuilder",
     "ResumeMode",
     "ResumeRequest",
+    "ResourceRef",
     "ResultStatus",
     "SuspensionMode",
     "SuspensionReceipt",

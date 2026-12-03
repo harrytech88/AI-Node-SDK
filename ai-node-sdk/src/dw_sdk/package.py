@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from packaging.specifiers import InvalidSpecifier, SpecifierSet
+from packaging.version import Version
 from pydantic import BaseModel
 
 from dw_sdk.contracts.envelopes import ArtifactRef, ResumeMode
@@ -46,6 +49,8 @@ class DWPackage:
     version: str
     graphs: dict[str, GraphSpec]
     resources: PackageResourceResolver
+    api_version: str = "dw-sdk/v1"
+    requires_sdk: str = ">=0.2,<2.0"
     description: str | None = None
     compatibility_id: str | None = None
     config: Mapping[str, Any] = field(default_factory=dict)
@@ -58,14 +63,46 @@ class DWPackage:
             json.dumps(self.config, sort_keys=True, default=str).encode()
         ).hexdigest()
         raw = (
-            f"{self.package_id}:{self.version}:{graph_ids}:"
+            f"{self.package_id}:{self.version}:{self.api_version}:"
+            f"{self.requires_sdk}:{graph_ids}:"
             f"{self.resources.fingerprint()}:{config_fingerprint}"
         ).encode()
         return hashlib.sha256(raw).hexdigest()[:32]
 
+    def validate_sdk(self, current_version: str) -> None:
+        try:
+            required = SpecifierSet(self.requires_sdk)
+        except InvalidSpecifier as exc:
+            raise ValueError(
+                f"DWPackage.requires_sdk is invalid: {self.requires_sdk!r}"
+            ) from exc
+        try:
+            installed = Version(current_version)
+        except Exception as exc:  # pragma: no cover - defensive
+            raise ValueError(f"Invalid SDK version: {current_version!r}") from exc
+        if installed not in required:
+            raise ValueError(
+                "This DW package requires SDK "
+                f"{self.requires_sdk}, but the installed SDK is {current_version}. "
+                "Install a compatible dw-sdk version or update the package metadata."
+            )
+
     def validate(self) -> None:
         if not self.package_id:
             raise ValueError("DWPackage.package_id is required")
+        if not re.fullmatch(r"dw-sdk/v\d+", self.api_version):
+            raise ValueError(
+                "DWPackage.api_version must match 'dw-sdk/v<number>'"
+            )
+        try:
+            SpecifierSet(self.requires_sdk)
+        except InvalidSpecifier as exc:
+            raise ValueError(
+                f"DWPackage.requires_sdk is invalid: {self.requires_sdk!r}"
+            ) from exc
+        from dw_sdk import __version__
+
+        self.validate_sdk(__version__)
         if not self.graphs:
             raise ValueError("DWPackage must expose at least one Graph")
         for graph_id, spec in self.graphs.items():
