@@ -60,7 +60,6 @@ class AttemptStatus(str, Enum):
 
 class CorrelationStatus(str, Enum):
     WAITING = "WAITING"
-    CLAIMED = "CLAIMED"
     CONSUMED = "CONSUMED"
     EXPIRED = "EXPIRED"
     CANCELLED = "CANCELLED"

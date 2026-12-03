@@ -226,12 +226,6 @@ class EventIngress:
                 execution_id=correlation.execution_id,
                 reason=f"correlation_{correlation.status.value.lower()}",
             )
-        if correlation.status == CorrelationStatus.CLAIMED:
-            await self._store.mark_event(record.event_id, InboxStatus.DUPLICATE)
-            return EventOutcome(
-                outcome="duplicate", event_id=record.event_id, execution_id=correlation.execution_id
-            )
-
         execution = await self._store.get_execution(correlation.execution_id)
         if execution is None:
             await self._store.mark_event(record.event_id, InboxStatus.QUARANTINED)
