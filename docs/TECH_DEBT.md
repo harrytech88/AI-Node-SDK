@@ -27,7 +27,7 @@ Mục đích của file này là theo dõi các khoản nợ kỹ thuật một 
 - **TD-30 (Partial):** xoá `BoundedExecutor`; còn một số state helper/status chưa dùng.
 - **Bug fix:** `DW_TEST_POSTGRES_DSN` không còn bị ConfigLoader hiểu nhầm thành config key.
 
-Test hiện tại: `144 passed, 18 skipped` mặc định; `162 passed` khi chạy với Postgres DSN.
+Test hiện tại: `156 passed, 20 skipped` mặc định; `176 passed` khi chạy với Postgres DSN.
 
 ## Phase 1 — Implementation progress (2026-12-03)
 
@@ -37,7 +37,7 @@ Test hiện tại: `144 passed, 18 skipped` mặc định; `162 passed` khi ch�
 - **TD-07 (Done):** compatibility fingerprint includes graph IDs, resource content, config hash.
 - **TD-08 (Done):** `runtime.output_replay_mode=ledger` replays final output from the ledger.
 - **TD-02 (Done):** cancellation poller observes DB cancellation across replicas; attempt ID/status fences terminal writes; `NodeContext.call_tool` checks cancellation and uses a stable execution/node/operation idempotency key.
-- **Tests:** `144 passed, 18 skipped` mặc định; `162 passed` với Postgres DSN.
+- **Tests:** `156 passed, 20 skipped` mặc định; `176 passed` với Postgres DSN.
 - **All-in-one:** đã chạy lại; 10 service healthy, Flowable suspend/resume `attempt_count=2`, chat/order-support pass sau khi thêm advisory lock cho LangGraph checkpoint setup.
 
 ## Phase 2 — Implementation progress (2026-12-03)
@@ -49,7 +49,18 @@ Test hiện tại: `144 passed, 18 skipped` mặc định; `162 passed` khi ch�
 - **TD-17 (Done):** HTTP + DB query tracing, W3C `traceparent` extraction, `/metrics`, Prometheus alert rules and a Grafana dashboard under `deploy/observability/`.
 - **TD-18 (Done):** previous event secrets accepted for rotation; key-id/secret provider remains future.
 - **TD-28 (Done):** readiness + startup cleanup (Phase 0).
-- **Tests:** `144 passed, 18 skipped` mặc định; `162 passed` với Postgres DSN.
+- **Tests:** `156 passed, 20 skipped` mặc định; `176 passed` với Postgres DSN.
+
+## Phase 3 — API & execution contract hardening (2026-12-03)
+
+- **TD-14 (Done):** cross-field config validators for backoff, checkpoint DSN and artifact URI prefixes.
+- **TD-15 (Done):** store-level execution transition checks; FAILED→RUNNING only via explicit retry policy.
+- **TD-19 (Partial):** durable async invocation queue (`dw_pending_invocations`), `POST /v1/invocations?mode=async` returns 202, polling via `/v1/executions/{id}`; webhook remains future.
+- **TD-20 (Done):** Pydantic/JSON are validation; `ValueError`/`TypeError`/`KeyError` are non-retryable execution errors.
+- **TD-32 (Partial):** `NodeContext.scoped_correlation_id(external_id)` namespaces by execution; samples keep external ids for demo compatibility.
+- **TD-10 (Done):** Flowable protocol matrix tests + unlock on cancellation/shutdown drain timeout.
+- **TD-13 (Done):** `llm.structured_mode=json_schema` passes JSON Schema to the provider; output still Pydantic-validated.
+- **Tests:** `156 passed, 20 skipped` mặc định; `176 passed` với Postgres DSN.
 
 ## Tổng quan
 
@@ -64,17 +75,17 @@ Test hiện tại: `144 passed, 18 skipped` mặc định; `162 passed` khi ch�
 | TD-07 | P0 | Compatibility | Fingerprint gồm graph ids + resource content + config hash | Done |
 | TD-08 | P0 | Flowable | `output_replay_mode=ledger` + terminal replay đã có; artifact replay còn future | Done |
 | TD-09 | P1 | Persistence | Retention + payload encryption + event quarantine/backoff; outbox dead-letter table còn future | Done |
-| TD-10 | P1 | Flowable | Chưa có ma trận test protocol; chưa unlock job khi shutdown/drain timeout | Open |
+| TD-10 | P1 | Flowable | Protocol matrix + shutdown/drain unlock đã có | Done |
 | TD-11 | P1 | Artifacts | Chỉ có local file store; thiếu S3/HTTP adapter và authorization service | Open |
 | TD-12 | P1 | MCP | Adapter là HTTP contract nội bộ, chưa phải MCP transport chuẩn; `mcp.enabled` bị bỏ qua | Open |
-| TD-13 | P1 | LLM | Structured output dựa trên prompt + `json_object`, chưa enforce JSON Schema; retry/cancel chưa tối ưu | Open |
-| TD-14 | P1 | Config | Đã đối chiếu package identity và honor MCP/artifact flags; cross-field validators còn thiếu | Partial |
-| TD-15 | P1 | Execution | State machine có định nghĩa nhưng store không enforce; `RESUME_PENDING`/`CLAIMED` gần như không dùng | Open |
+| TD-13 | P1 | LLM | `json_object` + opt-in `json_schema` + bounded retry/validation | Done |
+| TD-14 | P1 | Config | Package identity + feature flags + cross-field validators | Done |
+| TD-15 | P1 | Execution | Store enforce legal transitions; illegal transitions bị reject | Done |
 | TD-16 | P1 | Database | Migration runner + schema version + pool/timeout + schema namespace + retention job | Done |
 | TD-17 | P1 | Observability | HTTP/DB tracing + W3C/metrics + alert rules + Grafana dashboard | Done |
 | TD-18 | P1 | Security | Previous-secret rotation có; key-id/secret provider còn future | Done |
-| TD-19 | P1 | API | Invocation là HTTP đồng bộ; chưa có async start + status/webhook cho Graph dài | Open |
-| TD-20 | P1 | Errors | Normalize lỗi còn heuristic; ValueError/TypeError/KeyError bị xếp vào validation | Open |
+| TD-19 | P1 | API | Durable async start + polling status; webhook còn future | Partial |
+| TD-20 | P1 | Errors | Chỉ Pydantic/JSON là validation; lỗi lập trình là execution error | Done |
 | TD-21 | P2 | CI/CD | CI/coverage/pre-commit đã có; còn testcontainers/nightly chaos | Partial |
 | TD-22 | P2 | Node SDK | Thiếu per-node retry/deadline, hook/middleware, typed graph-state helpers | Open |
 | TD-23 | P2 | Evaluation | `AIJudge` đã có; còn thiếu regression comparison, per-node eval CLI, judge dashboard | Partial |
@@ -86,7 +97,7 @@ Test hiện tại: `144 passed, 18 skipped` mặc định; `162 passed` khi ch�
 | TD-29 | P2 | Testing | Conformance suite memory/Postgres đã có | Done |
 | TD-30 | P2 | Code quality | Đã xoá `BoundedExecutor`; còn state helpers/status `CLAIMED` | Partial |
 | TD-31 | P2 | Mock services | Mock workspace lưu state trong RAM, chưa durable; retry event thủ công; không có auth cho UI | Open |
-| TD-32 | P1 | Correlation | Correlation_id chưa được namespace theo execution; hai execution dùng cùng thread/subject có thể xung đột | Open |
+| TD-32 | P1 | Correlation | `NodeContext.scoped_correlation_id()` + tests; sample adoption còn future | Partial |
 | TD-33 | P2 | Mock RAG | Knowledge base mock dùng keyword overlap, chưa có embedding/vector DB thật | Open |
 | TD-34 | P2 | Debugger | Trace mới ở mức graph/node; chưa có LLM/MCP child spans, retention, chưa có auth UI/Flowable write tools | Open |
 
@@ -293,6 +304,9 @@ trên push.
 
 ### TD-10 — Flowable protocol matrix và shutdown unlock
 
+**Đã xử lý:** matrix test cho `external_job`/`external_task`; worker unlock task khi
+cancellation hoặc drain timeout.
+
 **Hiện trạng**
 - Flowable 7.1 dùng `external_job`, không có lock renewal; legacy `external_task` chỉ test bằng mock transport.
 - Khi drain timeout, worker cancel task nhưng không `unlock` job đã acquire; job bị giữ đến hết lock duration.
@@ -335,6 +349,9 @@ trên push.
 
 ### TD-13 — LLM structured output/retry/cancel
 
+**Đã xử lý:** `structured_mode=json_schema` gửi JSON Schema cho provider; output
+vẫn được Pydantic validate; retry bounded.
+
 **Hiện trạng**
 - Structured output gửi JSON Schema trong prompt + `response_format={"type":"json_object"}`; không enforce schema ở provider.
 - Retry dùng backoff cố định, không jitter/Retry-After.
@@ -367,6 +384,9 @@ trên push.
 ---
 
 ### TD-15 — State machine chưa được enforce; trạng thái không dùng
+
+**Đã xử lý:** store gọi `assert_transition` cho claim/finish/suspend/cancel/fail;
+test matrix cho transition hợp lệ/không hợp lệ.
 
 **Hiện trạng**
 - `LEGAL_TRANSITIONS`/`assert_transition` có nhưng store không gọi.
@@ -434,6 +454,9 @@ Grafana dashboard mẫu.
 
 ### TD-19 — Invocation HTTP đồng bộ cho Graph dài
 
+**Đã xử lý:** async start durable qua `dw_pending_invocations`; API trả 202 kèm
+`status_url`; polling qua execution endpoint.
+
 **Hiện trạng**
 - `/v1/invocations` chờ Graph hoàn tất/suspend; Graph dài giữ HTTP connection.
 - Chưa có API async `202 + execution_id`, webhook/callback hoặc polling contract chính thức.
@@ -447,6 +470,9 @@ Grafana dashboard mẫu.
 ---
 
 ### TD-20 — Error normalization heuristic
+
+**Đã xử lý:** chỉ Pydantic/JSON contract errors là validation; lỗi lập trình
+(`ValueError`/`TypeError`/`KeyError`) là execution error không retry.
 
 **Hiện trạng**
 - `ValueError`, `TypeError`, `KeyError` bị map thành `VALIDATION_ERROR`; có thể che giấu bug lập trình.
@@ -663,6 +689,9 @@ Grafana dashboard mẫu.
 
 ### TD-32 — Correlation chưa được namespace theo execution
 
+**Đã xử lý:** thêm `NodeContext.scoped_correlation_id()` và test; sample giữ
+external thread id để tương thích mock workspace.
+
 **Hiện trạng**
 - Store chỉ cho một correlation `(correlation_id, event_type)` ở trạng thái `WAITING`; nếu execution khác dùng cùng cặp này, suspend bị từ chối với `CONCURRENCY_ERROR`.
 - Điều này đúng theo nghĩa “không ambiguous”, nhưng sample/MCP phải tự tạo correlation duy nhất (đã sửa mock để dùng idempotency key).
@@ -713,7 +742,7 @@ Các mục sau là quyết định phạm vi MVP, không cần “trả nợ” 
 
 ## Snapshot kiểm chứng hiện tại
 
-- Unit/integration: `144 passed, 18 skipped` mặc định; `162 passed` khi có `DW_TEST_POSTGRES_DSN`.
+- Unit/integration: `156 passed, 20 skipped` mặc định; `176 passed` khi có `DW_TEST_POSTGRES_DSN`.
 - Postgres store integration: pass khi chạy với Postgres thật.
 - Ruff: pass.
 - Mypy (`ai-node-sdk/src`): pass với `--ignore-missing-imports`.

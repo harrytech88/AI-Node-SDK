@@ -483,6 +483,17 @@ verdict = await judge.judge(subject, criteria=criteria)
 
 ## 5. API nhanh
 
+Async invocation (Graph dài):
+
+```bash
+curl -s -X POST 'http://localhost:8000/v1/invocations?mode=async' \
+  -H 'content-type: application/json' \
+  -d '{"graph_id":"failure-demo","execution_id":"async-demo","input":{"mode":"success"}}'
+
+# Poll
+curl -s http://localhost:8000/v1/executions/async-demo
+```
+
 ```bash
 # package / graph info
 curl -s http://localhost:8000/v1/package

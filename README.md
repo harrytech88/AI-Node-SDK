@@ -414,7 +414,7 @@ export DW_CHECKPOINT__DSN=$DW_DATABASE__DSN
 | `GET` | `/healthz` | Liveness |
 | `GET` | `/readyz` | Readiness + store reachability |
 | `GET` | `/v1/package` | Package id/version/graphs/capabilities |
-| `POST` | `/v1/invocations` | Start a Graph (`GraphInvocation`) |
+| `POST` | `/v1/invocations` | Start a Graph (`GraphInvocation`); `?mode=async` for durable async start |
 | `POST` | `/v1/invocations/{execution_id}/resume` | Flowable/API resume (`ResumeRequest`) |
 | `POST` | `/v1/events` | Authenticated external event ingress (HMAC) |
 | `GET` | `/v1/executions` | List execution metadata (no business payload by default) |
@@ -454,6 +454,34 @@ gateway and forward a service token to the service.
 
 Debugger calls can use `AI_API_TOKEN` when API auth is enabled.
 
+### Async invocation
+
+`POST /v1/invocations?mode=async` (or `Prefer: respond-async`) validates the
+Graph input, persists the execution and a durable queue entry, then returns:
+
+```json
+{
+  "status": "accepted",
+  "execution_id": "exec-...",
+  "graph_id": "document-review",
+  "current_status": "PENDING",
+  "status_url": "/v1/executions/exec-..."
+}
+```
+
+An async worker claims the queue atomically, runs the Graph, and retries
+transient failures with backoff. Poll `GET /v1/executions/{execution_id}` for
+the terminal/suspended result. Settings:
+`DW_RUNTIME__ASYNC_INVOCATION_ENABLED`,
+`DW_RUNTIME__ASYNC_INVOCATION_MAX_ATTEMPTS`,
+`DW_RUNTIME__ASYNC_INVOCATION_POLL_SECONDS`,
+`DW_RUNTIME__ASYNC_INVOCATION_LEASE_SECONDS`,
+`DW_RUNTIME__ASYNC_INVOCATION_RETRY_BACKOFF_SECONDS`,
+`DW_RUNTIME__ASYNC_INVOCATION_RETRY_BACKOFF_MAX_SECONDS`.
+
+Webhook/callback delivery is not part of this contract yet; use polling or the
+Flowable integration for callback-style orchestration.
+
 ### Event retry and replay
 
 - Events use `next_attempt_at`, exponential backoff, a grace window and a
@@ -479,6 +507,15 @@ Debugger calls can use `AI_API_TOKEN` when API auth is enabled.
 - Retry after a partial Graph is fail-fast by default. Explicit restart:
   `DW_RUNTIME__RETRY_MODE=restart` deletes the checkpoint thread and starts the
   Graph from input; use only with idempotent side effects.
+- Execution transitions are enforced by the store; terminal states cannot be
+  mutated, and `FAILED -> RUNNING` is allowed only through the explicit retry
+  policy (`runtime.retry_mode`).
+- `NodeContext.scoped_correlation_id(external_id)` namespaces an external
+  thread/subject id by execution. The event producer must send back the scoped
+  value.
+- Structured LLM output defaults to `json_object`; set
+  `DW_LLM__STRUCTURED_MODE=json_schema` to send a JSON Schema to compatible
+  providers.
 - `GET /metrics` exposes in-process Prometheus-compatible HTTP and PostgreSQL
   query metrics. W3C `traceparent` is extracted from incoming HTTP requests.
   Alert rules and a Grafana dashboard are in `deploy/observability/`.
@@ -704,7 +741,7 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
 
 ## 9. Verification snapshot
 
-- `144 passed, 18 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
+- `156 passed, 20 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
 - Ruff: pass; mypy: pass.
 - Docker smoke: Postgres checkpointer, mock LLM/MCP/workspace/DB/KB, AI Node Service.
 - E2E verified: document review, HITL, chat resume, email resume, product advisor

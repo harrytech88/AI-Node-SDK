@@ -672,6 +672,33 @@ Các điểm cần kiểm tra:
 
 ---
 
+## 14.2 Test 12 — Async invocation
+
+Mục đích: Graph dài không giữ HTTP connection; API trả 202 và execution chạy qua
+durable async worker.
+
+```bash
+curl -s -X POST 'http://localhost:8000/v1/invocations?mode=async' \
+  -H 'content-type: application/json' \
+  -d '{
+    "graph_id":"failure-demo",
+    "execution_id":"test-async-1",
+    "input":{"mode":"success"}
+  }'
+
+sleep 2
+curl -s http://localhost:8000/v1/executions/test-async-1
+```
+
+Kỳ vọng:
+
+```text
+HTTP 202 {"status":"accepted","current_status":"PENDING",...}
+execution status = COMPLETED
+```
+
+---
+
 ## 15. Test matrix
 
 | # | Test | Graph / Service | Expected |
@@ -689,6 +716,7 @@ Các điểm cần kiểm tra:
 | 11 | Restart | service restart | suspended execution survives |
 | 12 | Duplicate event | event ingress | duplicate, no second resume |
 | 13 | HA multi-replica | API A/B + Postgres | single claim, cross-replica resume, pod kill, DB restart |
+| 14 | Async invocation | `?mode=async` | 202 accepted, durable worker completes |
 
 ---
 
@@ -799,5 +827,5 @@ uv run pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-deb
 Kỳ vọng hiện tại:
 
 ```text
-144 passed, 18 skipped
+156 passed, 20 skipped
 ```
