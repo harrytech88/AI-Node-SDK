@@ -1,0 +1,3 @@
+{"id": "ok", "input": {"mode": "success"}, "expected": {"ok": true, "mode": "success"}}
+{"id": "business", "input": {"mode": "business"}, "expected_error": "DEMO_REJECTED"}
+{"id": "technical", "input": {"mode": "technical"}, "expected_error": "EXECUTION_ERROR"}

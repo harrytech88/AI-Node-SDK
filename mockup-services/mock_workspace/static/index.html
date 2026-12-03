@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DW Mock Workspace — Chat & Email</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111c33;
+      --panel-2: #17233d;
+      --line: #273553;
+      --text: #e5eefc;
+      --muted: #93a4c3;
+      --accent: #4f8cff;
+      --accent-2: #2dd4bf;
+      --danger: #fb7185;
+      --warn: #fbbf24;
+      --ok: #34d399;
+      --bubble-out: #1e3a8a;
+      --bubble-in: #1f2b45;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: radial-gradient(1200px 700px at 15% 0%, #1a2b52 0%, var(--bg) 55%);
+      color: var(--text); min-height: 100vh;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 18px 26px; border-bottom: 1px solid var(--line);
+      background: rgba(15, 23, 42, .7); backdrop-filter: blur(12px);
+      position: sticky; top: 0; z-index: 10;
+    }
+    h1 { font-size: 18px; margin: 0; letter-spacing: .2px; }
+    .sub { color: var(--muted); font-size: 12px; margin-top: 3px; }
+    .status { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--warn); }
+    .dot.ok { background: var(--ok); }
+    .dot.bad { background: var(--danger); }
+    .layout {
+      display: grid; grid-template-columns: 300px minmax(0, 1fr) 320px; gap: 18px;
+      padding: 18px 26px 30px; max-width: 1500px; margin: 0 auto;
+    }
+    .card {
+      background: linear-gradient(180deg, rgba(23,35,61,.95), rgba(17,28,51,.95));
+      border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+      box-shadow: 0 18px 50px rgba(0,0,0,.25);
+    }
+    .tabs { display: flex; gap: 8px; padding: 14px; border-bottom: 1px solid var(--line); }
+    .tab {
+      flex: 1; padding: 9px 10px; border-radius: 9px; border: 1px solid transparent;
+      background: transparent; color: var(--muted); cursor: pointer; font-weight: 600;
+    }
+    .tab.active { background: var(--bubble-out); color: #fff; border-color: #3b5fbd; }
+    .subtle { color: var(--muted); font-size: 12px; }
+    .thread-list { max-height: 70vh; overflow: auto; }
+    .thread {
+      padding: 13px 14px; border-bottom: 1px solid rgba(39,53,83,.7); cursor: pointer;
+    }
+    .thread:hover { background: rgba(79,140,255,.08); }
+    .thread.active { background: rgba(79,140,255,.15); border-left: 3px solid var(--accent); }
+    .thread-title { font-weight: 650; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .thread-preview { color: var(--muted); font-size: 11px; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .panel-head { padding: 16px 18px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .panel-head h2 { margin: 0; font-size: 15px; }
+    .messages { padding: 18px; max-height: 56vh; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+    .message { max-width: 78%; display: flex; flex-direction: column; gap: 5px; }
+    .message.inbound { align-self: flex-start; }
+    .message.outbound { align-self: flex-end; align-items: flex-end; }
+    .bubble { padding: 11px 13px; border-radius: 12px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
+    .inbound .bubble { background: var(--bubble-in); border: 1px solid var(--line); }
+    .outbound .bubble { background: var(--bubble-out); border: 1px solid #2a4fa8; }
+    .meta { font-size: 10.5px; color: var(--muted); }
+    .email-message { border: 1px solid var(--line); border-radius: 12px; padding: 13px 14px; background: rgba(23,35,61,.7); }
+    .email-message .subject { font-weight: 650; margin-bottom: 4px; }
+    .email-message .body { font-size: 13px; line-height: 1.55; white-space: pre-wrap; margin-top: 8px; }
+    .composer { padding: 14px 18px 18px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 9px; }
+    textarea {
+      width: 100%; min-height: 74px; resize: vertical; background: var(--panel-2);
+      color: var(--text); border: 1px solid var(--line); border-radius: 10px;
+      padding: 11px 12px; font: inherit; outline: none;
+    }
+    textarea:focus { border-color: var(--accent); }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    button {
+      border: 1px solid #3362c9; background: linear-gradient(180deg, #4f8cff, #2f6ce0);
+      color: white; padding: 9px 16px; border-radius: 9px; cursor: pointer; font-weight: 650;
+    }
+    button.secondary { background: transparent; border-color: var(--line); color: var(--muted); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .toast { font-size: 12px; color: var(--muted); min-height: 16px; }
+    .toast.ok { color: var(--ok); }
+    .toast.bad { color: var(--danger); }
+    .deliveries { padding: 12px; display: flex; flex-direction: column; gap: 10px; max-height: 70vh; overflow: auto; }
+    .delivery { border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 11.5px; }
+    .delivery .top { display: flex; justify-content: space-between; gap: 8px; }
+    .badge { padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; }
+    .badge.delivered { background: rgba(52,211,153,.14); color: var(--ok); }
+    .badge.failed { background: rgba(251,113,133,.14); color: var(--danger); }
+    .delivery code { color: #bfd0ef; font-size: 10.5px; word-break: break-all; }
+    .empty { padding: 30px 18px; color: var(--muted); text-align: center; font-size: 13px; }
+    .top-actions { display: flex; align-items: center; gap: 10px; }
+    @media (max-width: 1150px) {
+      .layout { grid-template-columns: 260px minmax(0, 1fr); }
+      .deliveries-card { grid-column: 1 / -1; }
+    }
+    @media (max-width: 780px) {
+      .layout { grid-template-columns: 1fr; padding: 12px; }
+      .thread-list { max-height: 240px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>DW Mock Workspace</h1>
+      <div class="sub">Chat web app + email inbox · replies become signed AI Node Service events</div>
+    </div>
+    <div class="top-actions">
+      <div class="status"><span id="health-dot" class="dot"></span><span id="health-text">checking…</span></div>
+      <button class="secondary" id="refresh">Refresh</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <section class="card">
+      <div class="tabs">
+        <button class="tab active" data-channel="chat">💬 Chat</button>
+        <button class="tab" data-channel="email">✉️ Email</button>
+      </div>
+      <div class="thread-list" id="thread-list"></div>
+    </section>
+
+    <section class="card">
+      <div class="panel-head">
+        <div>
+          <h2 id="conversation-title">Select a conversation</h2>
+          <div class="subtle" id="conversation-subtitle"></div>
+        </div>
+        <div class="subtle" id="thread-count"></div>
+      </div>
+      <div class="messages" id="messages"><div class="empty">No conversation selected.</div></div>
+      <form class="composer" id="composer">
+        <textarea id="reply-text" placeholder="Write a reply as the human recipient…" required></textarea>
+        <div class="row">
+          <div class="toast" id="toast"></div>
+          <button type="submit" id="send">Send reply → event</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card deliveries-card">
+      <div class="panel-head">
+        <div><h2>Event deliveries</h2><div class="subtle">Same event id is reused on retry</div></div>
+      </div>
+      <div class="deliveries" id="deliveries"><div class="empty">No events yet.</div></div>
+    </section>
+  </div>
+
+  <script>
+    const state = {
+      channel: "chat",
+      threads: [],
+      selectedId: null,
+      selected: null,
+      deliveries: [],
+      draft: "",
+      busy: false,
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (value) => String(value ?? "")
+      .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;").replaceAll("'", "&#039;");
+    const fmt = (iso) => {
+      if (!iso) return "";
+      const date = new Date(iso);
+      return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
+    };
+
+    async function api(path, options = {}) {
+      const response = await fetch(path, {
+        headers: { "content-type": "application/json", ...(options.headers || {}) },
+        ...options,
+      });
+      let data = null;
+      try { data = await response.json(); } catch (_) {}
+      if (!response.ok) {
+        throw new Error((data && (data.detail || data.error)) || `HTTP ${response.status}`);
+      }
+      return data;
+    }
+
+    function toast(message, kind = "") {
+      const el = $("toast");
+      el.textContent = message;
+      el.className = "toast " + kind;
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => { el.textContent = ""; el.className = "toast"; }, 7000);
+    }
+
+    async function checkHealth() {
+      try {
+        await api("/healthz");
+        $("health-dot").className = "dot ok";
+        $("health-text").textContent = "workspace ready";
+      } catch (err) {
+        $("health-dot").className = "dot bad";
+        $("health-text").textContent = "workspace unavailable";
+      }
+    }
+
+    function channelLabel() { return state.channel === "chat" ? "Chat" : "Email"; }
+
+    function renderThreads() {
+      const list = $("thread-list");
+      $("thread-count").textContent = `${state.threads.length} ${channelLabel().toLowerCase()} thread(s)`;
+      if (!state.threads.length) {
+        list.innerHTML = `<div class="empty">No ${channelLabel().toLowerCase()} threads yet.</div>`;
+        return;
+      }
+      list.innerHTML = state.threads.map((thread) => {
+        const last = thread.messages[thread.messages.length - 1];
+        const preview = last ? (last.text || last.body || "") : "";
+        const title = thread.title || thread.subject || thread.thread_id;
+        return `<div class="thread ${thread.thread_id === state.selectedId ? "active" : ""}"
+          data-thread="${esc(thread.thread_id)}">
+          <div class="thread-title">${esc(title)}</div>
+          <div class="thread-preview">${esc(preview)}</div>
+        </div>`;
+      }).join("");
+      list.querySelectorAll("[data-thread]").forEach((node) => {
+        node.addEventListener("click", () => selectThread(node.dataset.thread));
+      });
+    }
+
+    function renderMessages() {
+      const box = $("messages");
+      const thread = state.selected;
+      if (!thread) {
+        $("conversation-title").textContent = "Select a conversation";
+        $("conversation-subtitle").textContent = "";
+        box.innerHTML = `<div class="empty">No conversation selected.</div>`;
+        return;
+      }
+      $("conversation-title").textContent = thread.title || thread.subject || thread.thread_id;
+      $("conversation-subtitle").textContent = state.channel === "chat"
+        ? `Correlation id: ${thread.thread_id}`
+        : `Mailbox thread: ${thread.thread_id}`;
+
+      if (state.channel === "chat") {
+        box.innerHTML = thread.messages.map((message) => `
+          <div class="message ${message.direction === "inbound" ? "inbound" : "outbound"}">
+            <div class="bubble">${esc(message.text)}</div>
+            <div class="meta">${esc(message.sender)} · ${esc(fmt(message.created_at))}</div>
+          </div>`).join("");
+      } else {
+        box.innerHTML = thread.messages.map((message) => `
+          <div class="email-message">
+            <div class="subject">${esc(message.subject || thread.subject)}</div>
+            <div class="meta">${esc(message.sender)} → ${esc((message.recipients || []).join(", "))} · ${esc(fmt(message.created_at))}</div>
+            <div class="body">${esc(message.body)}</div>
+          </div>`).join("");
+      }
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function renderDeliveries() {
+      const box = $("deliveries");
+      if (!state.deliveries.length) {
+        box.innerHTML = `<div class="empty">No events yet. Send a reply to trigger one.</div>`;
+        return;
+      }
+      box.innerHTML = state.deliveries.map((delivery) => `
+        <div class="delivery">
+          <div class="top">
+            <strong>${esc(delivery.event_type)}</strong>
+            <span class="badge ${esc(delivery.status)}">${esc(delivery.status)}</span>
+          </div>
+          <div class="subtle" style="margin-top:5px">${esc(delivery.correlation_id)}</div>
+          <div class="subtle">${esc(delivery.event_id)}</div>
+          <div class="subtle" style="margin-top:5px">HTTP ${esc(delivery.http_status ?? "-")} ${esc(delivery.error || "")}</div>
+          ${delivery.status === "failed" ? `<button class="secondary" style="margin-top:8px;padding:5px 10px" data-retry="${esc(delivery.delivery_id)}">Retry same event</button>` : ""}
+        </div>`).join("");
+      box.querySelectorAll("[data-retry]").forEach((node) => {
+        node.addEventListener("click", () => retryDelivery(node.dataset.retry));
+      });
+    }
+
+    async function selectThread(threadId) {
+      state.selectedId = threadId;
+      await loadSelected();
+      renderThreads();
+    }
+
+    async function loadThreads() {
+      const kind = state.channel;
+      const data = await api(`/api/${kind}/threads`);
+      state.threads = data.threads || [];
+      if (!state.threads.some((thread) => thread.thread_id === state.selectedId)) {
+        state.selectedId = state.threads[0]?.thread_id || null;
+      }
+      renderThreads();
+      if (state.selectedId) {
+        await loadSelected();
+      } else {
+        state.selected = null;
+        renderMessages();
+      }
+    }
+
+    async function loadSelected() {
+      if (!state.selectedId) { state.selected = null; renderMessages(); return; }
+      try {
+        state.selected = await api(`/api/${state.channel}/threads/${encodeURIComponent(state.selectedId)}`);
+      } catch (_) {
+        state.selected = null;
+      }
+      renderMessages();
+    }
+
+    async function loadDeliveries() {
+      const data = await api("/api/deliveries?limit=20");
+      state.deliveries = data.deliveries || [];
+      renderDeliveries();
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadThreads(), loadDeliveries()]);
+    }
+
+    async function retryDelivery(deliveryId) {
+      try {
+        await api(`/api/deliveries/${encodeURIComponent(deliveryId)}/retry`, { method: "POST" });
+        toast("Retried delivery", "ok");
+        await loadDeliveries();
+      } catch (err) {
+        toast(`Retry failed: ${err.message}`, "bad");
+      }
+    }
+
+    async function sendReply() {
+      if (!state.selected || !state.draft.trim() || state.busy) return;
+      state.busy = true;
+      $("send").disabled = true;
+      try {
+        const path = `/api/${state.channel}/threads/${encodeURIComponent(state.selectedId)}/reply`;
+        const payload = state.channel === "chat" ? { text: state.draft } : { body: state.draft };
+        const result = await api(path, { method: "POST", body: JSON.stringify(payload) });
+        state.draft = "";
+        $("reply-text").value = "";
+        if (result.delivery?.status === "delivered") {
+          toast("Reply sent and event delivered — Graph will resume.", "ok");
+        } else {
+          toast(`Reply stored, event delivery failed: ${result.delivery?.error || "unknown"}`, "bad");
+        }
+        await refreshAll();
+      } catch (err) {
+        toast(`Reply failed: ${err.message}`, "bad");
+      } finally {
+        state.busy = false;
+        $("send").disabled = false;
+      }
+    }
+
+    async function switchChannel(channel) {
+      state.channel = channel;
+      state.selectedId = null;
+      state.selected = null;
+      state.draft = "";
+      $("reply-text").value = "";
+      $("reply-text").placeholder = channel === "chat"
+        ? "Write a reply as the human recipient…"
+        : "Write an email reply as the human recipient…";
+      document.querySelectorAll(".tab").forEach((tab) => {
+        tab.classList.toggle("active", tab.dataset.channel === channel);
+      });
+      await refreshAll();
+    }
+
+    $("composer").addEventListener("submit", (event) => {
+      event.preventDefault();
+      sendReply();
+    });
+    $("reply-text").addEventListener("input", (event) => { state.draft = event.target.value; });
+    $("refresh").addEventListener("click", () => refreshAll());
+    document.querySelectorAll(".tab").forEach((tab) => {
+      tab.addEventListener("click", () => switchChannel(tab.dataset.channel));
+    });
+
+    checkHealth();
+    refreshAll();
+    setInterval(() => {
+      checkHealth();
+      refreshAll();
+    }, 3500);
+  </script>
+</body>
+</html>

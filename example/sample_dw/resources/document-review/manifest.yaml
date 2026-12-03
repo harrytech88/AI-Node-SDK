@@ -1,0 +1,30 @@
+apiVersion: dw-sdk/v1
+kind: Capability
+metadata:
+  id: document-review
+  description: Review, assess and decide on business documents.
+resources:
+  instruction:
+    path: instructions/review.md
+    version: "1.2"
+    media_type: text/markdown
+  prompts:
+    system:
+      path: prompts/system.md
+      version: "2.0"
+      media_type: text/markdown
+  templates:
+    report:
+      path: templates/report.md
+      version: "1.0"
+      media_type: text/markdown
+  schemas:
+    output:
+      path: schemas/analysis.json
+      version: "1.0"
+      media_type: application/schema+json
+  samples:
+    analysis:
+      path: samples/analysis.json
+      version: "1.0"
+      media_type: application/json

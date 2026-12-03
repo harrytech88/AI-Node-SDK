@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sample-dw"
+version = "0.1.0"
+description = "Sample Digital Worker package for dw-sdk"
+requires-python = ">=3.11"
+dependencies = ["dw-sdk"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.24"]
+
+[tool.uv.sources]
+dw-sdk = { workspace = true }
+
+[tool.hatch.build.targets.wheel]
+packages = ["sample_dw"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

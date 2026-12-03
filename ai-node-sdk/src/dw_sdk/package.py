@@ -1,0 +1,58 @@
+"""Package entry-point contracts owned by the DW package (not a registry)."""
+
+from __future__ import annotations
+
+import hashlib
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from typing import Any
+
+from pydantic import BaseModel
+
+from dw_sdk.contracts.envelopes import ArtifactRef, ResumeMode
+from dw_sdk.resources.manifest import PackageResourceResolver
+
+
+@dataclass
+class GraphSpec:
+    """Explicit package-owned mapping from a stable graph_id to a Graph builder."""
+
+    graph_id: str
+    builder: Callable[[Any, Any], Any]  # (GraphServices, checkpointer) -> compiled graph
+    input_model: type[BaseModel] | None = None
+    output_model: type[BaseModel] | None = None
+    description: str | None = None
+    allowed_resume_modes: frozenset[ResumeMode] = field(
+        default_factory=lambda: frozenset({ResumeMode.EVENT, ResumeMode.FLOWABLE})
+    )
+    artifact_extractor: Callable[[dict[str, Any]], list[ArtifactRef]] | None = None
+
+
+@dataclass
+class DWPackage:
+    package_id: str
+    version: str
+    graphs: dict[str, GraphSpec]
+    resources: PackageResourceResolver
+    description: str | None = None
+    compatibility_id: str | None = None
+    config: Mapping[str, Any] = field(default_factory=dict)
+
+    def compute_compatibility_id(self) -> str:
+        if self.compatibility_id:
+            return self.compatibility_id
+        graph_ids = ",".join(sorted(self.graphs))
+        raw = f"{self.package_id}:{self.version}:{graph_ids}".encode()
+        return hashlib.sha256(raw).hexdigest()[:32]
+
+    def validate(self) -> None:
+        if not self.package_id:
+            raise ValueError("DWPackage.package_id is required")
+        if not self.graphs:
+            raise ValueError("DWPackage must expose at least one Graph")
+        for graph_id, spec in self.graphs.items():
+            if graph_id != spec.graph_id:
+                raise ValueError(f"Graph mapping key {graph_id!r} does not match spec.graph_id")
+            if not callable(spec.builder):
+                raise ValueError(f"Graph {graph_id!r} has no callable builder")
+        self.resources.load_all()

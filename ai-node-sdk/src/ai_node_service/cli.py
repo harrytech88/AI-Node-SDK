@@ -1,0 +1,202 @@
+"""Command-line entry points for the AI Node Service."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+
+import typer
+from dw_sdk.artifacts.store import LocalArtifactStore
+from dw_sdk.config.schemas import ConfigError
+from dw_sdk.errors.base import safe_error_info
+from dw_sdk.evaluation.runner import load_dataset, run_graph_cases
+from dw_sdk.execution.memory import MemoryExecutionStore
+from dw_sdk.execution.scope import GraphServices
+from dw_sdk.llm.service import LLMService, OpenAIProvider
+from dw_sdk.mcp.client import MCPToolClient
+from dw_sdk.observability.telemetry import Telemetry, configure_logging
+
+from ai_node_service.app import create_app
+from ai_node_service.package import load_package
+from ai_node_service.settings import AppSettings, load_app_settings
+
+app = typer.Typer(help="Digital Worker AI Node Service", no_args_is_help=True)
+
+
+def _settings(config: list[str], overrides: dict | None = None) -> AppSettings:
+    return load_app_settings(config or None, overrides=overrides)
+
+
+@app.command()
+def version() -> None:
+    """Print the SDK/service version."""
+
+    import dw_sdk
+
+    typer.echo(dw_sdk.__version__)
+
+
+@app.command()
+def check_config(
+    config: list[str] = typer.Option([], "--config", "-c", help="Config YAML file(s)"),
+) -> None:
+    """Validate configuration and print a secret-safe snapshot."""
+
+    try:
+        settings = _settings(config)
+    except ConfigError as exc:
+        typer.echo(f"invalid configuration: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(settings.model_dump(mode="json"), indent=2))
+
+
+@app.command()
+def serve(
+    package: str | None = typer.Option(None, help="DW package target module:factory"),
+    config: list[str] = typer.Option([], "--config", "-c", help="Config YAML file(s)"),
+    host: str | None = typer.Option(None),
+    port: int | None = typer.Option(None),
+    workers: bool = typer.Option(True, help="Start recovery/Flowable workers"),
+) -> None:
+    """Run the AI Node Service HTTP application."""
+
+    import uvicorn
+
+    overrides: dict = {}
+    if host is not None or port is not None or package is not None:
+        overrides["service"] = {}
+        if host is not None:
+            overrides["service"]["host"] = host
+        if port is not None:
+            overrides["service"]["port"] = port
+        if package is not None:
+            overrides["service"]["package"] = package
+    try:
+        settings = _settings(config, overrides)
+    except ConfigError as exc:
+        typer.echo(f"invalid configuration: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    application = create_app(settings=settings, start_workers=workers)
+    uvicorn.run(
+        application,
+        host=settings.service.host,
+        port=settings.service.port,
+        log_config=None,
+        access_log=False,
+    )
+
+
+@app.command("flowable-worker")
+def flowable_worker(
+    package: str | None = typer.Option(None, help="DW package target module:factory"),
+    config: list[str] = typer.Option([], "--config", "-c", help="Config YAML file(s)"),
+) -> None:
+    """Run only the service lifecycle and Flowable External Worker."""
+
+    import asyncio
+    import signal
+
+    from ai_node_service.runtime.service import ServiceRuntime
+
+    overrides: dict[str, object] = {"flowable": {"enabled": True}}
+    if package:
+        overrides["service"] = {"package": package}
+    try:
+        settings = _settings(config, overrides)
+    except ConfigError as exc:
+        typer.echo(f"invalid configuration: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    runtime = ServiceRuntime(settings, start_workers=True)
+
+    async def _run() -> None:
+        await runtime.start()
+        stop = asyncio.Event()
+        loop = asyncio.get_running_loop()
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            try:
+                loop.add_signal_handler(sig, stop.set)
+            except NotImplementedError:  # pragma: no cover - Windows
+                pass
+        try:
+            await stop.wait()
+        finally:
+            await runtime.stop()
+
+    asyncio.run(_run())
+
+
+@app.command("eval")
+def eval_command(
+    dataset: Path = typer.Option(..., exists=True, dir_okay=False, help="JSONL dataset"),
+    graph: str = typer.Option(..., help="graph_id to evaluate"),
+    package: str | None = typer.Option(None, help="DW package target module:factory"),
+    config: list[str] = typer.Option([], "--config", "-c", help="Config YAML file(s)"),
+) -> None:
+    """Run an offline golden-dataset evaluation for one Graph."""
+
+    async def _run() -> None:
+        settings = _settings(config)
+        pkg = load_package(package or settings.service.package)
+        spec = pkg.graphs.get(graph)
+        if spec is None:
+            typer.echo(f"unknown graph: {graph}", err=True)
+            raise typer.Exit(code=2)
+        configure_logging(settings.log_level, json_logs=settings.service.json_logs)
+        telemetry = Telemetry(service_name="dw-eval", enabled=False)
+        store = MemoryExecutionStore()
+        await store.initialize()
+        llm = LLMService(OpenAIProvider(settings.llm), settings.llm, telemetry=telemetry)
+        tools = MCPToolClient(settings.mcp, telemetry=telemetry)
+        services = GraphServices(
+            llm=llm,
+            tools=tools,
+            artifacts=LocalArtifactStore(settings.artifacts),
+            resources=pkg.resources,
+            telemetry=telemetry,
+            config=settings.model_dump(mode="json"),
+        )
+        from langgraph.checkpoint.memory import InMemorySaver
+
+        compiled = spec.builder(services, InMemorySaver())
+        cases = load_dataset(dataset)
+
+        def config_factory(case, thread_id):
+            from dw_sdk.contracts.envelopes import ExecutionMetadata
+            from dw_sdk.execution.scope import AttemptScope
+            from dw_sdk.runtime.concurrency import CancellationHandle, Deadline
+
+            scope = AttemptScope(
+                execution=ExecutionMetadata(
+                    package_id=pkg.package_id,
+                    package_version=pkg.version,
+                    graph_id=graph,
+                    execution_id=thread_id,
+                    attempt_id="eval-attempt",
+                ),
+                services=services,
+                deadline=Deadline.after(settings.runtime.attempt_deadline_seconds),
+                cancellation=CancellationHandle(),
+            )
+            return {"configurable": {"thread_id": thread_id, "dw_scope": scope}}
+
+        report = await run_graph_cases(
+            compiled,
+            cases,
+            output_model=spec.output_model,
+            config_factory=config_factory,
+        )
+        typer.echo(json.dumps(report.model_dump(mode="json"), indent=2))
+        await tools.close()
+        await llm.close()
+
+    try:
+        asyncio.run(_run())
+    except Exception as exc:
+        info = safe_error_info(exc)
+        typer.echo(json.dumps(info.model_dump(mode="json"), indent=2), err=True)
+        raise typer.Exit(code=1) from exc
+
+
+if __name__ == "__main__":
+    app()

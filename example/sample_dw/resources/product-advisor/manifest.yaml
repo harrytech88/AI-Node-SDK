@@ -1,0 +1,33 @@
+apiVersion: dw-sdk/v1
+kind: Capability
+metadata:
+  id: product-advisor
+  description: Classify a customer need, reason over a product catalog, use AI-as-Judge and ask the customer for their reason in chat.
+resources:
+  instruction:
+    path: instructions/advisor.md
+    version: "1.0"
+    media_type: text/markdown
+  prompts:
+    system:
+      path: prompts/system.md
+      version: "1.0"
+    reasoning:
+      path: prompts/reasoning.md
+      version: "1.0"
+    judge:
+      path: prompts/judge.md
+      version: "1.0"
+    final_judge:
+      path: prompts/final_judge.md
+      version: "1.0"
+  templates:
+    recommendation:
+      path: templates/recommendation.md
+      version: "1.0"
+      media_type: text/markdown
+  samples:
+    catalog:
+      path: samples/catalog.json
+      version: "1.0"
+      media_type: application/json

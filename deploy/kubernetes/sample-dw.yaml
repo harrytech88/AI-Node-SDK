@@ -1,0 +1,160 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sample-dw-config
+data:
+  DW_CONFIG_FILE: /app/example/dw.yaml
+  DW_ENVIRONMENT: production
+  DW_SERVICE__PACKAGE: sample_dw.main:create_package
+  DW_SERVICE__HOST: 0.0.0.0
+  DW_SERVICE__PORT: "8000"
+  DW_CHECKPOINT__BACKEND: postgres
+  DW_LLM__BASE_URL: https://llm-gateway.internal.example/v1
+  DW_LLM__MODEL: production-model
+  DW_MCP__BASE_URL: https://mcp.internal.example
+  DW_ARTIFACTS__BASE_DIR: /var/lib/dw/artifacts
+  DW_EVENTS__INSECURE_DEV_MODE: "false"
+  DW_TELEMETRY__ENABLED: "true"
+  DW_TELEMETRY__OTLP_ENDPOINT: http://otel-collector.observability:4318
+  DW_EVALUATION__ENABLED: "true"
+  DW_EVALUATION__TRANSPORT: http
+  DW_EVALUATION__ENDPOINT: https://evaluation.internal.example/events
+  DW_FLOWABLE__BASE_URL: https://flowable.internal.example/flowable-rest/service
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: sample-dw-secrets
+type: Opaque
+stringData:
+  # Replace with real values from your secret manager. Never commit plaintext.
+  DW_DATABASE__DSN: postgresql://dw:CHANGE_ME@postgres.internal:5432/dw
+  DW_CHECKPOINT__DSN: postgresql://dw:CHANGE_ME@postgres.internal:5432/dw
+  DW_EVENTS__SECRET: CHANGE_ME_EVENT_HMAC_SECRET
+  DW_LLM__API_KEY: CHANGE_ME_LLM_KEY
+  DW_MCP__TOKEN: CHANGE_ME_MCP_TOKEN
+  DW_FLOWABLE__USERNAME: rest-admin
+  DW_FLOWABLE__PASSWORD: CHANGE_ME_FLOWABLE_PASSWORD
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sample-dw-artifacts
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sample-dw-ai-node-service
+  labels: {app: sample-dw-ai-node-service}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: sample-dw-ai-node-service}
+  template:
+    metadata:
+      labels: {app: sample-dw-ai-node-service}
+    spec:
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      containers:
+        - name: service
+          image: registry.example/dw/sample-dw-ai-node-service:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+              name: http
+          envFrom:
+            - configMapRef: {name: sample-dw-config}
+            - secretRef: {name: sample-dw-secrets}
+          volumeMounts:
+            - name: artifacts
+              mountPath: /var/lib/dw/artifacts
+          resources:
+            requests: {cpu: "250m", memory: "512Mi"}
+            limits: {cpu: "2", memory: "2Gi"}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          startupProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 20
+      volumes:
+        - name: artifacts
+          persistentVolumeClaim:
+            claimName: sample-dw-artifacts
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sample-dw-ai-node-service
+spec:
+  selector: {app: sample-dw-ai-node-service}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sample-dw-flowable-worker
+  labels: {app: sample-dw-flowable-worker}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: sample-dw-flowable-worker}
+  template:
+    metadata:
+      labels: {app: sample-dw-flowable-worker}
+    spec:
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      containers:
+        - name: worker
+          image: registry.example/dw/sample-dw-ai-node-service:0.1.0
+          imagePullPolicy: IfNotPresent
+          command:
+            - ai-node-service
+            - flowable-worker
+            - --config
+            - /app/example/dw.yaml
+            - --package
+            - sample_dw.main:create_package
+          env:
+            - {name: DW_FLOWABLE__ENABLED, value: "true"}
+          envFrom:
+            - configMapRef: {name: sample-dw-config}
+            - secretRef: {name: sample-dw-secrets}
+          volumeMounts:
+            - name: artifacts
+              mountPath: /var/lib/dw/artifacts
+          resources:
+            requests: {cpu: "250m", memory: "512Mi"}
+            limits: {cpu: "2", memory: "2Gi"}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+      volumes:
+        - name: artifacts
+          persistentVolumeClaim:
+            claimName: sample-dw-artifacts

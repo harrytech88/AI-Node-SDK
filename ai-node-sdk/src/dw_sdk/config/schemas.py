@@ -1,0 +1,271 @@
+"""Unified configuration: module-owned Pydantic schemas and one loader.
+
+Precedence (lowest to highest): defaults -> config files -> environment ->
+runtime overrides. Secrets are injected with ``${ENV_VAR}`` references or env
+variables and are never accepted as plaintext package defaults.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any, Literal, TypeVar
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
+
+T = TypeVar("T", bound=BaseModel)
+
+_ENV_REF = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+
+
+class ConfigError(ValueError):
+    """Invalid or incomplete configuration."""
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+
+class PackageIdentity(_Model):
+    id: str = "dw-package"
+    version: str = "0.0.0"
+    description: str | None = None
+
+
+class RuntimeSettings(_Model):
+    global_concurrency: int = Field(default=16, ge=1, le=1024)
+    per_graph_concurrency: dict[str, int] = Field(default_factory=dict)
+    attempt_deadline_seconds: float = Field(default=300.0, gt=0)
+    lease_seconds: float = Field(default=120.0, gt=0)
+    heartbeat_seconds: float = Field(default=30.0, gt=0)
+    shutdown_grace_seconds: float = Field(default=30.0, ge=0)
+    persist_final_output: bool = False
+    recovery_interval_seconds: float = Field(default=2.0, gt=0)
+    event_max_attempts: int = Field(default=5, ge=1)
+    resource_overrides: dict[str, str] = Field(default_factory=dict)
+
+    @field_validator("per_graph_concurrency")
+    @classmethod
+    def _positive_limits(cls, value: dict[str, int]) -> dict[str, int]:
+        for graph_id, limit in value.items():
+            if limit < 1:
+                raise ValueError(f"concurrency limit for {graph_id!r} must be >= 1")
+        return value
+
+
+class LLMSettings(_Model):
+    enabled: bool = True
+    base_url: str = "http://localhost:8001/v1"
+    api_key: SecretStr | None = None
+    model: str = "dw-mock-model"
+    temperature: float = Field(default=0.0, ge=0, le=2)
+    max_tokens: int = Field(default=1024, ge=1)
+    timeout_seconds: float = Field(default=60.0, gt=0)
+    max_retries: int = Field(default=2, ge=0, le=5)
+    organization: str | None = None
+    structured_mode: Literal["json_object"] = "json_object"
+
+
+class MCPSettings(_Model):
+    enabled: bool = True
+    base_url: str = "http://localhost:8002"
+    token: SecretStr | None = None
+    allowed_tools: list[str] = Field(default_factory=list)
+    timeout_seconds: float = Field(default=30.0, gt=0)
+    max_retries: int = Field(default=1, ge=0, le=3)
+
+
+class ArtifactSettings(_Model):
+    enabled: bool = True
+    base_dir: str = "./artifacts"
+    uri_scheme: str = "file"
+    max_bytes: int = Field(default=20 * 1024 * 1024, ge=1)
+    allowed_uri_prefixes: list[str] = Field(default_factory=list)
+
+
+class EventIngressSettings(_Model):
+    secret: SecretStr | None = None
+    signature_header: str = "x-dw-signature"
+    insecure_dev_mode: bool = False
+    max_skew_seconds: int = Field(default=300, ge=0)
+    max_payload_bytes: int = Field(default=1024 * 1024, ge=1)
+    retention_days: int = Field(default=30, ge=1)
+
+
+class TelemetrySettings(_Model):
+    enabled: bool = False
+    service_name: str = "ai-node-service"
+    otlp_endpoint: str | None = None
+    sample_ratio: float = Field(default=1.0, ge=0, le=1)
+    capture_content: bool = False
+
+
+class EvaluationSettings(_Model):
+    enabled: bool = False
+    sampling_ratio: float = Field(default=0.1, ge=0, le=1)
+    transport: Literal["log", "http", "custom"] = "log"
+    endpoint: str | None = None
+    timeout_seconds: float = Field(default=10.0, gt=0)
+
+
+class FlowableSettings(_Model):
+    enabled: bool = False
+    base_url: str = "http://localhost:8080/flowable-rest/service"
+    protocol: Literal["external_job", "external_task"] = "external_job"
+    username: str = "rest-admin"
+    password: SecretStr = SecretStr("")
+    worker_id: str = "dw-ai-worker"
+    topic: str = "dw-ai"
+    lock_seconds: int = Field(default=120, ge=10)
+    max_tasks: int = Field(default=5, ge=1, le=100)
+    poll_interval_seconds: float = Field(default=1.0, gt=0)
+    retry_count: int = Field(default=3, ge=0)
+    retry_timeout_ms: int = Field(default=5000, ge=0)
+    request_timeout_seconds: float = Field(default=30.0, gt=0)
+
+
+class CheckpointSettings(_Model):
+    backend: Literal["memory", "postgres"] = "memory"
+    dsn: SecretStr = SecretStr("")
+    setup: bool = True
+
+
+class DatabaseSettings(_Model):
+    dsn: SecretStr = SecretStr("")
+
+    @property
+    def dsn_value(self) -> str:
+        return self.dsn.get_secret_value()
+
+
+class CoreSettings(_Model):
+    environment: str = "local"
+    log_level: str = "INFO"
+    package: PackageIdentity = Field(default_factory=PackageIdentity)
+    runtime: RuntimeSettings = Field(default_factory=RuntimeSettings)
+    llm: LLMSettings = Field(default_factory=LLMSettings)
+    mcp: MCPSettings = Field(default_factory=MCPSettings)
+    artifacts: ArtifactSettings = Field(default_factory=ArtifactSettings)
+    events: EventIngressSettings = Field(default_factory=EventIngressSettings)
+    telemetry: TelemetrySettings = Field(default_factory=TelemetrySettings)
+    evaluation: EvaluationSettings = Field(default_factory=EvaluationSettings)
+    flowable: FlowableSettings = Field(default_factory=FlowableSettings)
+    checkpoint: CheckpointSettings = Field(default_factory=CheckpointSettings)
+    database: DatabaseSettings = Field(default_factory=DatabaseSettings)
+
+
+def deep_merge(base: Mapping[str, Any], override: Mapping[str, Any]) -> dict[str, Any]:
+    """Recursively merge mappings; override wins, lists and scalars are replaced."""
+
+    result: dict[str, Any] = dict(base)
+    for key, value in override.items():
+        current = result.get(key)
+        if isinstance(current, Mapping) and isinstance(value, Mapping):
+            result[key] = deep_merge(current, value)
+        else:
+            result[key] = value
+    return result
+
+
+def resolve_env_refs(value: Any, *, env: Mapping[str, str], path: str = "config") -> Any:
+    """Resolve ``${VAR}`` references; unresolved references fail explicitly."""
+
+    if isinstance(value, dict):
+        return {
+            key: resolve_env_refs(item, env=env, path=f"{path}.{key}")
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [
+            resolve_env_refs(item, env=env, path=f"{path}[{index}]")
+            for index, item in enumerate(value)
+        ]
+    if isinstance(value, str):
+        def replace(match: re.Match[str]) -> str:
+            variable = match.group(1)
+            if variable not in env:
+                raise ConfigError(f"Unresolved environment reference {variable!r} at {path}")
+            return env[variable]
+
+        return _ENV_REF.sub(replace, value)
+    return value
+
+
+def _parse_env_value(value: str) -> Any:
+    try:
+        return yaml.safe_load(value)
+    except yaml.YAMLError:
+        return value
+
+
+class ConfigLoader:
+    """Loads a settings model from files, environment and runtime overrides."""
+
+    def __init__(
+        self,
+        files: Sequence[str | Path] | None = None,
+        *,
+        overrides: Mapping[str, Any] | None = None,
+        env: Mapping[str, str] | None = None,
+        env_prefix: str = "DW_",
+    ) -> None:
+        self.files = [Path(path) for path in (files or [])]
+        self.overrides = dict(overrides or {})
+        self.env = dict(os.environ if env is None else env)
+        self.env_prefix = env_prefix
+
+    def _read_file(self, path: Path) -> dict[str, Any]:
+        if not path.exists():
+            raise ConfigError(f"Configuration file does not exist: {path}")
+        text = path.read_text(encoding="utf-8")
+        loaded = yaml.safe_load(text) or {}
+        if not isinstance(loaded, dict):
+            raise ConfigError(f"Configuration file must contain a mapping: {path}")
+        return resolve_env_refs(loaded, env=self.env, path=str(path))
+
+    def _env_tree(self) -> dict[str, Any]:
+        tree: dict[str, Any] = {}
+        for key, raw in self.env.items():
+            if not key.startswith(self.env_prefix):
+                continue
+            remainder = key[len(self.env_prefix) :]
+            if not remainder:
+                continue
+            if remainder.upper() in {"CONFIG_FILE", "CONFIG_FILES"}:
+                continue
+            parts = [part.lower() for part in remainder.split("__")]
+            node = tree
+            for part in parts[:-1]:
+                child = node.setdefault(part, {})
+                if not isinstance(child, dict):
+                    raise ConfigError(f"Conflicting environment configuration at {key}")
+                node = child
+            node[parts[-1]] = _parse_env_value(raw)
+        return tree
+
+    def raw(self) -> dict[str, Any]:
+        data: dict[str, Any] = {}
+        for path in self.files:
+            data = deep_merge(data, self._read_file(path))
+        data = deep_merge(data, self._env_tree())
+        data = deep_merge(data, resolve_env_refs(self.overrides, env=self.env, path="overrides"))
+        return data
+
+    def load(self, model: type[T]) -> T:
+        try:
+            return model.model_validate(self.raw())
+        except Exception as exc:
+            raise ConfigError(f"Invalid configuration: {exc}") from exc
+
+
+def load_settings(
+    model: type[T],
+    *,
+    files: Sequence[str | Path] | None = None,
+    overrides: Mapping[str, Any] | None = None,
+    env: Mapping[str, str] | None = None,
+) -> T:
+    return ConfigLoader(files, overrides=overrides, env=env).load(model)

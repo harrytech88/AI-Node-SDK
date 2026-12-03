@@ -1,0 +1,3 @@
+This is a sample low-risk service agreement between Acme Corp and Globex.
+Payment terms are net 30. Either party may terminate with 30 days notice.
+LOW_RISK: standard confidentiality and liability clauses are present.

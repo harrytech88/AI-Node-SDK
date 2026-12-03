@@ -1,0 +1,19 @@
+apiVersion: dw-sdk/v1
+kind: Capability
+metadata:
+  id: email-followup
+  description: Send an email and wait for a correlated reply event.
+resources:
+  instruction:
+    path: instructions/followup.md
+    version: "1.0"
+    media_type: text/markdown
+  prompts:
+    system:
+      path: prompts/system.md
+      version: "1.0"
+  templates:
+    email:
+      path: templates/email.md
+      version: "1.0"
+      media_type: text/markdown

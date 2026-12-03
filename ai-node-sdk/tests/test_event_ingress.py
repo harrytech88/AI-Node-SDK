@@ -1,0 +1,138 @@
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime, timedelta
+
+from ai_node_service.events.ingress import EventIngress, sign_body
+from dw_sdk.contracts.envelopes import GraphInvocation, InboundEvent, ResultStatus
+from dw_sdk.execution.models import InboxStatus
+from pydantic import SecretStr
+
+
+def make_ingress(harness) -> EventIngress:
+    return EventIngress(
+        settings=harness.settings,
+        store=harness.store,
+        engine=harness.engine,
+        telemetry=harness.services.telemetry,
+    )
+
+
+def event_body(
+    *,
+    event_id: str = "event-1",
+    correlation_id: str = "thread-1",
+    text: str = "Approved",
+    occurred_at: datetime | None = None,
+) -> bytes:
+    return json.dumps(
+        {
+            "event_id": event_id,
+            "correlation_id": correlation_id,
+            "event_type": "teams.message.received",
+            "occurred_at": (occurred_at or datetime.now(UTC)).isoformat(),
+            "payload": {"text": text},
+            "source": "mock-teams",
+        }
+    ).encode()
+
+
+async def test_signature_authentication_and_rejection(engine_factory):
+    def secure(settings):
+        settings.events.secret = SecretStr("top-secret")
+        settings.events.insecure_dev_mode = False
+
+    harness = await engine_factory(settings_mutator=secure)
+    ingress = make_ingress(harness)
+    body = event_body()
+    rejected = await ingress.handle(body, "sha256=bad")
+    assert rejected.outcome == "rejected"
+    assert rejected.reason == "invalid_signature"
+    accepted = await ingress.handle(body, sign_body("top-secret", body))
+    assert accepted.outcome in {"accepted", "quarantined"}
+
+
+async def test_stale_event_rejected(engine_factory):
+    harness = await engine_factory()
+    ingress = make_ingress(harness)
+    body = event_body(occurred_at=datetime.now(UTC) - timedelta(hours=2))
+    outcome = await ingress.handle(body, None)
+    assert outcome.outcome == "rejected"
+    assert outcome.reason == "event_timestamp_outside_window"
+
+
+async def test_event_resumes_suspended_execution_and_dedupes(engine_factory):
+    harness = await engine_factory()
+    ingress = make_ingress(harness)
+    invocation = GraphInvocation(
+        graph_id="employee-followup", input={"employee_id": "e1", "message": "Ping"}
+    )
+    await harness.engine.invoke(invocation)
+
+    body = event_body()
+    first = await ingress.handle(body, None)
+    assert first.outcome == "dispatched"
+    assert first.result.status == ResultStatus.COMPLETED
+
+    duplicate = await ingress.handle(body, None)
+    assert duplicate.outcome == "duplicate"
+
+    # A new event_id with an already-consumed correlation must not resume again.
+    second = await ingress.handle(event_body(event_id="event-2"), None)
+    assert second.outcome == "duplicate"
+    record = await harness.store.get_execution(invocation.execution_id)
+    assert record.attempt_count == 2
+
+
+async def test_event_before_suspension_commit_is_not_lost(engine_factory):
+    harness = await engine_factory()
+    ingress = make_ingress(harness)
+
+    early_event = InboundEvent(
+        event_id="event-early",
+        correlation_id="thread-1",
+        event_type="teams.message.received",
+        payload={"text": "Early reply"},
+    )
+    assert await harness.store.accept_event(early_event) is True
+    early = await ingress.process_pending()
+    assert early == 1
+    stored = await harness.store.get_inbox_event("event-early")
+    assert stored.status == InboxStatus.FAILED
+
+    invocation = GraphInvocation(
+        graph_id="employee-followup", input={"employee_id": "e9", "message": "Ping"}
+    )
+    suspended = await harness.engine.invoke(invocation)
+    assert suspended.status == ResultStatus.SUSPENDED
+
+    # Node/Service on_suspended callback would normally scan; simulate it here.
+    processed = await ingress.process_pending()
+    assert processed == 1
+    record = await harness.store.get_execution(invocation.execution_id)
+    assert record.status.value == "COMPLETED"
+    stored = await harness.store.get_inbox_event("event-early")
+    assert stored.status == InboxStatus.DISPATCHED
+
+
+async def test_unknown_correlation_quarantined_after_attempts(engine_factory):
+    def one_attempt(settings):
+        settings.runtime.event_max_attempts = 1
+
+    harness = await engine_factory(settings_mutator=one_attempt)
+    ingress = make_ingress(harness)
+    outcome = await ingress.handle(event_body(correlation_id="unknown"), None)
+    assert outcome.outcome == "quarantined"
+    assert outcome.reason == "unknown_correlation"
+
+
+async def test_unauthorized_event_is_not_persisted(engine_factory):
+    def secure(settings):
+        settings.events.secret = SecretStr("top-secret")
+        settings.events.insecure_dev_mode = False
+
+    harness = await engine_factory(settings_mutator=secure)
+    ingress = make_ingress(harness)
+    outcome = await ingress.handle(event_body(), "sha256=deadbeef")
+    assert outcome.outcome == "rejected"
+    assert await harness.store.get_inbox_event("event-1") is None

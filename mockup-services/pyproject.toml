@@ -1,0 +1,18 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dw-mock-services"
+version = "0.1.0"
+description = "Mock OpenAI-compatible LLM and MCP endpoints for local development"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115,<1",
+  "uvicorn[standard]>=0.30,<1",
+  "pydantic>=2.9,<3",
+  "httpx>=0.27,<1",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["mock_llm", "mock_mcp", "mock_workspace", "mock_business_db", "mock_knowledge"]

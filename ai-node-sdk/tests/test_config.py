@@ -1,0 +1,61 @@
+from __future__ import annotations
+
+import pytest
+from dw_sdk.config.schemas import ConfigError, ConfigLoader, CoreSettings
+
+
+def test_config_precedence(tmp_path):
+    config = tmp_path / "dw.yaml"
+    config.write_text(
+        "environment: file\nllm:\n  model: file-model\n  temperature: 0.5\n", encoding="utf-8"
+    )
+    loader = ConfigLoader(
+        [config],
+        env={"DW_LLM__MODEL": "env-model", "DW_ENVIRONMENT": "env"},
+        overrides={"llm": {"model": "override-model"}},
+    )
+    settings = loader.load(CoreSettings)
+    assert settings.environment == "env"
+    assert settings.llm.model == "override-model"
+    assert settings.llm.temperature == 0.5
+
+
+def test_env_reference_and_missing(tmp_path):
+    config = tmp_path / "dw.yaml"
+    config.write_text("llm:\n  api_key: ${LLM_KEY}\n", encoding="utf-8")
+    settings = ConfigLoader([config], env={"LLM_KEY": "secret", "DW_": ""}).load(CoreSettings)
+    assert settings.llm.api_key is not None
+    assert settings.llm.api_key.get_secret_value() == "secret"
+    assert '"api_key":"secret"' not in settings.model_dump_json()
+
+    with pytest.raises(ConfigError):
+        ConfigLoader([config], env={}).load(CoreSettings)
+
+
+def test_invalid_section_rejected(tmp_path):
+    config = tmp_path / "dw.yaml"
+    config.write_text("runtime:\n  global_concurrency: 0\n", encoding="utf-8")
+    with pytest.raises(ConfigError):
+        ConfigLoader([config], env={}).load(CoreSettings)
+
+
+def test_per_graph_concurrency_validated(tmp_path):
+    config = tmp_path / "dw.yaml"
+    config.write_text(
+        "runtime:\n  per_graph_concurrency:\n    doc: 0\n", encoding="utf-8"
+    )
+    with pytest.raises(ConfigError):
+        ConfigLoader([config], env={}).load(CoreSettings)
+
+
+def test_env_values_parsed_as_yaml():
+    settings = ConfigLoader(
+        env={
+            "DW_RUNTIME__GLOBAL_CONCURRENCY": "3",
+            "DW_TELEMETRY__ENABLED": "true",
+            "DW_MCP__ALLOWED_TOOLS": '["a.b", "c.d"]',
+        }
+    ).load(CoreSettings)
+    assert settings.runtime.global_concurrency == 3
+    assert settings.telemetry.enabled is True
+    assert settings.mcp.allowed_tools == ["a.b", "c.d"]

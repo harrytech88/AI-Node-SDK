@@ -1,0 +1,676 @@
+# Tech Debt Register — DW AI Node SDK
+
+**Cập nhật:** 2026-12-03  
+**Phạm vi:** `ai-node-sdk`, `example/sample_dw`, `mockup-services`, `deploy/`, `docker-compose.yml`  
+**Trạng thái baseline:** MVP chạy được end-to-end; 80 test pass, 1 test Postgres skip mặc định; đã smoke-test Docker + Postgres + Flowable 7.1.
+
+Mục đích của file này là theo dõi các khoản nợ kỹ thuật một cách có thể hành động được, không phải danh sách mong muốn chung chung. Mỗi mục có ID, mức ưu tiên, bằng chứng trong code, hướng xử lý và tiêu chí nghiệm thu.
+
+## Cách dùng
+
+- **P0:** nên xử lý trước khi chạy production pilot hoặc multi-replica thật.
+- **P1:** cần cho MVP hardening / vận hành ổn định.
+- **P2:** cải thiện chất lượng, khả năng mở rộng, tài liệu, CI.
+- Khi xử lý xong: đổi `Status` thành `Done`, thêm PR/commit và test tương ứng.
+- Không xoá mục đã xong; giữ lại để làm changelog kỹ thuật.
+- Nếu một mục được chấp nhận là giới hạn có chủ đích, đổi thành `Accepted` và ghi rõ lý do.
+
+## Tổng quan
+
+| ID | Priority | Area | Tech debt | Status |
+|---|---|---|---|---|
+| TD-01 | P0 | Security | API invoke/resume chưa có authentication/authorization, rate limit, body size limit | Open |
+| TD-02 | P0 | Runtime | Cancel chỉ có hiệu lực trong process; chưa có distributed cancellation/fencing | Open |
+| TD-03 | P0 | Events | Event retry/quarantine không có backoff; có thể quarantine trước khi suspension commit | Open |
+| TD-04 | P0 | Persistence | Chưa có reconciliation giữa LangGraph checkpoint và execution ledger | Open |
+| TD-05 | P0 | Reliability | Chưa chứng minh an toàn khi retry sau khi Graph đã chạy một phần | Open |
+| TD-06 | P0 | Testing | Chưa có multi-replica, pod-kill, event burst, load/chaos test thật | Open |
+| TD-07 | P0 | Compatibility | Compatibility fingerprint quá yếu (chỉ package version + graph ids) | Open |
+| TD-08 | P0 | Flowable | Terminal replay/ambiguous ACK có thể mất output nếu `persist_final_output=false` | Open |
+| TD-09 | P1 | Persistence | Inbox/outbox chưa có retention, backoff, dead-letter, mã hoá payload | Open |
+| TD-10 | P1 | Flowable | Chưa có ma trận test protocol; chưa unlock job khi shutdown/drain timeout | Open |
+| TD-11 | P1 | Artifacts | Chỉ có local file store; thiếu S3/HTTP adapter và authorization service | Open |
+| TD-12 | P1 | MCP | Adapter là HTTP contract nội bộ, chưa phải MCP transport chuẩn; `mcp.enabled` bị bỏ qua | Open |
+| TD-13 | P1 | LLM | Structured output dựa trên prompt + `json_object`, chưa enforce JSON Schema; retry/cancel chưa tối ưu | Open |
+| TD-14 | P1 | Config | Chưa đối chiếu package identity giữa config và DWPackage; một số feature flag bị bỏ qua | Open |
+| TD-15 | P1 | Execution | State machine có định nghĩa nhưng store không enforce; `RESUME_PENDING`/`CLAIMED` gần như không dùng | Open |
+| TD-16 | P1 | Database | Chưa có migration framework, retention job, pool tuning, schema namespace | Open |
+| TD-17 | P1 | Observability | Thiếu FastAPI/DB instrumentation, W3C propagation đầy đủ, metrics endpoint | Open |
+| TD-18 | P1 | Security | Event secret chỉ có một key, chưa rotate/key-id; chưa tích hợp secret provider | Open |
+| TD-19 | P1 | API | Invocation là HTTP đồng bộ; chưa có async start + status/webhook cho Graph dài | Open |
+| TD-20 | P1 | Errors | Normalize lỗi còn heuristic; ValueError/TypeError/KeyError bị xếp vào validation | Open |
+| TD-21 | P2 | CI/CD | Chưa có CI, coverage gate, pre-commit, testcontainers | Open |
+| TD-22 | P2 | Node SDK | Thiếu per-node retry/deadline, hook/middleware, typed graph-state helpers | Open |
+| TD-23 | P2 | Evaluation | `AIJudge` đã có; còn thiếu regression comparison, per-node eval CLI, judge dashboard | Partial |
+| TD-24 | P2 | Docs | Thiếu API reference tự sinh, contribution guide, license | Open |
+| TD-25 | P2 | Supply chain | Docker base image/Flowable image chưa pin digest; Docker pip install không dùng lock/hash | Open |
+| TD-26 | P2 | Sample | Version bị lặp ở `main.py` và `dw.yaml`; semantics HITL high-risk dễ gây nhầm | Open |
+| TD-27 | P2 | Resources | Chưa enforce immutable content bằng hash; JSON Schema trong manifest chưa được Graph dùng để validate | Open |
+| TD-28 | P2 | Health | Readiness chưa kiểm tra checkpointer; startup failure chưa cleanup/retry hoàn chỉnh | Open |
+| TD-29 | P2 | Testing | Chưa có conformance test đầy đủ giữa MemoryExecutionStore và PostgresExecutionStore | Open |
+| TD-30 | P2 | Code quality | Còn dead code/utility chưa dùng (`BoundedExecutor`, state helpers, status `CLAIMED`...) | Open |
+| TD-31 | P2 | Mock services | Mock workspace lưu state trong RAM, chưa durable; retry event thủ công; không có auth cho UI | Open |
+| TD-32 | P1 | Correlation | Correlation_id chưa được namespace theo execution; hai execution dùng cùng thread/subject có thể xung đột | Open |
+| TD-33 | P2 | Mock RAG | Knowledge base mock dùng keyword overlap, chưa có embedding/vector DB thật | Open |
+| TD-34 | P2 | Debugger | Trace mới ở mức graph/node; chưa có LLM/MCP child spans, retention, chưa có auth UI/Flowable write tools | Open |
+
+---
+
+## P0 — trước production pilot
+
+### TD-01 — API chưa có authentication/authorization
+
+**Hiện trạng**
+- `/v1/invocations`, `/v1/invocations/{id}/resume`, `/v1/executions*`, `/v1/executions/{id}/cancel` không yêu cầu auth.
+- Chỉ `/v1/events` có HMAC.
+- Chưa có rate limit, request size limit cho invocation (event có `max_payload_bytes`).
+
+**Rủi ro**
+- Bất kỳ ai truy cập được service có thể start/resume/cancel execution, đọc metadata.
+- Có thể lạm dụng payload lớn hoặc tạo nhiều execution để làm cạn tài nguyên.
+
+**Hướng xử lý**
+- Thêm auth middleware: OAuth2 client credentials / mTLS / platform-issued service token.
+- Phân quyền theo `graph_id` và action (`invoke`, `resume`, `cancel`, `read`).
+- Thêm body-size limit và rate limit ở gateway/service.
+- Không dùng chung secret event với API auth.
+
+**Nghiệm thu**
+- Request không token → 401/403; token sai scope → 403.
+- Test payload vượt giới hạn → 413.
+- Test rate limit trả 429 và không tạo execution.
+
+---
+
+### TD-02 — Cancellation chưa phân tán
+
+**Hiện trạng**
+- `ExecutionEngine.cancel()` set `CancellationHandle` chỉ trong process đang giữ execution, đồng thời update DB sang `CANCELLED`.
+- Replica khác/process đang chạy Graph không poll DB; Graph có thể tiếp tục đến khi hoàn thành/attempt update thất bại.
+- Chưa có fencing token được kiểm tra trong mọi lần ghi hoặc trước side effect.
+
+**Rủi ro**
+- Cancel không dừng được execution đang chạy trên replica khác.
+- Side effect có thể xảy ra sau khi execution đã bị coi là cancelled.
+
+**Hướng xử lý**
+- Thêm cancellation flag/version vào ledger; Node/Graph kiểm tra định kỳ qua `NodeContext.check_active()` và/hoặc cancellation poller.
+- Fencing token (attempt lease + version) cho terminal writes và side-effect idempotency keys.
+- Định nghĩa semantics: cancel là “best effort stop” hay “không bao giờ side effect sau cancel”.
+
+**Nghiệm thu**
+- Test 2 replica: cancel trên replica A dừng attempt trên replica B trong SLA cấu hình.
+- Completion sau cancel không ghi đè trạng thái cancelled; có telemetry/metric.
+
+---
+
+### TD-03 — Event retry/quarantine không có backoff và grace window
+
+**Hiện trạng**
+- Event `RECEIVED`/`FAILED` được recovery worker quét mỗi `recovery_interval_seconds` (mặc định 2s).
+- `attempts` tăng mỗi lần; với `event_max_attempts=5`, event có thể bị quarantine sau ~10s nếu correlation chưa commit.
+- Chưa có `next_attempt_at`, exponential backoff, hay grace period riêng cho race “event đến trong lúc suspension commit”.
+
+**Rủi ro**
+- Event hợp lệ bị quarantine oan dưới tải hoặc khi DB chậm.
+- Retry storm khi dependency outage.
+
+**Hướng xử lý**
+- Thêm `next_attempt_at`/`last_attempt_at`, exponential backoff + jitter.
+- Grace window cho unknown correlation (ví dụ 2–5 phút) trước khi quarantine.
+- Phân biệt lỗi tạm thời (unknown correlation, DB) và lỗi vĩnh viễn (schema sai, expired).
+- Metrics: event age, retry count, quarantine reason.
+
+**Nghiệm thu**
+- Test DB chậm/không có correlation trong 30s: event không bị quarantine.
+- Test backoff: số lần thử trong 1 phút giảm theo cấu hình.
+- Không còn retry mỗi 2s cho event lỗi tạm thời.
+
+---
+
+### TD-04 — Thiếu reconciliation checkpoint ↔ ledger
+
+**Hiện trạng**
+- LangGraph checkpoint và execution ledger là hai store/transaction riêng.
+- Nếu checkpoint đã ghi nhưng ledger suspend/complete commit thất bại, execution có thể ở `RUNNING`/`FAILED` trong khi checkpoint đã tiến.
+- Chưa có job phát hiện orphan checkpoint/lease hoặc đối chiếu attempt.
+
+**Rủi ro**
+- Stuck execution không tự phục hồi.
+- Resume sai trạng thái hoặc bỏ sót checkpoint.
+
+**Hướng xử lý**
+- Thêm reconciliation job: scan execution `RUNNING` quá hạn, đối chiếu checkpoint thread, phát hiện orphan.
+- Ghi “checkpoint_revision/ref” vào ledger sau khi checkpoint persist; retry idempotent.
+- Runbook + metrics cho orphan count; cảnh báo trước khi cleanup.
+
+**Nghiệm thu**
+- Fault injection: kill process sau checkpoint, trước ledger commit → reconciliation phát hiện và đưa về trạng thái an toàn.
+- Không tự resume/checkpoint delete khi chưa có policy rõ ràng.
+
+---
+
+### TD-05 — Chưa chứng minh retry an toàn sau khi Graph đã chạy một phần
+
+**Hiện trạng**
+- Start technical failure có thể retry từ Flowable với cùng `execution_id`/`thread_id`.
+- LangGraph có checkpoint trung gian; policy hiện tại chưa định nghĩa rõ retry sẽ chạy lại từ đầu hay tiếp tục từ checkpoint.
+- Side effect trước Node interrupt có thể bị chạy lại khi resume (LangGraph re-executes interrupting node).
+
+**Rủi ro**
+- Duplicate side effect hoặc bỏ qua bước nghiệp vụ.
+
+**Hướng xử lý**
+- Chốt policy: retry start chỉ khi checkpoint trống, hoặc dùng checkpoint fork/attempt-scoped thread.
+- Yêu cầu idempotency key cho mọi outbound side effect; document pattern “side effect ở Node trước, interrupt ở Node sau”.
+- Test với Graph có side effect + failure ở các điểm khác nhau.
+
+**Nghiệm thu**
+- Test suite chứng minh không duplicate side effect trong các kịch bản retry đã chốt.
+- Tài liệu package authoring nêu rõ giới hạn.
+
+---
+
+### TD-06 — Thiếu test multi-replica/pod-kill/load/chaos thật
+
+**Hiện trạng**
+- Unit/integration tests dùng in-memory store/checkpointer và mock; Postgres test chỉ 1 test, skip mặc định.
+- Chưa test 2+ replica thật cùng DB, kill pod giữa attempt, event burst, DB outage, Flowable redelivery.
+- Chưa có load test bounded concurrency.
+
+**Rủi ro**
+- Các lỗi race/atomic claim có thể chỉ xuất hiện khi chạy nhiều process.
+
+**Hướng xử lý**
+- Docker Compose/K8s E2E test với 2 replica API + 2 worker.
+- Chaos test: kill pod sau checkpoint, sau inbox persist, sau claim; DB pause; Flowable restart.
+- Load test: N event đồng thời, M execution, đo saturation/queue depth.
+- Đưa vào CI nightly hoặc pipeline riêng.
+
+**Nghiệm thu**
+- Có test matrix tương ứng SRS §8 và IMPLEMENTATION_PLAN §10, chạy tự động.
+- Kết quả chứng minh chỉ một claim thắng trên nhiều replica thật.
+
+---
+
+### TD-07 — Compatibility fingerprint quá yếu
+
+**Hiện trạng**
+- `DWPackage.compute_compatibility_id()` = hash(`package_id:version:sorted(graph_ids)`).
+- Package version do developer nhập tay; code/resources/dependency thay đổi nhưng quên bump version sẽ không bị phát hiện.
+
+**Rủi ro**
+- Resume checkpoint không tương thích với code mới mà không báo lỗi.
+
+**Hướng xử lý**
+- Fingerprint gồm: package version, git SHA/build id, dependency lock hash, graph ids, resource manifest/content hash, config schema version.
+- Ghi fingerprint vào execution; enforce khi resume.
+- Có lệnh build/inspect fingerprint; CI kiểm tra.
+
+**Nghiệm thu**
+- Thay đổi resource/code mà không đổi version → fingerprint khác, resume bị chặn.
+- Test package rollout incompatible.
+
+---
+
+### TD-08 — Terminal output/ambiguous Flowable ACK
+
+**Hiện trạng**
+- `runtime.persist_final_output=false` mặc định để tránh lưu business payload.
+- Khi Flowable redeliver sau khi mất ACK, engine trả terminal result nhưng không có `output` (nếu chưa cache).
+- `GraphResult.artifacts` chỉ có nếu GraphSpec có `artifact_extractor`.
+
+**Rủi ro**
+- BPMN nhận completion thiếu output; không thể replay an toàn.
+
+**Hướng xử lý**
+- Chốt policy: lưu output artifact/ref trong object storage + ledger ref; hoặc bắt buộc `persist_final_output` cho Flowable.
+- Reconstruction output từ artifact ref (không lưu raw payload).
+- Test mất ACK sau complete.
+
+**Nghiệm thu**
+- Simulate lost completion response: redelivery trả cùng output/ref, không chạy lại side effect.
+
+---
+
+## P1 — MVP hardening / vận hành
+
+### TD-09 — Inbox/outbox retention, backoff, dead-letter, encryption
+
+**Hiện trạng**
+- Có `events.retention_days` nhưng chưa có job cleanup.
+- `dw_event_inbox` lưu payload nghiệp vụ dạng JSONB, chưa mã hoá.
+- Outbox retry tối đa 10 lần nhưng không có `next_attempt_at`/dead-letter; recovery cycle thử lại liên tục.
+- Inbox quarantine chỉ là status, chưa có API/alert riêng.
+
+**Hướng xử lý**
+- Retention job idempotent cho inbox/outbox/terminal executions; không xoá record đang được tham chiếu.
+- `next_attempt_at`, exponential backoff, dead-letter table/status + alert.
+- Mã hoá payload nhạy cảm hoặc lưu ref nếu platform cho phép; masking/retention theo event source.
+- Admin endpoint/CLI để xem/quarantine/replay có kiểm soát.
+
+---
+
+### TD-10 — Flowable protocol matrix và shutdown unlock
+
+**Hiện trạng**
+- Flowable 7.1 dùng `external_job`, không có lock renewal; legacy `external_task` chỉ test bằng mock transport.
+- Khi drain timeout, worker cancel task nhưng không `unlock` job đã acquire; job bị giữ đến hết lock duration.
+- Chưa test redelivery/lock expiry/404 completion với Flowable thật ở cả 2 protocol.
+
+**Hướng xử lý**
+- Test matrix: Flowable 7.1 external job + một version legacy; contract tests với container thật.
+- Shutdown: unlock các job chưa bắt đầu; ghi nhận job đang chạy; không complete nếu mất ownership.
+- Đo lock expiry vs attempt deadline; cấu hình an toàn.
+- Reconcile ambiguous complete/fail response.
+
+---
+
+### TD-11 — Artifact provider thực tế
+
+**Hiện trạng**
+- Chỉ có `LocalArtifactStore` (`file://`) và prefix allowlist.
+- Chưa có adapter S3/GCS/Azure/HTTP platform, signed URL/authorization service, checksum verification on read, content-type enforcement.
+
+**Hướng xử lý**
+- Định nghĩa adapter contract rõ hơn (metadata, read range, write, delete/retention).
+- Implement ít nhất một object store adapter + authorization hook.
+- Enforce size/type/checksum; không trả public URL mặc định.
+
+---
+
+### TD-12 — MCP transport chuẩn và feature flag
+
+**Hiện trạng**
+- `MCPToolClient` gọi `POST /v1/tools/{tool}/invoke` — đây là contract nội bộ của sample, không phải MCP JSON-RPC/SSE/stdio chuẩn.
+- `settings.mcp.enabled` không được kiểm tra; service luôn tạo client.
+- Chưa hỗ trợ session/tool schema discovery (có chủ đích), nhưng cần adapter đúng transport của Platform.
+
+**Hướng xử lý**
+- Xác nhận transport/session contract của Platform; implement adapter MCP chuẩn hoặc HTTP gateway tương ứng.
+- Honor `mcp.enabled=false`: trả `TOOL_UNAUTHORIZED`/disabled rõ ràng, không gọi mạng.
+- Thêm contract test với mock MCP server thật.
+
+---
+
+### TD-13 — LLM structured output/retry/cancel
+
+**Hiện trạng**
+- Structured output gửi JSON Schema trong prompt + `response_format={"type":"json_object"}`; không enforce schema ở provider.
+- Retry dùng backoff cố định, không jitter/Retry-After.
+- Chưa propagate cancellation/timeout xuống request ngoài `timeout`.
+- `structured_mode` chỉ cho `json_object`; chưa hỗ trợ native `json_schema`.
+- Chưa test streaming structured/usage khi stream.
+
+**Hướng xử lý**
+- Hỗ trợ native JSON Schema khi gateway cho phép; fallback có kiểm soát.
+- Retry policy tôn trọng `Retry-After`, jitter, deadline.
+- Đo và cảnh báo token usage; không enforce billing (thuộc Gateway).
+- Test provider 429/5xx/timeout/invalid JSON.
+
+---
+
+### TD-14 — Config/package identity và feature flags
+
+**Hiện trạng**
+- `AppSettings.package.id/version` không được đối chiếu với `DWPackage.package_id/version`; có thể deploy nhầm package.
+- `MCPSettings.enabled` và `ArtifactSettings.enabled` chưa được honor.
+- Chưa validate một số quan hệ (ví dụ timeout < lease, heartbeat < lease).
+
+**Hướng xử lý**
+- Startup fail nếu config package id/version mismatch (có override rõ ràng cho dev).
+- Honor feature flags; fail fast khi capability bị tắt nhưng Graph yêu cầu.
+- Cross-field validators: heartbeat < lease, lock > deadline + grace, artifact max size > 0.
+
+---
+
+### TD-15 — State machine chưa được enforce; trạng thái không dùng
+
+**Hiện trạng**
+- `LEGAL_TRANSITIONS`/`assert_transition` có nhưng store không gọi.
+- `RESUME_PENDING` chỉ xuất hiện như from-status, không được set.
+- `CorrelationStatus.CLAIMED` không được set; claim trực tiếp WAITING → RUNNING.
+- Một số transition đặc biệt (retryable failure) không nằm trong state machine.
+
+**Hướng xử lý**
+- Enforce transition ở store (SQL CAS + state check) hoặc service layer.
+- Dùng `RESUME_PENDING`/`CLAIMED` nếu cần observability; nếu không, xoá khỏi public states và cập nhật SRS.
+- Test exhaustive transition matrix.
+
+---
+
+### TD-16 — Database migration/retention/tuning
+
+**Hiện trạng**
+- DDL `CREATE TABLE IF NOT EXISTS` chạy mỗi startup, không có version table/migration.
+- Không có index/retention job, archival, partition cho inbox/outbox.
+- Pool size hardcode `min=1,max=10`; chưa cấu hình theo replica.
+- Tất cả bảng ở schema mặc định.
+
+**Hướng xử lý**
+- Alembic hoặc migration runner có version; rollback/forward policy.
+- Job retention/archival; index theo query thực tế; partition theo thời gian nếu cần.
+- Pool/timeout/circuit breaker cấu hình được; health check DB latency.
+
+---
+
+### TD-17 — Observability chưa đầy đủ
+
+**Hiện trạng**
+- Có span cho Graph/Node/LLM/MCP/Flowable; chưa instrument FastAPI request, DB/checkpoint operations, event inbox dispatch.
+- `traceparent` được lưu vào metadata nhưng chưa dùng để link trace từ Flowable/event.
+- Chưa có metrics endpoint (chỉ OTLP push); chưa test exporter end-to-end.
+- `telemetry.capture_content` tồn tại nhưng thực tế chỉ dùng cho evaluation emitter; không có cơ chế capture có kiểm soát.
+- Chưa có alert definitions/dashboard mẫu.
+
+**Hướng xử lý**
+- Instrument FastAPI/httpx/asyncpg/checkpoint; extract W3C context từ header/Flowable.
+- Metrics: active attempts, suspended age/count, resume latency, inbox depth, duplicate/quarantine, saturation, lock failures.
+- Test exporter bằng in-memory exporter.
+- Document sampling/retention/redaction.
+
+---
+
+### TD-18 — Event secret rotation và secret provider
+
+**Hiện trạng**
+- Chỉ một HMAC secret; không có `key_id`, không rotate không downtime.
+- Secret lấy từ env/YAML; chưa có tích hợp Vault/KMS/secret provider.
+
+**Hướng xử lý**
+- Hỗ trợ nhiều key (current/previous), header key id, rotation window.
+- Adapter secret provider; không log/không expose.
+- Test replay/rotation.
+
+---
+
+### TD-19 — Invocation HTTP đồng bộ cho Graph dài
+
+**Hiện trạng**
+- `/v1/invocations` chờ Graph hoàn tất/suspend; Graph dài giữ HTTP connection.
+- Chưa có API async `202 + execution_id`, webhook/callback hoặc polling contract chính thức.
+- Event endpoint cũng có thể chạy resume inline.
+
+**Hướng xử lý**
+- Thêm async start mode: persist execution/attempt, trả 202, worker/recovery xử lý.
+- Giữ sync mode cho Graph ngắn; cấu hình timeout/backpressure.
+- API status/webhook + client contract.
+
+---
+
+### TD-20 — Error normalization heuristic
+
+**Hiện trạng**
+- `ValueError`, `TypeError`, `KeyError` bị map thành `VALIDATION_ERROR`; có thể che giấu bug lập trình.
+- `openai`/`httpx` phân loại theo module/class name; provider khác có thể lọt vào `EXECUTION_ERROR`.
+- Public error message đôi khi generic; details bị giới hạn.
+
+**Hướng xử lý**
+- Chỉ map validation khi lỗi thực sự đến từ Pydantic/contract; lỗi lập trình mặc định `EXECUTION_ERROR` (không retry).
+- Adapter-specific classifiers; test bảng lỗi.
+- Giữ cause trong protected logs; public info an toàn.
+
+---
+
+## P2 — chất lượng, mở rộng, vận hành dài hạn
+
+### TD-21 — CI/CD, coverage, pre-commit, testcontainers
+
+**Hiện trạng**
+- Chưa có pipeline CI; test/ruff/mypy chạy thủ công.
+- Chưa có coverage gate; chưa có pre-commit.
+- Postgres integration test skip mặc định; chưa có service container trong CI.
+
+**Hướng xử lý**
+- GitHub Actions/GitLab CI: lint, mypy, unit, Postgres service, Docker build, smoke E2E.
+- Pre-commit: ruff format/check, mypy (incremental), secret scan.
+- Coverage tối thiểu cho contracts/store/engine.
+- Nightly multi-replica/chaos test.
+
+---
+
+### TD-22 — Node framework nâng cao
+
+**Hiện trạng**
+- Chưa có per-node retry, per-node deadline, hooks/middleware, typed state helpers.
+- `BoundedExecutor` có nhưng chưa được dùng.
+- Chỉ hỗ trợ Node async; sync function qua `FunctionNode` nhưng chưa isolate executor mặc định.
+- Không có cơ chế caching/memoization cho Component.
+
+**Hướng xử lý**
+- Thêm `NodePolicy` (retry, timeout, idempotency) nếu use case chứng minh cần.
+- Hook trước/sau Node cho audit/metrics; không biến thành registry.
+- Dùng `BoundedExecutor` cho blocking code hoặc loại bỏ nếu không cần.
+
+---
+
+### TD-23 — Evaluation nâng cao
+
+**Hiện trạng**
+- Có offline runner, expected/expected_error, sampling, outbox.
+- Đã có `dw_sdk.evaluation.AIJudge` + `JudgeVerdict` (score/pass/rationale/risks), dùng được trong Graph node hoặc offline.
+- Sample `product-advisor` dùng AI judge trước/sau khi hỏi lý do khách hàng.
+- Còn thiếu regression comparison, prompt/model/resource version comparison.
+- Chưa có per-node eval CLI; dataset schema còn đơn giản.
+- Chưa có dashboard.
+
+**Hướng xử lý**
+- Judge interface có config rõ ràng; judge không nằm trên critical path.
+- Report so sánh baseline; filter theo resource/model version.
+- CLI `eval node` và `eval graph`; dataset versioning.
+
+---
+
+### TD-24 — Tài liệu/API reference/license
+
+**Hiện trạng**
+- README/runbook/ADR có; chưa có OpenAPI snapshot, API reference tự sinh, contribution guide, license.
+- Design docs bằng tiếng Anh; tech debt/runbook mới bằng tiếng Việt.
+
+**Hướng xử lý**
+- Sinh OpenAPI và lưu snapshot; contract tests.
+- Contribution guide + coding standards + release process.
+- Chọn license và third-party notices.
+
+---
+
+### TD-25 — Supply chain pinning
+
+**Hiện trạng**
+- `pyproject.toml` dùng range; `uv.lock` pin local nhưng Docker `pip install` không dùng lock/hash.
+- Docker base image và Flowable image dùng tag, chưa digest.
+- Mock service Dockerfile dùng requirements range.
+
+**Hướng xử lý**
+- Docker build dùng `uv sync --frozen` hoặc export requirements có hash.
+- Pin digest cho base/Flowable image; renovate/dependabot có kiểm soát.
+- SBOM và image scan.
+
+---
+
+### TD-26 — Sample consistency
+
+**Hiện trạng**
+- `PACKAGE_VERSION` lặp ở `sample_dw/main.py` và `example/dw.yaml`.
+- Khi human approve high-risk, output có `decision=approved` nhưng `approved=false` do risk >= 80; dễ gây nhầm.
+- Sample phụ thuộc shape mock MCP/LLM; không phải contract platform thật.
+
+**Hướng xử lý**
+- Một nguồn version duy nhất (đọc `dw.yaml` hoặc generated metadata).
+- Viết rõ business rule “approved” vs “decision”; test case high-risk.
+- Tách mock contract và platform contract; document mapping.
+
+---
+
+### TD-27 — Resource immutability/schema enforcement
+
+**Hiện trạng**
+- Resolver cache theo version nhưng không lưu/verify content hash.
+- Manifest có `schemas/output` nhưng Graph không tự load/validate output schema từ resource; Pydantic model là nguồn chính.
+- Override nội dung không có audit/approval.
+
+**Hướng xử lý**
+- Thêm checksum vào manifest/cache; cảnh báo nếu content cùng version thay đổi.
+- Nếu schema resource được khai báo, validate compatibility với output model khi startup.
+- Audit override (ai, khi nào, version).
+
+---
+
+### TD-28 — Readiness/startup cleanup
+
+**Hiện trạng**
+- `/readyz` ping store nhưng không ping checkpointer.
+- Nếu startup fail sau khi mở store/checkpointer, cleanup không hoàn chỉnh; process thường exit.
+- Không có retry khởi động khi dependency chưa sẵn sàng (K8s probe đảm nhận một phần).
+
+**Hướng xử lý**
+- Readiness kiểm tra checkpointer (load/query nhẹ).
+- Context manager cleanup toàn bộ tài nguyên khi startup fail.
+- Startup retry có backoff cho dependency tạm thời; fail fast cho config/manifest.
+
+---
+
+### TD-29 — Store conformance tests
+
+**Hiện trạng**
+- Memory và Postgres store chia sẻ protocol nhưng chưa có bộ test conformance chạy cùng một suite cho cả hai.
+- Postgres test hiện chỉ cover claim/suspend/dedupe cơ bản; chưa cover mọi method/edge case.
+
+**Hướng xử lý**
+- Viết `ExecutionStoreContract` test suite; parameterize memory + Postgres.
+- Bao gồm expiry, stale reap, cancel, outbox, malformed JSON, concurrency.
+- Chạy Postgres suite trong CI.
+
+---
+
+### TD-30 — Dead code/status cleanup
+
+**Hiện trạng**
+- `BoundedExecutor` chưa dùng.
+- `assert_transition`/`can_transition` chỉ test.
+- `CorrelationStatus.CLAIMED` gần như không dùng.
+- Một số import/utility/exception path có thể đơn giản hoá.
+
+**Hướng xử lý**
+- Quyết định dùng hay xoá; nếu xoá, cập nhật SRS/state docs.
+- Thêm test cho state machine nếu giữ.
+- Dọn dẹp theo từng PR nhỏ.
+
+### TD-31 — Mock workspace / mock data services chưa durable
+
+**Hiện trạng**
+- `mock_workspace` giữ chat/email/deliveries trong RAM; restart mất state.
+- `mock_business_db` và `mock_knowledge` cũng là dữ liệu seed trong RAM, read-only, không có persistence.
+- Event delivery thất bại chỉ retry thủ công trên UI, không có background retry.
+- UI không có auth; chỉ dùng local/demo. Nội dung message nằm trong RAM và trong event payload gửi tới service.
+- MCP mirror outbound message là best-effort; nếu workspace chưa lên, message không xuất hiện (tool vẫn thành công).
+
+**Hướng xử lý**
+- Nếu cần demo bền vững: dùng SQLite/Postgres cho mock workspace, hoặc chấp nhận là dev-only.
+- Thêm background retry/outbox cho event; hiện tại retry thủ công đã đảm bảo same `event_id` để test dedupe.
+- Không đưa mock workspace vào production; nếu cần, thêm auth/CSRF/size limit.
+- Ghi rõ trong README đây là mock local.
+
+### TD-34 — Debugger/trace chưa đầy đủ
+
+**Hiện trạng**
+- AI trace hiện có graph/node start/end/error/suspend, input/output opt-in, attempt IDs.
+- Chưa có child spans cho từng LLM request, MCP call, DB/KB call; debugger chỉ thấy node-level.
+- `dw_trace_events` chưa có retention/cleanup; capture_io có thể chứa business data nhạy cảm.
+- Debug UI chưa có auth; chỉ dựa vào `x-debug-token` ở API và trusted network.
+- Flowable debugger chỉ đọc; chưa có hành động retry/complete/cancel có kiểm soát.
+- Chưa có trace export/compare giữa hai execution hoặc replay.
+
+**Hướng xử lý**
+- Thêm contextvar tracer cho LLM/MCP/DB/KB để emit child events an toàn.
+- Trace retention/cleanup và masking policy; audit ai đã xem trace.
+- Auth UI (SSO/basic) + CSRF; Flowable actions có confirmation/audit.
+- So sánh execution/trace, export JSON, replay/verify trên dataset.
+
+---
+
+### TD-33 — Mock knowledge base chưa phải RAG vector thật
+
+**Hiện trạng**
+- `mock_knowledge` trả chunk bằng keyword overlap + tag bonus; không có embedding, vector index, reranker hay hybrid search.
+- Sample `order-support` chứng minh pipeline RAG (retrieve → augment prompt → citation), nhưng chất lượng retrieval chỉ mang tính demo.
+- Chưa có evaluation retrieval (recall@k, citation accuracy).
+
+**Hướng xử lý**
+- Nếu cần kiểm chứng RAG thực: thêm adapter embedding/vector DB (pgvector/Qdrant) và giữ interface `kb.search`.
+- Thêm reranker/hybrid search; test retrieval metrics và citation grounding.
+- Không đưa mock keyword search vào production.
+
+---
+
+### TD-32 — Correlation chưa được namespace theo execution
+
+**Hiện trạng**
+- Store chỉ cho một correlation `(correlation_id, event_type)` ở trạng thái `WAITING`; nếu execution khác dùng cùng cặp này, suspend bị từ chối với `CONCURRENCY_ERROR`.
+- Điều này đúng theo nghĩa “không ambiguous”, nhưng sample/MCP phải tự tạo correlation duy nhất (đã sửa mock để dùng idempotency key).
+- Chưa có helper chuẩn để scope correlation theo execution/tenant; Graph author dễ tái sử dụng thread/email id và gặp lỗi.
+
+**Hướng xử lý**
+- Thêm helper/contract `CorrelationKey(execution_id, external_id)` hoặc namespace tự động `execution_id:correlation_id` nếu deployment cho phép.
+- Hoặc giữ correlation toàn cục nhưng trả lỗi sớm với message hướng dẫn ở Node/Graph.
+- Test hai execution đồng thời cùng external thread id; tài liệu hóa semantics.
+- Cân nhắc cho phép nhiều subscription trên cùng external correlation nếu platform hỗ trợ.
+
+---
+
+## Roadmap đề xuất
+
+### Phase 0 — an toàn cho pilot (1–2 tuần)
+`TD-01`, `TD-02`, `TD-03`, `TD-04`, `TD-07`, `TD-08`, `TD-28`
+
+Mục tiêu: không thể invoke/resume trái phép; cancel có hiệu lực phân tán; event không bị quarantine oan; fail-safe khi checkpoint/ledger lệch; fingerprint đủ mạnh.
+
+### Phase 1 — vận hành multi-replica (2–4 tuần)
+`TD-05`, `TD-06`, `TD-09`, `TD-10`, `TD-11`, `TD-12`, `TD-14`, `TD-15`, `TD-16`, `TD-17`, `TD-18`, `TD-19`, `TD-20`
+
+Mục tiêu: E2E nhiều replica thật; Flowable matrix; artifact/MCP adapter thật; retention/backoff; observability đủ để on-call.
+
+### Phase 2 — chất lượng & mở rộng (liên tục)
+`TD-13`, `TD-21`–`TD-27`, `TD-29`, `TD-30`, `TD-32`
+
+Mục tiêu: CI/CD, coverage, tài liệu, evaluation nâng cao, supply chain, dọn nợ nhỏ.
+
+---
+
+## Giới hạn có chủ đích (không tính là bug)
+
+Các mục sau là quyết định phạm vi MVP, không cần “trả nợ” trừ khi yêu cầu thay đổi:
+
+- Không Graph Registry/Graph version registry; dispatch mapping thuộc package.
+- Không Component/Tool Registry; Component là object/function thường.
+- Không multi-tenant runtime, không cross-DW resource sharing.
+- Không exactly-once; chỉ at-least-once + idempotency/reconciliation.
+- Không tự động migrate checkpoint giữa package deployment không tương thích.
+- Không hot reload config.
+- Không LLM billing/quota/router; Gateway sở hữu.
+- Không tự động resume khi expiry; BPMN timer/escalation sở hữu business wait.
+- Không xây dựng MCP server/permission system, chỉ adapter tới Platform.
+
+---
+
+## Snapshot kiểm chứng hiện tại
+
+- Unit/integration: `101 passed, 1 skipped` (Postgres test skip nếu không có `DW_TEST_POSTGRES_DSN`).
+- Postgres store integration: pass khi chạy với Postgres thật.
+- Ruff: pass.
+- Mypy (`ai-node-sdk/src`): pass với `--ignore-missing-imports`.
+- Docker Compose: build + service ready với Postgres checkpointer.
+- Flowable 7.1: BPMN demo chạy được `suspend → human task → Flowable-triggered resume`, `attempt_count=2`, cùng `execution_id`.
+- Chưa có: CI tự động, multi-replica chaos test, load test, coverage gate.
+
+---
+
+## Quy ước cập nhật
+
+Khi hoàn thành một mục:
+
+1. Đổi `Status` thành `Done`.
+2. Thêm dòng ngắn: ngày, PR/commit, test đã thêm.
+3. Nếu thay đổi contract/SRS, cập nhật tài liệu tương ứng.
+4. Nếu phát hiện nợ mới trong lúc sửa, thêm ID mới (không tái sử dụng ID cũ).
+5. Giữ mục `Accepted` kèm lý do nếu quyết định không xử lý.

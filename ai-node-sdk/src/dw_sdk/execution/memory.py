@@ -1,0 +1,466 @@
+"""In-memory execution store for unit tests and local single-process demos.
+
+This store is deliberately non-durable. Production replicas must use a shared
+transactional backend (see ``ai_node_service.persistence.postgres``).
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Sequence
+from datetime import datetime
+
+from dw_sdk.contracts.envelopes import InboundEvent, utcnow
+from dw_sdk.errors.base import concurrency_error
+from dw_sdk.execution.models import (
+    AttemptClaim,
+    AttemptRecord,
+    AttemptStatus,
+    CorrelationRecord,
+    CorrelationStatus,
+    ExecutionRecord,
+    ExecutionStatus,
+    InboxEventRecord,
+    InboxStatus,
+    OutboxRecord,
+    OutboxStatus,
+)
+from dw_sdk.observability.tracing import TraceEvent
+
+
+class MemoryExecutionStore:
+    def __init__(self) -> None:
+        self._lock = asyncio.Lock()
+        self._executions: dict[str, ExecutionRecord] = {}
+        self._attempts: dict[str, AttemptRecord] = {}
+        self._correlations: list[CorrelationRecord] = []
+        self._inbox: dict[str, InboxEventRecord] = {}
+        self._outbox: dict[int, OutboxRecord] = {}
+        self._outbox_seq = 0
+        self._traces: list[TraceEvent] = []
+
+    async def initialize(self) -> None:
+        return None
+
+    async def close(self) -> None:
+        return None
+
+    async def ping(self) -> bool:
+        return True
+
+    async def create_execution(self, record: ExecutionRecord) -> ExecutionRecord:
+        async with self._lock:
+            existing = self._executions.get(record.execution_id)
+            if existing is not None:
+                return existing.model_copy(deep=True)
+            self._executions[record.execution_id] = record.model_copy(deep=True)
+            return record.model_copy(deep=True)
+
+    async def get_execution(self, execution_id: str) -> ExecutionRecord | None:
+        async with self._lock:
+            record = self._executions.get(execution_id)
+            return record.model_copy(deep=True) if record else None
+
+    async def list_executions(
+        self, *, status: ExecutionStatus | None = None, limit: int = 100
+    ) -> list[ExecutionRecord]:
+        async with self._lock:
+            records = [
+                record.model_copy(deep=True)
+                for record in self._executions.values()
+                if status is None or record.status == status
+            ]
+        return sorted(records, key=lambda item: item.created_at, reverse=True)[:limit]
+
+    async def list_attempts(self, execution_id: str, *, limit: int = 100) -> list[AttemptRecord]:
+        async with self._lock:
+            attempts = [
+                attempt.model_copy(deep=True)
+                for attempt in self._attempts.values()
+                if attempt.execution_id == execution_id
+            ]
+        return sorted(attempts, key=lambda item: item.started_at)[:limit]
+
+    async def claim_attempt(
+        self,
+        execution_id: str,
+        *,
+        attempt_id: str,
+        trigger: str,
+        resume_mode: str | None,
+        from_statuses: Sequence[ExecutionStatus],
+        lease_seconds: float,
+        worker_id: str,
+    ) -> AttemptClaim | None:
+        async with self._lock:
+            execution = self._executions.get(execution_id)
+            if execution is None or execution.status not in set(from_statuses):
+                return None
+            now = utcnow()
+            if execution.lease_until is not None and execution.lease_until > now:
+                return None
+            attempt_number = execution.attempt_count + 1
+            lease_until = datetime.fromtimestamp(now.timestamp() + lease_seconds, tz=now.tzinfo)
+            attempt = AttemptRecord(
+                attempt_id=attempt_id,
+                execution_id=execution_id,
+                attempt_number=attempt_number,
+                status=AttemptStatus.RUNNING,
+                trigger=trigger,
+                resume_mode=resume_mode,
+                started_at=now,
+                lease_until=lease_until,
+            )
+            execution.status = ExecutionStatus.RUNNING
+            execution.current_attempt_id = attempt_id
+            execution.attempt_count = attempt_number
+            execution.resume_mode = resume_mode
+            execution.last_trigger = trigger
+            execution.lease_until = lease_until
+            execution.claimed_by = worker_id
+            execution.error_code = None
+            execution.error_retryable = None
+            execution.updated_at = now
+            self._attempts[attempt_id] = attempt
+            return AttemptClaim(
+                execution=execution.model_copy(deep=True), attempt=attempt.model_copy(deep=True)
+            )
+
+    async def touch_attempt(
+        self, execution_id: str, attempt_id: str, *, lease_seconds: float
+    ) -> bool:
+        async with self._lock:
+            execution = self._executions.get(execution_id)
+            attempt = self._attempts.get(attempt_id)
+            if (
+                execution is None
+                or attempt is None
+                or execution.current_attempt_id != attempt_id
+                or execution.status != ExecutionStatus.RUNNING
+                or attempt.status != AttemptStatus.RUNNING
+            ):
+                return False
+            now = utcnow()
+            lease_until = datetime.fromtimestamp(now.timestamp() + lease_seconds, tz=now.tzinfo)
+            execution.lease_until = lease_until
+            execution.updated_at = now
+            attempt.lease_until = lease_until
+            return True
+
+    async def finish_attempt(
+        self,
+        execution_id: str,
+        attempt_id: str,
+        *,
+        attempt_status: AttemptStatus,
+        execution_status: ExecutionStatus,
+        error_code: str | None = None,
+        error_retryable: bool | None = None,
+        final_output: dict | None = None,
+        expires_at: datetime | None = None,
+    ) -> bool:
+        async with self._lock:
+            execution = self._executions.get(execution_id)
+            attempt = self._attempts.get(attempt_id)
+            if execution is None or attempt is None:
+                return False
+            if attempt.status != AttemptStatus.RUNNING:
+                return attempt.status == attempt_status
+            now = utcnow()
+            attempt.status = attempt_status
+            attempt.finished_at = now
+            attempt.error_code = error_code
+            attempt.error_retryable = error_retryable
+            attempt.lease_until = None
+            if execution.current_attempt_id != attempt_id:
+                return False
+            execution.status = execution_status
+            execution.error_code = error_code
+            execution.error_retryable = error_retryable
+            execution.updated_at = now
+            execution.lease_until = None
+            execution.claimed_by = None
+            if final_output is not None:
+                execution.final_output = final_output
+            if execution_status.waiting:
+                execution.suspended_at = now
+                if expires_at is not None:
+                    execution.expires_at = expires_at
+            else:
+                execution.suspended_at = None
+                execution.expires_at = None
+            if execution_status.terminal:
+                for correlation in self._correlations:
+                    if (
+                        correlation.execution_id == execution_id
+                        and correlation.status == CorrelationStatus.WAITING
+                    ):
+                        correlation.status = (
+                            CorrelationStatus.CANCELLED
+                            if execution_status
+                            in {ExecutionStatus.CANCELLED, ExecutionStatus.EXPIRED}
+                            else CorrelationStatus.CONSUMED
+                        )
+                        correlation.updated_at = now
+            return True
+
+    async def suspend_execution(
+        self,
+        execution_id: str,
+        attempt_id: str,
+        *,
+        waiting_status: ExecutionStatus,
+        correlations: Sequence[CorrelationRecord],
+        expires_at: datetime | None,
+    ) -> bool:
+        async with self._lock:
+            execution = self._executions.get(execution_id)
+            attempt = self._attempts.get(attempt_id)
+            if (
+                execution is None
+                or attempt is None
+                or execution.current_attempt_id != attempt_id
+                or execution.status != ExecutionStatus.RUNNING
+                or attempt.status != AttemptStatus.RUNNING
+            ):
+                return False
+            now = utcnow()
+            for correlation in correlations:
+                for existing in self._correlations:
+                    if (
+                        existing.correlation_id == correlation.correlation_id
+                        and existing.event_type == correlation.event_type
+                        and existing.status == CorrelationStatus.WAITING
+                        and existing.execution_id != execution_id
+                    ):
+                        raise concurrency_error(
+                            "Correlation is already waiting for another execution",
+                            correlation_id=correlation.correlation_id,
+                            event_type=correlation.event_type,
+                        )
+            for existing in self._correlations:
+                if (
+                    existing.execution_id == execution_id
+                    and existing.status == CorrelationStatus.WAITING
+                ):
+                    existing.status = CorrelationStatus.CONSUMED
+                    existing.updated_at = now
+            for correlation in correlations:
+                self._correlations.append(
+                    correlation.model_copy(
+                        update={
+                            "execution_id": execution_id,
+                            "attempt_id": attempt_id,
+                            "status": CorrelationStatus.WAITING,
+                            "updated_at": now,
+                        },
+                        deep=True,
+                    )
+                )
+            attempt.status = AttemptStatus.SUSPENDED
+            attempt.finished_at = now
+            attempt.lease_until = None
+            execution.status = waiting_status
+            execution.suspended_at = now
+            execution.expires_at = expires_at
+            execution.lease_until = None
+            execution.claimed_by = None
+            execution.correlation_id = correlations[0].correlation_id if correlations else None
+            execution.updated_at = now
+            return True
+
+    async def get_correlation(
+        self, correlation_id: str, event_type: str
+    ) -> CorrelationRecord | None:
+        async with self._lock:
+            matches = [
+                item
+                for item in self._correlations
+                if item.correlation_id == correlation_id and item.event_type == event_type
+            ]
+            waiting = [item for item in matches if item.status == CorrelationStatus.WAITING]
+            if len(waiting) > 1:
+                raise concurrency_error(
+                    "Multiple suspended executions use the same correlation",
+                    correlation_id=correlation_id,
+                    event_type=event_type,
+                )
+            if waiting:
+                return waiting[0].model_copy(deep=True)
+            if not matches:
+                return None
+            return max(matches, key=lambda item: item.created_at).model_copy(deep=True)
+
+    async def accept_event(self, event: InboundEvent) -> bool:
+        async with self._lock:
+            if event.event_id in self._inbox:
+                return False
+            self._inbox[event.event_id] = InboxEventRecord.from_event(event)
+            return True
+
+    async def get_inbox_event(self, event_id: str) -> InboxEventRecord | None:
+        async with self._lock:
+            record = self._inbox.get(event_id)
+            return record.model_copy(deep=True) if record else None
+
+    async def pending_events(
+        self, *, limit: int = 50, max_attempts: int = 5
+    ) -> list[InboxEventRecord]:
+        async with self._lock:
+            records = [
+                record.model_copy(deep=True)
+                for record in self._inbox.values()
+                if record.status == InboxStatus.RECEIVED
+                or (record.status == InboxStatus.FAILED and record.attempts < max_attempts)
+            ]
+        return sorted(records, key=lambda item: item.received_at)[:limit]
+
+    async def mark_event(
+        self,
+        event_id: str,
+        status: InboxStatus,
+        *,
+        error: str | None = None,
+        increment_attempt: bool = False,
+    ) -> None:
+        async with self._lock:
+            record = self._inbox.get(event_id)
+            if record is None:
+                return
+            record.status = status
+            record.last_error = error
+            if increment_attempt:
+                record.attempts += 1
+            if status in {
+                InboxStatus.DISPATCHED,
+                InboxStatus.DUPLICATE,
+                InboxStatus.QUARANTINED,
+            }:
+                record.processed_at = utcnow()
+
+    async def expire_due(self, now: datetime | None = None) -> int:
+        async with self._lock:
+            current = now or utcnow()
+            expired = 0
+            for execution in self._executions.values():
+                if (
+                    execution.status.waiting
+                    and execution.expires_at is not None
+                    and execution.expires_at <= current
+                ):
+                    execution.status = ExecutionStatus.EXPIRED
+                    execution.updated_at = current
+                    execution.lease_until = None
+                    expired += 1
+            for correlation in self._correlations:
+                if (
+                    correlation.status == CorrelationStatus.WAITING
+                    and correlation.expires_at is not None
+                    and correlation.expires_at <= current
+                ):
+                    correlation.status = CorrelationStatus.EXPIRED
+                    correlation.updated_at = current
+            return expired
+
+    async def reap_stale(self, now: datetime | None = None) -> int:
+        async with self._lock:
+            current = now or utcnow()
+            reaped = 0
+            for execution in self._executions.values():
+                if (
+                    execution.status == ExecutionStatus.RUNNING
+                    and execution.lease_until is not None
+                    and execution.lease_until <= current
+                ):
+                    if execution.current_attempt_id:
+                        attempt = self._attempts.get(execution.current_attempt_id)
+                        if attempt and attempt.status == AttemptStatus.RUNNING:
+                            attempt.status = AttemptStatus.ABANDONED
+                            attempt.finished_at = current
+                            attempt.lease_until = None
+                    execution.status = ExecutionStatus.FAILED
+                    execution.error_code = "RECOVERY_ABANDONED"
+                    execution.error_retryable = True
+                    execution.updated_at = current
+                    execution.lease_until = None
+                    execution.claimed_by = None
+                    reaped += 1
+            return reaped
+
+    async def cancel_execution(
+        self, execution_id: str, *, reason: str | None = None
+    ) -> bool:
+        async with self._lock:
+            execution = self._executions.get(execution_id)
+            if execution is None or execution.status.terminal:
+                return False
+            now = utcnow()
+            execution.status = ExecutionStatus.CANCELLED
+            execution.error_code = reason or "CANCELLED"
+            execution.updated_at = now
+            execution.lease_until = None
+            if execution.current_attempt_id:
+                attempt = self._attempts.get(execution.current_attempt_id)
+                if attempt and attempt.status == AttemptStatus.RUNNING:
+                    attempt.status = AttemptStatus.CANCELLED
+                    attempt.finished_at = now
+            for correlation in self._correlations:
+                if (
+                    correlation.execution_id == execution_id
+                    and correlation.status == CorrelationStatus.WAITING
+                ):
+                    correlation.status = CorrelationStatus.CANCELLED
+                    correlation.updated_at = now
+            return True
+
+    async def append_trace_events(self, events: Sequence[TraceEvent]) -> None:
+        async with self._lock:
+            for event in events:
+                self._traces.append(event.model_copy(deep=True))
+
+    async def list_trace_events(
+        self,
+        execution_id: str,
+        *,
+        attempt_id: str | None = None,
+        limit: int = 1000,
+    ) -> list[TraceEvent]:
+        async with self._lock:
+            events = [
+                event.model_copy(deep=True)
+                for event in self._traces
+                if event.execution_id == execution_id
+                and (attempt_id is None or event.attempt_id == attempt_id)
+            ]
+        return events[-limit:]
+
+    async def append_outbox(self, topic: str, payload: dict) -> None:
+        async with self._lock:
+            self._outbox_seq += 1
+            self._outbox[self._outbox_seq] = OutboxRecord(
+                id=self._outbox_seq, topic=topic, payload=payload
+            )
+
+    async def pending_outbox(self, *, limit: int = 50) -> list[OutboxRecord]:
+        async with self._lock:
+            records = [
+                record.model_copy(deep=True)
+                for record in self._outbox.values()
+                if record.status == OutboxStatus.PENDING
+                or (record.status == OutboxStatus.FAILED and record.attempts < 10)
+            ]
+        return sorted(records, key=lambda item: item.id)[:limit]
+
+    async def mark_outbox(
+        self, outbox_id: int, status: OutboxStatus, *, error: str | None = None
+    ) -> None:
+        async with self._lock:
+            record = self._outbox.get(outbox_id)
+            if record is None:
+                return
+            record.status = status
+            record.last_error = error
+            if status == OutboxStatus.PUBLISHED:
+                record.published_at = utcnow()
+            else:
+                record.attempts += 1

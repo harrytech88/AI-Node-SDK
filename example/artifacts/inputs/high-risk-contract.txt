@@ -1,0 +1,2 @@
+This is a high-risk procurement agreement.
+HIGH_RISK: unlimited liability, no termination clause, and unusual data-sharing terms.

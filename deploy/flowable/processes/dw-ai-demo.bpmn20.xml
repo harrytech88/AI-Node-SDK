@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="http://digitalworker.example/sample">
+
+  <error id="businessRejected" errorCode="DEMO_REJECTED"/>
+  <error id="policyRejected" errorCode="DOC_POLICY_REJECTED"/>
+
+  <process id="dwAiDemo" name="DW AI document review demo" isExecutable="true">
+
+    <startEvent id="start"/>
+    <sequenceFlow id="flowStart" sourceRef="start" targetRef="reviewAi"/>
+
+    <serviceTask id="reviewAi" name="AI document review"
+                 flowable:type="external" flowable:topic="dw-ai"/>
+
+    <boundaryEvent id="businessErrorBoundary" attachedToRef="reviewAi">
+      <errorEventDefinition errorRef="businessRejected"/>
+    </boundaryEvent>
+    <boundaryEvent id="policyErrorBoundary" attachedToRef="reviewAi">
+      <errorEventDefinition errorRef="policyRejected"/>
+    </boundaryEvent>
+    <sequenceFlow id="flowBusinessError" sourceRef="businessErrorBoundary" targetRef="rejectedEnd"/>
+    <sequenceFlow id="flowPolicyError" sourceRef="policyErrorBoundary" targetRef="rejectedEnd"/>
+
+    <sequenceFlow id="flowReviewed" sourceRef="reviewAi" targetRef="statusGateway"/>
+
+    <exclusiveGateway id="statusGateway" default="flowFailed"/>
+    <sequenceFlow id="flowCompleted" sourceRef="statusGateway" targetRef="completedEnd">
+      <conditionExpression xsi:type="tFormalExpression"><![CDATA[${ai_status == 'completed'}]]></conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="flowSuspended" sourceRef="statusGateway" targetRef="humanReviewTask">
+      <conditionExpression xsi:type="tFormalExpression"><![CDATA[${ai_status == 'suspended'}]]></conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="flowFailed" sourceRef="statusGateway" targetRef="failedEnd"/>
+
+    <userTask id="humanReviewTask" name="Human document review" flowable:assignee="demo"/>
+    <sequenceFlow id="flowHumanApproved" sourceRef="humanReviewTask" targetRef="resumeAi"/>
+
+    <serviceTask id="resumeAi" name="AI resume after human decision"
+                 flowable:type="external" flowable:topic="dw-ai"/>
+    <sequenceFlow id="flowResumed" sourceRef="resumeAi" targetRef="completedEnd"/>
+
+    <endEvent id="completedEnd"/>
+    <endEvent id="rejectedEnd"/>
+    <endEvent id="failedEnd"/>
+
+  </process>
+</definitions>

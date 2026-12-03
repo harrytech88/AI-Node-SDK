@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DW Debugger</title>
+  <style>
+    :root {
+      --bg: #0b1220; --panel: #111b2e; --panel2: #16223a; --line: #283752;
+      --text: #e5edf9; --muted: #93a6c5; --accent: #6aa6ff; --ok: #34d399;
+      --warn: #fbbf24; --err: #fb7185; --purple: #c4b5fd;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: var(--text); background: radial-gradient(1100px 600px at 10% 0%, #17264a, var(--bg) 60%);
+      min-height: 100vh; }
+    header { position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between;
+      align-items: center; gap: 14px; padding: 14px 22px; border-bottom: 1px solid var(--line);
+      background: rgba(11,18,32,.82); backdrop-filter: blur(12px); }
+    h1 { font-size: 17px; margin: 0; }
+    .sub { color: var(--muted); font-size: 12px; margin-top: 3px; }
+    .status { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 7px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--warn); }
+    .dot.ok { background: var(--ok); } .dot.bad { background: var(--err); }
+    .wrap { max-width: 1600px; margin: 0 auto; padding: 18px 22px 40px; }
+    .search { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)) auto; gap: 9px;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+    input, select { width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+      border-radius: 8px; padding: 9px 10px; font: inherit; outline: none; }
+    input:focus { border-color: var(--accent); }
+    button { border: 1px solid #3b66c9; background: linear-gradient(180deg,#5b95f5,#2e67dc);
+      color: white; border-radius: 8px; padding: 9px 15px; font-weight: 650; cursor: pointer; }
+    button.secondary { background: transparent; border-color: var(--line); color: var(--muted); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .layout { display: grid; grid-template-columns: 280px minmax(0,1fr); gap: 16px; margin-top: 16px; }
+    .card { background: linear-gradient(180deg, rgba(22,34,58,.96), rgba(17,27,46,.96));
+      border: 1px solid var(--line); border-radius: 13px; overflow: hidden; }
+    .card-head { padding: 13px 15px; border-bottom: 1px solid var(--line); display: flex;
+      justify-content: space-between; align-items: center; gap: 10px; }
+    .card-head h2 { font-size: 13px; margin: 0; letter-spacing: .2px; }
+    .list { max-height: 55vh; overflow: auto; }
+    .list-item { padding: 10px 12px; border-bottom: 1px solid rgba(40,55,82,.65); cursor: pointer; }
+    .list-item:hover { background: rgba(106,166,255,.08); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; }
+    .muted { color: var(--muted); }
+    .cards { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-bottom: 14px; }
+    .stat { padding: 13px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+    .stat .label { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .7px; }
+    .stat .value { font-size: 19px; font-weight: 750; margin-top: 5px; }
+    .tabs { display: flex; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+    .tab { background: transparent; border: 1px solid transparent; color: var(--muted); padding: 7px 11px; border-radius: 8px; }
+    .tab.active { background: #193565; border-color: #3459aa; color: #fff; }
+    .panel { padding: 14px; }
+    .panel[hidden] { display: none; }
+    .errors { border: 1px solid rgba(251,113,133,.4); background: rgba(251,113,133,.08);
+      border-radius: 10px; padding: 10px 12px; color: #fecdd3; font-size: 12px; margin-bottom: 12px; white-space: pre-wrap; }
+    .attempt { border: 1px solid var(--line); border-radius: 11px; margin-bottom: 14px; overflow: hidden; background: var(--panel); }
+    .attempt-head { padding: 10px 12px; background: rgba(106,166,255,.06); border-bottom: 1px solid var(--line);
+      display: flex; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
+    .attempt-head strong { font-size: 12px; }
+    .event { border-bottom: 1px solid rgba(40,55,82,.6); padding: 9px 12px; }
+    .event:last-child { border-bottom: 0; }
+    .event-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+    .tag { padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; text-transform: uppercase; }
+    .tag.ok { background: rgba(52,211,153,.13); color: var(--ok); }
+    .tag.error { background: rgba(251,113,133,.13); color: var(--err); }
+    .tag.suspended { background: rgba(251,191,36,.13); color: var(--warn); }
+    .tag.cancelled { background: rgba(196,181,253,.13); color: var(--purple); }
+    .node { font-weight: 700; font-size: 12px; }
+    details { margin-top: 7px; }
+    summary { color: var(--accent); cursor: pointer; font-size: 11px; }
+    pre { margin: 7px 0 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px;
+      background: #0a1221; overflow: auto; max-height: 360px; font-size: 11px; line-height: 1.45; }
+    table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid rgba(40,55,82,.65); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 10.5px; text-transform: uppercase; letter-spacing: .4px; }
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .empty { padding: 25px 12px; color: var(--muted); text-align: center; font-size: 12px; }
+    .toast { font-size: 11.5px; color: var(--muted); margin-left: auto; }
+    .toast.bad { color: var(--err); } .toast.ok { color: var(--ok); }
+    @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } .cards { grid-template-columns: repeat(2,1fr); } }
+    @media (max-width: 760px) { .search { grid-template-columns: 1fr; } .split { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>DW Debugger</h1>
+    <div class="sub">AI Node trace · Graph state · Flowable process activities · DB/KB context</div>
+  </div>
+  <div class="status"><span id="health-dot" class="dot"></span><span id="health-text">checking…</span></div>
+</header>
+
+<div class="wrap">
+  <form class="search" id="search-form">
+    <input id="execution-id" placeholder="AI execution_id (e.g. exec-...)" />
+    <input id="process-id" placeholder="Flowable process_instance_id" />
+    <input id="business-key" placeholder="Flowable businessKey / execution_id" />
+    <input id="limit" type="number" min="1" max="100" value="20" title="Recent execution limit" />
+    <button type="submit" id="load">Trace</button>
+  </form>
+
+  <div class="layout">
+    <aside class="card">
+      <div class="card-head">
+        <h2>Recent AI Executions</h2>
+        <button class="secondary" id="reload-list" type="button">↻</button>
+      </div>
+      <div class="list" id="recent"></div>
+    </aside>
+
+    <main>
+      <div id="errors"></div>
+      <div class="cards" id="summary"></div>
+      <div class="card">
+        <div class="tabs">
+          <button class="tab active" data-tab="trace">AI Trace</button>
+          <button class="tab" data-tab="state">AI State</button>
+          <button class="tab" data-tab="flowable">Flowable</button>
+          <button class="tab" data-tab="raw">Raw</button>
+          <span class="toast" id="toast"></span>
+        </div>
+        <div class="panel" id="panel-trace"><div class="empty">Run a trace to see AI Node input/output.</div></div>
+        <div class="panel" id="panel-state" hidden><div class="empty">No state loaded.</div></div>
+        <div class="panel" id="panel-flowable" hidden><div class="empty">No Flowable process loaded.</div></div>
+        <div class="panel" id="panel-raw" hidden><div class="empty">No raw response loaded.</div></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+  const state = { data: null, loading: false };
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
+  const pretty = (v) => JSON.stringify(v ?? null, null, 2);
+  const fmt = (v) => {
+    if (!v) return "—";
+    const d = new Date(v); return Number.isNaN(d.getTime()) ? String(v) : d.toLocaleString();
+  };
+  const ms = (v) => v == null ? "—" : `${Number(v).toFixed(1)} ms`;
+
+  function toast(msg, kind = "") {
+    $("toast").textContent = msg;
+    $("toast").className = "toast " + kind;
+    clearTimeout(toast.t); toast.t = setTimeout(() => { $("toast").textContent = ""; $("toast").className = "toast"; }, 6000);
+  }
+
+  async function api(path) {
+    const r = await fetch(path);
+    let data = null;
+    try { data = await r.json(); } catch (_) {}
+    if (!r.ok) throw new Error((data && (data.detail || data.error)) || `HTTP ${r.status}`);
+    return data;
+  }
+
+  async function checkHealth() {
+    try {
+      await api("/api/config");
+      $("health-dot").className = "dot ok";
+      $("health-text").textContent = "debugger ready";
+    } catch (e) {
+      $("health-dot").className = "dot bad";
+      $("health-text").textContent = "debugger unavailable";
+    }
+  }
+
+  function renderRecent(executions) {
+    if (!executions.length) {
+      $("recent").innerHTML = `<div class="empty">No executions yet.</div>`; return;
+    }
+    $("recent").innerHTML = executions.map((e) => `
+      <div class="list-item" data-exec="${esc(e.execution_id)}">
+        <div class="mono">${esc(e.execution_id)}</div>
+        <div class="muted" style="font-size:11px;margin-top:4px">${esc(e.graph_id)} · ${esc(e.status)} · attempts ${esc(e.attempt_count)}</div>
+      </div>`).join("");
+    $("recent").querySelectorAll("[data-exec]").forEach((node) => {
+      node.onclick = () => { $("execution-id").value = node.dataset.exec; loadCase({ execution_id: node.dataset.exec }); };
+    });
+  }
+
+  async function loadRecent() {
+    try {
+      const data = await api(`/api/ai/executions?limit=${encodeURIComponent($("limit").value || 20)}`);
+      renderRecent(data.executions || []);
+      if (data.error) toast(data.error, "bad");
+    } catch (e) { toast(e.message, "bad"); }
+  }
+
+  function renderSummary(data) {
+    const ai = data.ai || {}, ex = ai.execution || {}, fl = data.flowable || {};
+    const process = fl.process || {};
+    const traceEvents = ai.events || [];
+    const attemptIds = new Set(traceEvents.map((e) => e.attempt_id).filter(Boolean));
+    const cards = [
+      ["AI status", ex.status || "—"],
+      ["Graph", ex.graph_id || "—"],
+      ["Attempts", ex.attempt_count ?? (attemptIds.size || "—")],
+      ["Flowable", fl.found ? (process.name || process.processDefinitionName || process.id || "found") : "not loaded"],
+    ];
+    $("summary").innerHTML = cards.map(([label, value]) => `
+      <div class="stat"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div></div>`).join("");
+  }
+
+  function eventBlock(event) {
+    const status = (event.status || "ok").toLowerCase();
+    const input = event.input == null ? null : event.input;
+    const output = event.output == null ? null : event.output;
+    return `<div class="event">
+      <div class="event-row">
+        <span class="tag ${esc(status)}">${esc(status)}</span>
+        <span class="node">${esc(event.event_type)}</span>
+        ${event.node_id ? `<span class="mono muted">${esc(event.node_id)}</span>` : ""}
+        <span class="muted mono">${esc(ms(event.duration_ms))}</span>
+        <span class="muted mono">${esc(fmt(event.timestamp))}</span>
+        ${event.error_code ? `<span class="mono" style="color:var(--err)">${esc(event.error_code)}</span>` : ""}
+      </div>
+      ${input != null ? `<details><summary>input</summary><pre>${esc(pretty(input))}</pre></details>` : ""}
+      ${output != null ? `<details><summary>output</summary><pre>${esc(pretty(output))}</pre></details>` : ""}
+    </div>`;
+  }
+
+  function renderTrace(data) {
+    const ai = data.ai || {};
+    const events = ai.events || [];
+    if (!events.length) {
+      $("panel-trace").innerHTML = `<div class="empty">No trace events. Is <code>DW_DEBUG__ENABLED=true</code> and capture_io enabled? The debugger can see execution metadata without trace events.</div>`;
+      return;
+    }
+    const attempts = new Map();
+    for (const event of events) {
+      const key = event.attempt_id || "unknown";
+      if (!attempts.has(key)) attempts.set(key, []);
+      attempts.get(key).push(event);
+    }
+    $("panel-trace").innerHTML = [...attempts.entries()].map(([attemptId, items]) => `
+      <div class="attempt">
+        <div class="attempt-head">
+          <strong>Attempt <span class="mono">${esc(attemptId)}</span></strong>
+          <span class="muted mono">${items.length} event(s)</span>
+        </div>
+        ${items.map(eventBlock).join("")}
+      </div>`).join("");
+  }
+
+  function renderState(data) {
+    const state = (data.ai || {}).state;
+    if (!state) { $("panel-state").innerHTML = `<div class="empty">No AI state loaded.</div>`; return; }
+    $("panel-state").innerHTML = `<pre>${esc(pretty(state))}</pre>`;
+  }
+
+  function renderFlowable(data) {
+    const fl = data.flowable || {};
+    if (!fl.found) { $("panel-flowable").innerHTML = `<div class="empty">No Flowable process found. Check process_instance_id/businessKey or Flowable connectivity.</div>`; return; }
+    const process = fl.process || {};
+    const activities = fl.activities || [];
+    const tasks = fl.tasks || [];
+    const variables = fl.variables || [];
+    $("panel-flowable").innerHTML = `
+      <div class="cards" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+        <div class="stat"><div class="label">Process</div><div class="value mono" style="font-size:13px">${esc(process.id || "—")}</div></div>
+        <div class="stat"><div class="label">Definition</div><div class="value mono" style="font-size:12px">${esc(process.processDefinitionName || process.processDefinitionId || "—")}</div></div>
+        <div class="stat"><div class="label">Source</div><div class="value" style="font-size:13px">${esc(fl.source || "—")}</div></div>
+      </div>
+      <h3 style="font-size:12px;margin:14px 0 6px">Activities</h3>
+      <table><thead><tr><th>Activity</th><th>Name</th><th>Type</th><th>Start</th><th>End</th><th>Duration</th></tr></thead><tbody>
+      ${activities.map((a) => `<tr><td class="mono">${esc(a.activityId)}</td><td>${esc(a.activityName)}</td><td>${esc(a.activityType)}</td><td>${esc(fmt(a.startTime))}</td><td>${esc(fmt(a.endTime))}</td><td>${esc(a.durationInMillis == null ? "—" : a.durationInMillis + " ms")}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">No activities.</td></tr>`}
+      </tbody></table>
+      <div class="split" style="margin-top:16px">
+        <div><h3 style="font-size:12px">Tasks</h3><table><thead><tr><th>Task</th><th>Name</th><th>Assignee</th><th>Ended</th></tr></thead><tbody>
+          ${tasks.map((t) => `<tr><td class="mono">${esc(t.id || t.taskId)}</td><td>${esc(t.name)}</td><td>${esc(t.assignee)}</td><td>${esc(fmt(t.endTime))}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">No tasks.</td></tr>`}
+        </tbody></table></div>
+        <div><h3 style="font-size:12px">Variables</h3><table><thead><tr><th>Name</th><th>Type</th><th>Value</th></tr></thead><tbody>
+          ${variables.map((v) => `<tr><td class="mono">${esc(v.name)}</td><td>${esc(v.type)}</td><td class="mono">${esc(typeof v.value === "object" ? JSON.stringify(v.value) : v.value)}</td></tr>`).join("") || `<tr><td colspan="3" class="muted">No variables.</td></tr>`}
+        </tbody></table></div>
+      </div>`;
+  }
+
+  function renderAll(data) {
+    state.data = data;
+    const errors = data.errors || [];
+    $("errors").innerHTML = errors.length ? `<div class="errors">${errors.map(esc).join("\n")}</div>` : "";
+    renderSummary(data);
+    renderTrace(data);
+    renderState(data);
+    renderFlowable(data);
+    $("panel-raw").innerHTML = `<pre>${esc(pretty(data))}</pre>`;
+  }
+
+  async function loadCase({ execution_id = "", process_instance_id = "", business_key = "" }) {
+    const params = new URLSearchParams();
+    if (execution_id) params.set("execution_id", execution_id.trim());
+    if (process_instance_id) params.set("process_instance_id", process_instance_id.trim());
+    if (business_key) params.set("business_key", business_key.trim());
+    if (![...params.keys()].length) { toast("Enter an execution/process/business key", "bad"); return; }
+    state.loading = true; $("load").disabled = true; toast("loading…");
+    try {
+      const data = await api(`/api/debug/case?${params.toString()}`);
+      renderAll(data);
+      toast("trace loaded", "ok");
+    } catch (e) { toast(e.message, "bad"); }
+    finally { state.loading = false; $("load").disabled = false; }
+  }
+
+  $("search-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    loadCase({
+      execution_id: $("execution-id").value,
+      process_instance_id: $("process-id").value,
+      business_key: $("business-key").value,
+    });
+  });
+  $("reload-list").onclick = loadRecent;
+  document.querySelectorAll(".tab").forEach((tab) => {
+    tab.onclick = () => {
+      document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === tab));
+      for (const name of ["trace", "state", "flowable", "raw"]) {
+        $(`panel-${name}`).hidden = name !== tab.dataset.tab;
+      }
+    };
+  });
+
+  checkHealth();
+  loadRecent();
+</script>
+</body>
+</html>

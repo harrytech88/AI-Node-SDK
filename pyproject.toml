@@ -1,0 +1,42 @@
+[project]
+name = "dw-ai-node-sdk-workspace"
+version = "0.0.0"
+description = "Workspace for the Digital Worker AI Node SDK"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = [
+  "pytest>=8.0,<9",
+  "pytest-asyncio>=0.24,<2",
+  "ruff>=0.6,<1",
+  "mypy>=1.11,<2",
+  "types-PyYAML>=6.0",
+]
+
+[tool.uv.workspace]
+members = ["ai-node-sdk", "example", "mockup-services", "tools/dw-debugger"]
+
+[tool.pytest.ini_options]
+testpaths = ["ai-node-sdk/tests", "example/tests", "mockup-services/tests", "tools/dw-debugger/tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = [
+  "ignore::DeprecationWarning:langgraph.*",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501", "B008", "UP042"]
+
+[tool.mypy]
+python_version = "3.11"
+warn_unused_ignores = true
+ignore_missing_imports = true

@@ -1,0 +1,22 @@
+apiVersion: dw-sdk/v1
+kind: Capability
+metadata:
+  id: order-support
+  description: Answer customer questions using an external business DB and knowledge-base RAG.
+resources:
+  instruction:
+    path: instructions/support.md
+    version: "1.0"
+    media_type: text/markdown
+  prompts:
+    system:
+      path: prompts/system.md
+      version: "1.0"
+    answer:
+      path: prompts/answer.md
+      version: "1.0"
+  templates:
+    answer:
+      path: templates/answer.md
+      version: "1.0"
+      media_type: text/markdown

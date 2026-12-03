@@ -1,0 +1,39 @@
+{
+  "products": [
+    {
+      "product_id": "laptop-budget",
+      "name": "BudgetBook 14",
+      "category": "laptop",
+      "price": 799,
+      "features": ["16GB RAM", "512GB SSD", "1 year warranty"]
+    },
+    {
+      "product_id": "laptop-pro",
+      "name": "ProBook X",
+      "category": "laptop",
+      "price": 1499,
+      "features": ["32GB RAM", "1TB SSD", "high-performance CPU"]
+    },
+    {
+      "product_id": "laptop-support",
+      "name": "CareBook 15",
+      "category": "laptop",
+      "price": 1199,
+      "features": ["24GB RAM", "3 year on-site support", "business warranty"]
+    },
+    {
+      "product_id": "phone-budget",
+      "name": "ValuePhone 5",
+      "category": "phone",
+      "price": 399,
+      "features": ["long battery", "dual SIM", "2 year warranty"]
+    },
+    {
+      "product_id": "phone-pro",
+      "name": "ProPhone 9",
+      "category": "phone",
+      "price": 999,
+      "features": ["flagship camera", "fast chip", "premium support"]
+    }
+  ]
+}

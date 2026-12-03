@@ -1,0 +1,103 @@
+package:
+  id: sample-dw
+  version: 0.1.0
+  description: Sample Digital Worker demonstrating Nodes, Graphs, resources, LLM, MCP, artifacts, suspension, HITL and Flowable.
+
+environment: local
+
+runtime:
+  global_concurrency: 8
+  per_graph_concurrency:
+    document-review: 4
+    employee-followup: 8
+  attempt_deadline_seconds: 120
+  lease_seconds: 60
+  heartbeat_seconds: 15
+  persist_final_output: true
+  recovery_interval_seconds: 2
+  event_max_attempts: 5
+
+llm:
+  enabled: true
+  base_url: http://localhost:8001/v1
+  model: dw-mock-model
+  temperature: 0.0
+  max_tokens: 1024
+  timeout_seconds: 30
+  max_retries: 2
+
+mcp:
+  enabled: true
+  base_url: http://localhost:8002
+  allowed_tools:
+    - compliance.lookup
+    - teams.send_message
+    - email.send
+    - catalog.search
+    - db.customer.get
+    - db.orders.list
+    - db.inventory.get
+    - kb.search
+  timeout_seconds: 15
+  max_retries: 1
+
+artifacts:
+  enabled: true
+  base_dir: ./example/artifacts
+  uri_scheme: file
+  max_bytes: 10485760
+  allowed_uri_prefixes:
+    - file://inputs/
+    - file://generated/
+
+events:
+  secret: null
+  insecure_dev_mode: true
+  signature_header: x-dw-signature
+  max_skew_seconds: 300
+  max_payload_bytes: 1048576
+  retention_days: 30
+
+telemetry:
+  enabled: false
+  service_name: sample-dw-node-service
+  sample_ratio: 1.0
+  capture_content: false
+
+evaluation:
+  enabled: true
+  sampling_ratio: 1.0
+  transport: log
+
+flowable:
+  enabled: false
+  base_url: http://localhost:8080/flowable-rest/service
+  protocol: external_job
+  username: rest-admin
+  worker_id: sample-dw-worker
+  topic: dw-ai
+  lock_seconds: 120
+  max_tasks: 5
+  retry_count: 3
+  retry_timeout_ms: 5000
+
+checkpoint:
+  backend: memory
+  setup: true
+
+database:
+  dsn: ""
+
+service:
+  host: 0.0.0.0
+  port: 8000
+  package: sample_dw.main:create_package
+  json_logs: true
+  start_recovery_worker: true
+  expose_docs: true
+
+debug:
+  enabled: false
+  capture_io: false
+  max_events: 2000
+  max_payload_chars: 20000
