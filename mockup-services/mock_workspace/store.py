@@ -295,6 +295,19 @@ class WorkspaceStore:
             self._persist()
             return dict(delivery)
 
+    async def failed_deliveries(
+        self, *, limit: int = 20, max_attempts: int = 5
+    ) -> list[dict[str, Any]]:
+        async with self._lock:
+            items = [
+                dict(delivery)
+                for delivery in self.deliveries.values()
+                if delivery.get("status") == "failed"
+                and int(delivery.get("attempts", 0)) < max_attempts
+            ]
+        items.sort(key=lambda item: item.get("created_at", ""))
+        return items[:limit]
+
     async def get_delivery(self, delivery_id: str) -> dict[str, Any] | None:
         async with self._lock:
             delivery = self.deliveries.get(delivery_id)

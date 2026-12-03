@@ -104,6 +104,8 @@ services:
       DW_EVENT_SECRET: ${DW_EVENT_SECRET:-demo-event-secret}
       WORKSPACE_EVENT_TIMEOUT_SECONDS: "15"
       WORKSPACE_STATE_FILE: /data/workspace.json
+      WORKSPACE_RETRY_INTERVAL_SECONDS: "15"
+      WORKSPACE_RETRY_MAX_ATTEMPTS: "5"
     ports:
       - "${MOCK_WORKSPACE_PORT:-8003}:8003"
     volumes:

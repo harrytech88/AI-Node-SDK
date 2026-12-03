@@ -46,6 +46,7 @@ class EventPublisher:
             "correlation_id": event.get("correlation_id"),
             "event_type": event.get("event_type"),
             "status": "failed",
+            "attempts": 0,
             "http_status": None,
             "error": None,
             "response": None,

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import os
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -14,7 +16,10 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from mock_workspace.publisher import EventPublisher
+from mock_workspace.retry import retry_failed_deliveries
 from mock_workspace.store import WorkspaceStore
+
+logger = logging.getLogger(__name__)
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -80,15 +85,37 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
+        retry_interval = float(os.environ.get("WORKSPACE_RETRY_INTERVAL_SECONDS", "0"))
+        max_attempts = int(os.environ.get("WORKSPACE_RETRY_MAX_ATTEMPTS", "5"))
+        retry_task: asyncio.Task | None = None
+        if retry_interval > 0:
+            async def _retry_loop() -> None:
+                while True:
+                    await asyncio.sleep(retry_interval)
+                    try:
+                        await retry_failed_deliveries(
+                            store,
+                            publisher,
+                            max_attempts=max_attempts,
+                        )
+                    except asyncio.CancelledError:
+                        raise
+                    except Exception:
+                        logger.warning("delivery retry cycle failed", exc_info=True)
+
+            retry_task = asyncio.create_task(_retry_loop())
         try:
             yield
         finally:
+            if retry_task is not None:
+                retry_task.cancel()
+                await asyncio.gather(retry_task, return_exceptions=True)
             await publisher.close()
 
     app = FastAPI(
         title="DW Mock Workspace",
         description="Mock chat web app + email inbox that publishes signed events.",
-        version="0.1.0",
+        version="0.2.0",
         lifespan=lifespan,
     )
     app.state.store = store

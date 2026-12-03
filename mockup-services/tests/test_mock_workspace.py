@@ -8,6 +8,7 @@ import re
 import httpx
 from mock_workspace.app import create_app
 from mock_workspace.publisher import EventPublisher, sign_body
+from mock_workspace.retry import retry_failed_deliveries
 from mock_workspace.store import WorkspaceStore
 
 
@@ -204,3 +205,46 @@ async def test_workspace_store_file_durability(tmp_path):
     thread = await reloaded.get_chat_thread("thread-persist")
     assert thread["correlation_id"] == "exec-persist:thread-persist"
     assert thread["messages"][0]["text"] == "Persist me"
+
+
+async def test_failed_delivery_is_retried_with_same_event():
+    store = WorkspaceStore()
+    await store.add_delivery(
+        {
+            "delivery_id": "delivery-1",
+            "event_id": "event-1",
+            "status": "failed",
+            "attempts": 0,
+            "http_status": 503,
+            "error": "HTTP 503",
+            "response": None,
+            "request": {
+                "event_id": "event-1",
+                "correlation_id": "c1",
+                "event_type": "teams.message.received",
+                "payload": {"text": "hello"},
+            },
+            "created_at": "2026-12-03T00:00:00+00:00",
+            "updated_at": "2026-12-03T00:00:00+00:00",
+        }
+    )
+
+    class FakePublisher:
+        def __init__(self) -> None:
+            self.events = []
+
+        async def publish(self, event):
+            self.events.append(event)
+            return {
+                "status": "delivered",
+                "http_status": 200,
+                "error": None,
+                "response": {"outcome": "dispatched"},
+            }
+
+    publisher = FakePublisher()
+    assert await retry_failed_deliveries(store, publisher) == 1
+    assert publisher.events[0]["event_id"] == "event-1"
+    delivery = await store.get_delivery("delivery-1")
+    assert delivery["status"] == "delivered"
+    assert delivery["attempts"] == 1
