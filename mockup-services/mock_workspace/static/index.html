@@ -179,9 +179,17 @@
       return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
     };
 
+    const workspaceToken = new URLSearchParams(location.search).get("token")
+      || localStorage.getItem("dw_workspace_token") || "";
+    if (workspaceToken) localStorage.setItem("dw_workspace_token", workspaceToken);
+
     async function api(path, options = {}) {
       const response = await fetch(path, {
-        headers: { "content-type": "application/json", ...(options.headers || {}) },
+        headers: {
+          "content-type": "application/json",
+          ...(workspaceToken ? { "x-api-token": workspaceToken } : {}),
+          ...(options.headers || {}),
+        },
         ...options,
       });
       let data = null;

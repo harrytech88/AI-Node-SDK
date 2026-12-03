@@ -9,7 +9,7 @@ from typing import Any
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -22,6 +22,7 @@ class Settings(BaseModel):
     flowable_url: str = "http://localhost:8080/flowable-rest/service"
     flowable_username: str = "rest-admin"
     flowable_password: str = "test"
+    debugger_api_token: str | None = None
     timeout_seconds: float = 15.0
 
     @classmethod
@@ -35,6 +36,7 @@ class Settings(BaseModel):
             ),
             flowable_username=os.environ.get("FLOWABLE_USERNAME", "rest-admin"),
             flowable_password=os.environ.get("FLOWABLE_PASSWORD", "test"),
+            debugger_api_token=os.environ.get("DEBUGGER_API_TOKEN") or None,
             timeout_seconds=float(os.environ.get("DEBUGGER_TIMEOUT_SECONDS", "15")),
         )
 
@@ -218,6 +220,23 @@ def create_app(
     )
     app.state.ai = ai
     app.state.flowable = flowable
+
+    @app.middleware("http")
+    async def _auth(request, call_next):
+        expected = settings.debugger_api_token
+        if not expected:
+            return await call_next(request)
+        path = request.url.path
+        if path in {"/", "/healthz"} or path.startswith("/static"):
+            return await call_next(request)
+        supplied = request.headers.get("x-debugger-token") or request.query_params.get(
+            "token"
+        )
+        if supplied != expected:
+            return JSONResponse(
+                status_code=401, content={"detail": "invalid_debugger_token"}
+            )
+        return await call_next(request)
 
     @app.get("/healthz")
     async def healthz():

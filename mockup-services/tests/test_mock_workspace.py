@@ -248,3 +248,18 @@ async def test_failed_delivery_is_retried_with_same_event():
     delivery = await store.get_delivery("delivery-1")
     assert delivery["status"] == "delivered"
     assert delivery["attempts"] == 1
+
+
+async def test_workspace_token_auth_is_optional(monkeypatch):
+    monkeypatch.setenv("WORKSPACE_API_TOKEN", "workspace-secret")
+    client, publisher = make_client(lambda request: httpx.Response(200, json={}))
+    try:
+        assert (await client.get("/healthz")).status_code == 200
+        assert (await client.get("/api/chat/threads")).status_code == 401
+        authorized = await client.get(
+            "/api/chat/threads", headers={"x-api-token": "workspace-secret"}
+        )
+        assert authorized.status_code == 200
+    finally:
+        await client.aclose()
+        await publisher.close()

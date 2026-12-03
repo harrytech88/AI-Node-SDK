@@ -190,3 +190,24 @@ async def test_debugger_reports_ai_service_errors():
         body = response.json()
         assert any("ai_execution" in item for item in body["errors"])
         assert any("ai_trace" in item for item in body["errors"])
+
+
+async def test_debugger_token_auth_protects_api():
+    app = create_app(
+        settings=Settings(
+            ai_node_url="http://ai",
+            flowable_url="http://flowable/flowable-rest/service",
+            debugger_api_token="debugger-secret",
+        ),
+        ai_transport=httpx.MockTransport(ai_handler),
+        flowable_transport=httpx.MockTransport(flowable_handler),
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://debugger"
+    ) as client:
+        assert (await client.get("/healthz")).status_code == 200
+        assert (await client.get("/api/config")).status_code == 401
+        authorized = await client.get(
+            "/api/config", headers={"x-debugger-token": "debugger-secret"}
+        )
+        assert authorized.status_code == 200

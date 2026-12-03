@@ -106,6 +106,7 @@ services:
       WORKSPACE_STATE_FILE: /data/workspace.json
       WORKSPACE_RETRY_INTERVAL_SECONDS: "15"
       WORKSPACE_RETRY_MAX_ATTEMPTS: "5"
+      WORKSPACE_API_TOKEN: ${WORKSPACE_API_TOKEN:-}
     ports:
       - "${MOCK_WORKSPACE_PORT:-8003}:8003"
     volumes:
@@ -273,6 +274,7 @@ services:
       FLOWABLE_URL: http://flowable:8080/flowable-rest/service
       FLOWABLE_USERNAME: ${FLOWABLE_USERNAME:-rest-admin}
       FLOWABLE_PASSWORD: ${FLOWABLE_PASSWORD:-test}
+      DEBUGGER_API_TOKEN: ${DEBUGGER_API_TOKEN:-}
     ports:
       - "${DEBUGGER_PORT:-8100}:8100"
     depends_on:

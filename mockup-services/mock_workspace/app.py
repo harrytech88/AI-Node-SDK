@@ -12,7 +12,7 @@ from typing import Any
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from mock_workspace.publisher import EventPublisher
@@ -120,6 +120,21 @@ def create_app(
     )
     app.state.store = store
     app.state.publisher = publisher
+
+    @app.middleware("http")
+    async def _auth(request, call_next):
+        expected = os.environ.get("WORKSPACE_API_TOKEN", "")
+        if not expected or request.url.path in {"/", "/healthz"}:
+            return await call_next(request)
+        supplied = request.headers.get("x-api-token")
+        authorization = request.headers.get("authorization", "")
+        if authorization.lower().startswith("bearer "):
+            supplied = supplied or authorization[7:]
+        if supplied != expected:
+            return JSONResponse(
+                status_code=401, content={"detail": "invalid_workspace_token"}
+            )
+        return await call_next(request)
 
     @app.get("/healthz")
     async def healthz():
