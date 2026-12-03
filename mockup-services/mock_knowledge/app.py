@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import math
 import re
 from collections import Counter
 
@@ -67,11 +69,40 @@ CHUNKS = [
 ]
 
 
+DIMENSIONS = 64
+
+
 def _tokens(text: str) -> Counter[str]:
     return Counter(re.findall(r"[a-z0-9]+", text.lower()))
 
 
-def _score(query: str, chunk: dict) -> float:
+def _embedding(text: str) -> list[float]:
+    """Deterministic hashing vector: token + character-trigram features."""
+
+    vector = [0.0] * DIMENSIONS
+
+    def add(feature: str, weight: float) -> None:
+        digest = hashlib.sha256(feature.encode("utf-8")).digest()
+        index = int.from_bytes(digest[:2], "big") % DIMENSIONS
+        sign = 1.0 if digest[2] % 2 == 0 else -1.0
+        vector[index] += sign * weight
+
+    for token in _tokens(text):
+        add(token, 1.0)
+        padded = f" {token} "
+        for index in range(len(padded) - 2):
+            add(padded[index : index + 3], 0.35)
+    norm = math.sqrt(sum(value * value for value in vector))
+    if norm == 0:
+        return vector
+    return [value / norm for value in vector]
+
+
+def _cosine(left: list[float], right: list[float]) -> float:
+    return sum(a * b for a, b in zip(left, right, strict=True))
+
+
+def _lexical_score(query: str, chunk: dict) -> float:
     query_tokens = _tokens(query)
     if not query_tokens:
         return 0.0
@@ -86,7 +117,15 @@ def _score(query: str, chunk: dict) -> float:
     )
     overlap = sum((query_tokens & chunk_tokens).values())
     tag_bonus = sum(0.5 for tag in chunk.get("tags", []) if tag in query.lower())
-    return round(overlap + tag_bonus, 3)
+    return overlap + tag_bonus
+
+
+def _score(query: str, chunk: dict) -> float:
+    if not _tokens(query):
+        return 0.0
+    text = " ".join([chunk["title"], chunk["text"], " ".join(chunk.get("tags", []))])
+    semantic = _cosine(_embedding(query), _embedding(text))
+    return round(max(0.0, semantic) * 10 + _lexical_score(query, chunk), 3)
 
 
 @app.get("/healthz")
@@ -121,4 +160,8 @@ async def search(q: str = Query(min_length=1), top_k: int = 3):
     ]
     scored = [item for item in scored if item["score"] > 0]
     scored.sort(key=lambda item: item["score"], reverse=True)
-    return {"query": q, "chunks": scored[: max(1, min(top_k, 10))]}
+    return {
+        "query": q,
+        "retrieval": "hash-vector+lexical-hybrid",
+        "chunks": scored[: max(1, min(top_k, 10))],
+    }

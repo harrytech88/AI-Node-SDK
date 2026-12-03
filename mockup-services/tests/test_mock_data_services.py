@@ -52,10 +52,14 @@ async def test_knowledge_search_returns_relevant_chunks_with_citations():
         assert chunks[0]["doc_id"] == "returns-policy"
         assert chunks[0]["citation"] == "returns-policy#kb-returns-1"
         assert chunks[0]["score"] > 0
+        assert response.json()["retrieval"] == "hash-vector+lexical-hybrid"
 
         warranty = await client.get("/api/search", params={"q": "warranty carebook", "top_k": 2})
         assert warranty.status_code == 200
         assert any("warranty" in item["doc_id"] for item in warranty.json()["chunks"])
+
+        fuzzy = await client.get("/api/search", params={"q": "accidental damage", "top_k": 1})
+        assert fuzzy.json()["chunks"][0]["doc_id"] == "warranty-policy"
 
 
 async def test_knowledge_documents_are_listed():
