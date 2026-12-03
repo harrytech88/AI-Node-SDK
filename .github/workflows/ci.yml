@@ -41,6 +41,10 @@ jobs:
         run: uv run ruff check ai-node-sdk example mockup-services scripts tools
       - name: Type check
         run: uv run mypy ai-node-sdk/src --ignore-missing-imports
+      - name: Generated docs are current
+        run: |
+          uv run python scripts/generate_api_reference.py --check
+          uv run python scripts/export_openapi.py --check
       - name: Unit / integration tests
         run: |
           uv run pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests \
