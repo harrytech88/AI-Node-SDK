@@ -430,3 +430,12 @@ async def test_async_invocation_queue_claim_retry_and_complete(store):
         )
         == []
     )
+
+
+async def test_outbox_can_be_filtered_by_topic(store):
+    await store.append_outbox("evaluation", {"kind": "eval"})
+    await store.append_outbox("async_webhook", {"kind": "hook"})
+    evaluation = await store.pending_outbox(topic="evaluation")
+    webhook = await store.pending_outbox(topic="async_webhook")
+    assert evaluation and all(item.topic == "evaluation" for item in evaluation)
+    assert webhook and all(item.topic == "async_webhook" for item in webhook)

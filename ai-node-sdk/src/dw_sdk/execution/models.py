@@ -331,7 +331,9 @@ class ExecutionStore(Protocol):
 
     async def append_outbox(self, topic: str, payload: dict[str, Any]) -> None: ...
 
-    async def pending_outbox(self, *, limit: int = 50) -> list[OutboxRecord]: ...
+    async def pending_outbox(
+        self, *, limit: int = 50, topic: str | None = None
+    ) -> list[OutboxRecord]: ...
 
     async def mark_outbox(
         self, outbox_id: int, status: OutboxStatus, *, error: str | None = None

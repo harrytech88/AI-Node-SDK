@@ -4,7 +4,12 @@ from __future__ import annotations
 
 __version__ = "0.1.0"
 
-from dw_sdk.artifacts.store import ArtifactStore, LocalArtifactStore
+from dw_sdk.artifacts.store import (
+    ArtifactStore,
+    HttpArtifactStore,
+    LocalArtifactStore,
+    create_artifact_store,
+)
 from dw_sdk.components.helpers import ContextBuilder, JSONParser, PromptBuilder
 from dw_sdk.config.schemas import ConfigLoader, CoreSettings, load_settings
 from dw_sdk.contracts.envelopes import (
@@ -56,6 +61,8 @@ __all__ = [
     "JudgeVerdict",
     "LLMService",
     "LocalArtifactStore",
+    "HttpArtifactStore",
+    "create_artifact_store",
     "MCPToolClient",
     "NodeContext",
     "OpenAIProvider",

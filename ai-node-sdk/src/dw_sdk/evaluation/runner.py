@@ -264,7 +264,9 @@ class EvaluationPublisher:
         if not self._settings.enabled:
             return 0
         published = 0
-        for record in await self._store.pending_outbox(limit=limit):
+        for record in await self._store.pending_outbox(
+            limit=limit, topic="evaluation"
+        ):
             try:
                 await self._publish(record.payload)
                 await self._store.mark_outbox(record.id, OutboxStatus.PUBLISHED)

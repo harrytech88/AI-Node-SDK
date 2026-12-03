@@ -9,9 +9,11 @@ from pathlib import Path
 from typing import Protocol
 from urllib.parse import quote, unquote
 
+import httpx
+
 from dw_sdk.config.schemas import ArtifactSettings
 from dw_sdk.contracts.envelopes import ArtifactRef
-from dw_sdk.errors.base import normalize_exception, resource_error
+from dw_sdk.errors.base import TechnicalError, normalize_exception, resource_error
 
 
 class ArtifactMetadata(Protocol):
@@ -148,3 +150,134 @@ class LocalArtifactStore:
             checksum=f"sha256:{digest}",
             metadata=metadata or {},
         )
+
+
+class HttpArtifactStore:
+    """HTTP(S) object-store adapter.
+
+    Works with a generic object-store gateway and with S3-compatible presigned
+    GET/PUT URLs. Writes go to ``http_base_url/<filename>``; reads accept any
+    absolute http(s) URI allowed by ``allowed_uri_prefixes``.
+    """
+
+    def __init__(
+        self,
+        settings: ArtifactSettings,
+        *,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self._settings = settings
+        self._client = httpx.AsyncClient(
+            timeout=settings.http_timeout_seconds, transport=transport
+        )
+
+    def _headers(self) -> dict[str, str]:
+        if self._settings.http_token:
+            return {
+                "authorization": f"Bearer {self._settings.http_token.get_secret_value()}"
+            }
+        return {}
+
+    def _authorize(self, uri: str) -> None:
+        if not uri.startswith(("http://", "https://")):
+            raise resource_error(
+                "HTTP artifact store only handles http(s) URIs", uri=uri
+            )
+        allowed = self._settings.allowed_uri_prefixes
+        if allowed and not any(uri.startswith(prefix) for prefix in allowed):
+            raise resource_error("Artifact access is not authorized", uri=uri)
+
+    async def read(self, ref: ArtifactRef, *, max_bytes: int | None = None) -> bytes:
+        self._authorize(ref.uri)
+        limit = min(max_bytes or self._settings.max_bytes, self._settings.max_bytes)
+        chunks: list[bytes] = []
+        total = 0
+        try:
+            async with self._client.stream(
+                "GET", ref.uri, headers=self._headers()
+            ) as response:
+                response.raise_for_status()
+                async for chunk in response.aiter_bytes():
+                    total += len(chunk)
+                    if total > limit:
+                        raise resource_error(
+                            "Artifact exceeds the configured size limit",
+                            uri=ref.uri,
+                            size=total,
+                            limit=limit,
+                        )
+                    chunks.append(chunk)
+        except TechnicalError:
+            raise
+        except Exception as exc:
+            raise normalize_exception(exc, operation="artifact.http.read") from exc
+        return b"".join(chunks)
+
+    async def info(self, ref: ArtifactRef) -> ArtifactInfo:
+        self._authorize(ref.uri)
+        try:
+            response = await self._client.head(ref.uri, headers=self._headers())
+            response.raise_for_status()
+        except Exception as exc:
+            raise normalize_exception(exc, operation="artifact.http.info") from exc
+        content_length = response.headers.get("content-length")
+        etag = response.headers.get("etag", "").strip('"')
+        return ArtifactInfo(
+            uri=ref.uri,
+            content_type=response.headers.get("content-type"),
+            size=int(content_length) if content_length and content_length.isdigit() else None,
+            checksum=etag if etag.startswith("sha256:") else None,
+            metadata={"source": "http"},
+        )
+
+    async def write(
+        self,
+        data: bytes,
+        *,
+        filename: str,
+        content_type: str | None = None,
+        metadata: dict | None = None,
+    ) -> ArtifactRef:
+        if len(data) > self._settings.max_bytes:
+            raise resource_error(
+                "Artifact exceeds the configured size limit",
+                size=len(data),
+                limit=self._settings.max_bytes,
+            )
+        if not self._settings.http_base_url:
+            raise resource_error(
+                "artifacts.http_base_url is required to write HTTP artifacts"
+            )
+        safe_name = Path(filename).name or "artifact.bin"
+        target = f"{self._settings.http_base_url.rstrip('/')}/{quote(safe_name)}"
+        digest = hashlib.sha256(data).hexdigest()
+        headers = {
+            **self._headers(),
+            "content-type": content_type or mimetypes.guess_type(safe_name)[0] or "application/octet-stream",
+            "x-checksum-sha256": digest,
+        }
+        try:
+            response = await self._client.put(target, content=data, headers=headers)
+            response.raise_for_status()
+        except Exception as exc:
+            raise normalize_exception(exc, operation="artifact.http.write") from exc
+        uri = response.headers.get("location") or target
+        return ArtifactRef(
+            uri=uri,
+            content_type=headers["content-type"],
+            size=len(data),
+            checksum=f"sha256:{digest}",
+            metadata=metadata or {},
+        )
+
+    async def close(self) -> None:
+        await self._client.aclose()
+
+
+def create_artifact_store(settings: ArtifactSettings) -> ArtifactStore:
+    if not settings.enabled:
+        return DisabledArtifactStore()
+    if settings.provider == "http":
+        return HttpArtifactStore(settings)
+    return LocalArtifactStore(settings)
+

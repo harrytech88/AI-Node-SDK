@@ -8,6 +8,7 @@ import logging
 import time
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
+from urllib.parse import urlparse
 
 from dw_sdk.contracts.envelopes import (
     ArtifactRef,
@@ -197,6 +198,7 @@ class ExecutionEngine:
                 artifact.model_dump(mode="json") for artifact in invocation.artifacts
             ],
         }
+        self._validate_webhook(metadata.get("webhook_url"))
         existing = await self._ensure_execution(
             execution_id=invocation.execution_id,
             graph_id=invocation.graph_id,
@@ -217,6 +219,31 @@ class ExecutionEngine:
             )
         )
         return existing
+
+    def _validate_webhook(self, value: Any) -> None:
+        if value is None:
+            return
+        if not self._settings.runtime.async_webhook_enabled:
+            raise validation_error(
+                "Webhook delivery is not enabled for this deployment",
+                webhook="disabled",
+            )
+        url = str(value)
+        parsed = urlparse(url)
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.netloc
+            or parsed.username
+            or parsed.password
+        ):
+            raise validation_error("webhook_url must be an http(s) URL", webhook="invalid")
+        if not any(
+            url.startswith(prefix)
+            for prefix in self._settings.runtime.async_webhook_allowlist
+        ):
+            raise validation_error(
+                "webhook_url is not in the configured allowlist", webhook="not_allowed"
+            )
 
     async def resume(
         self,

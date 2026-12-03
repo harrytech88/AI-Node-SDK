@@ -7,6 +7,7 @@ from typing import TypedDict
 import pytest
 from ai_node_service.runtime.async_invocation import AsyncInvocationWorker
 from ai_node_service.runtime.engine import ExecutionEngine
+from ai_node_service.runtime.webhook import AsyncWebhookPublisher
 from dw_sdk.contracts.envelopes import GraphInvocation, ResultStatus
 from dw_sdk.errors.base import TechnicalError
 from dw_sdk.execution.models import ExecutionRecord, ExecutionStatus
@@ -534,3 +535,62 @@ async def test_async_invocation_queue_runs_graph(engine_factory):
     execution = await harness.store.get_execution("exec-async-1")
     assert execution.status == ExecutionStatus.COMPLETED
     assert execution.final_output == {"ok": True, "mode": "success"}
+
+
+async def test_async_invocation_rejects_unapproved_webhook(engine_factory):
+    harness = await engine_factory()
+    with pytest.raises(TechnicalError) as error:
+        await harness.engine.prepare_async(
+            GraphInvocation(
+                graph_id="failure-demo",
+                execution_id="exec-bad-webhook",
+                input={"mode": "success"},
+                metadata={"webhook_url": "https://evil.example.test/hook"},
+            )
+        )
+    assert error.value.code == "VALIDATION_ERROR"
+
+
+async def test_async_invocation_queues_webhook_after_completion(engine_factory):
+    import httpx
+
+    def configure(settings):
+        settings.runtime.async_webhook_enabled = True
+        settings.runtime.async_webhook_allowlist = ["https://hooks.example.test/"]
+
+    harness = await engine_factory(settings_mutator=configure)
+    await harness.engine.prepare_async(
+        GraphInvocation(
+            graph_id="failure-demo",
+            execution_id="exec-webhook-1",
+            input={"mode": "success"},
+            metadata={"webhook_url": "https://hooks.example.test/finished"},
+        )
+    )
+    worker = AsyncInvocationWorker(
+        settings=harness.settings,
+        store=harness.store,
+        engine=harness.engine,
+        telemetry=harness.services.telemetry,
+    )
+    assert await worker.process_once() == 1
+    outbox = await harness.store.pending_outbox(topic="async_webhook")
+    assert len(outbox) == 1
+    assert outbox[0].payload["execution_id"] == "exec-webhook-1"
+
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(204)
+
+    publisher = AsyncWebhookPublisher(
+        settings=harness.settings,
+        store=harness.store,
+        telemetry=harness.services.telemetry,
+        transport=httpx.MockTransport(handler),
+    )
+    assert await publisher.publish_pending() == 1
+    assert calls[0].url == "https://hooks.example.test/finished"
+    assert await harness.store.pending_outbox(topic="async_webhook") == []
+    await publisher.close()

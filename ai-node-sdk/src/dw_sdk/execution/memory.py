@@ -637,13 +637,18 @@ class MemoryExecutionStore:
                 id=self._outbox_seq, topic=topic, payload=payload
             )
 
-    async def pending_outbox(self, *, limit: int = 50) -> list[OutboxRecord]:
+    async def pending_outbox(
+        self, *, limit: int = 50, topic: str | None = None
+    ) -> list[OutboxRecord]:
         async with self._lock:
             records = [
                 record.model_copy(deep=True)
                 for record in self._outbox.values()
-                if record.status == OutboxStatus.PENDING
-                or (record.status == OutboxStatus.FAILED and record.attempts < 10)
+                if (
+                    record.status == OutboxStatus.PENDING
+                    or (record.status == OutboxStatus.FAILED and record.attempts < 10)
+                )
+                and (topic is None or record.topic == topic)
             ]
         return sorted(records, key=lambda item: item.id)[:limit]
 

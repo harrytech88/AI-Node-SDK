@@ -3,7 +3,9 @@ from dw_sdk.artifacts.store import (
     ArtifactMetadata,
     ArtifactStore,
     DisabledArtifactStore,
+    HttpArtifactStore,
     LocalArtifactStore,
+    create_artifact_store,
 )
 
 __all__ = [
@@ -11,5 +13,7 @@ __all__ = [
     "ArtifactMetadata",
     "ArtifactStore",
     "DisabledArtifactStore",
+    "HttpArtifactStore",
     "LocalArtifactStore",
+    "create_artifact_store",
 ]

@@ -119,3 +119,24 @@ def test_cross_field_artifact_prefix_validation():
         env={"DW_ARTIFACTS__ALLOWED_URI_PREFIXES": '["file://inputs"]'}
     ).load(CoreSettings)
     assert settings.artifacts.allowed_uri_prefixes == ["file://inputs"]
+
+
+def test_async_webhook_requires_allowlist():
+    with pytest.raises(ConfigError):
+        ConfigLoader(env={"DW_RUNTIME__ASYNC_WEBHOOK_ENABLED": "true"}).load(
+            CoreSettings
+        )
+    with pytest.raises(ConfigError):
+        ConfigLoader(
+            env={
+                "DW_RUNTIME__ASYNC_WEBHOOK_ENABLED": "true",
+                "DW_RUNTIME__ASYNC_WEBHOOK_ALLOWLIST": '["ftp://hooks"]',
+            }
+        ).load(CoreSettings)
+    settings = ConfigLoader(
+        env={
+            "DW_RUNTIME__ASYNC_WEBHOOK_ENABLED": "true",
+            "DW_RUNTIME__ASYNC_WEBHOOK_ALLOWLIST": '["https://hooks.example.test/"]',
+        }
+    ).load(CoreSettings)
+    assert settings.runtime.async_webhook_allowlist == ["https://hooks.example.test/"]

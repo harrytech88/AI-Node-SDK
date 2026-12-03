@@ -1301,15 +1301,19 @@ class PostgresExecutionStore:
                 utcnow(),
             )
 
-    async def pending_outbox(self, *, limit: int = 50) -> list[OutboxRecord]:
+    async def pending_outbox(
+        self, *, limit: int = 50, topic: str | None = None
+    ) -> list[OutboxRecord]:
         async with self.pool.acquire() as connection:
             rows = await connection.fetch(
                 """
                 SELECT * FROM dw_outbox
-                WHERE status='PENDING' OR (status='FAILED' AND attempts < 10)
+                WHERE (status='PENDING' OR (status='FAILED' AND attempts < 10))
+                  AND ($2::text IS NULL OR topic=$2)
                 ORDER BY id ASC LIMIT $1
                 """,
                 limit,
+                topic,
             )
         return [_outbox(row) for row in rows]
 

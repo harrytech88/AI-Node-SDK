@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 import typer
-from dw_sdk.artifacts.store import LocalArtifactStore
+from dw_sdk.artifacts.store import create_artifact_store
 from dw_sdk.config.schemas import ConfigError
 from dw_sdk.errors.base import safe_error_info
 from dw_sdk.evaluation.runner import load_dataset, run_graph_cases
@@ -151,7 +151,7 @@ def eval_command(
         services = GraphServices(
             llm=llm,
             tools=tools,
-            artifacts=LocalArtifactStore(settings.artifacts),
+            artifacts=create_artifact_store(settings.artifacts),
             resources=pkg.resources,
             telemetry=telemetry,
             config=settings.model_dump(mode="json"),

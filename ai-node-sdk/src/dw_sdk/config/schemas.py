@@ -55,6 +55,10 @@ class RuntimeSettings(_Model):
     async_invocation_lease_seconds: float = Field(default=120.0, gt=0)
     async_invocation_retry_backoff_seconds: float = Field(default=2.0, ge=0)
     async_invocation_retry_backoff_max_seconds: float = Field(default=60.0, ge=0)
+    async_webhook_enabled: bool = False
+    async_webhook_allowlist: list[str] = Field(default_factory=list)
+    async_webhook_timeout_seconds: float = Field(default=10.0, gt=0)
+    async_webhook_poll_seconds: float = Field(default=2.0, gt=0)
     output_replay_mode: Literal["none", "ledger"] = "none"
     retry_mode: Literal["fail_fast", "restart"] = "fail_fast"
     execution_retention_days: int = Field(default=30, ge=1)
@@ -88,19 +92,25 @@ class LLMSettings(_Model):
 
 class MCPSettings(_Model):
     enabled: bool = True
+    transport: Literal["platform_http", "mcp_streamable_http"] = "platform_http"
     base_url: str = "http://localhost:8002"
     token: SecretStr | None = None
     allowed_tools: list[str] = Field(default_factory=list)
     timeout_seconds: float = Field(default=30.0, gt=0)
     max_retries: int = Field(default=1, ge=0, le=3)
+    protocol_version: str = "2024-11-05"
 
 
 class ArtifactSettings(_Model):
     enabled: bool = True
+    provider: Literal["local", "http"] = "local"
     base_dir: str = "./artifacts"
     uri_scheme: str = "file"
     max_bytes: int = Field(default=20 * 1024 * 1024, ge=1)
     allowed_uri_prefixes: list[str] = Field(default_factory=list)
+    http_base_url: str | None = None
+    http_token: SecretStr | None = None
+    http_timeout_seconds: float = Field(default=30.0, gt=0)
 
 
 class EventIngressSettings(_Model):
@@ -224,6 +234,16 @@ class CoreSettings(_Model):
                 "runtime.async_invocation_retry_backoff_max_seconds must be >= "
                 "runtime.async_invocation_retry_backoff_seconds"
             )
+        if runtime.async_webhook_enabled and not runtime.async_webhook_allowlist:
+            raise ValueError(
+                "runtime.async_webhook_allowlist must not be empty when "
+                "async_webhook_enabled=true"
+            )
+        for prefix in runtime.async_webhook_allowlist:
+            if not prefix.startswith(("http://", "https://")):
+                raise ValueError(
+                    "runtime.async_webhook_allowlist entries must be http(s) URL prefixes"
+                )
         if self.checkpoint.backend == "postgres" and not (
             self.checkpoint.dsn.get_secret_value() or self.database.dsn_value
         ):
@@ -231,17 +251,25 @@ class CoreSettings(_Model):
                 "checkpoint.backend=postgres requires checkpoint.dsn or database.dsn"
             )
         if self.artifacts.allowed_uri_prefixes:
-            scheme = f"{self.artifacts.uri_scheme}://"
+            allowed_schemes: tuple[str, ...]
+            if self.artifacts.provider == "http":
+                allowed_schemes = ("http://", "https://")
+            else:
+                allowed_schemes = (f"{self.artifacts.uri_scheme}://",)
             invalid = [
                 prefix
                 for prefix in self.artifacts.allowed_uri_prefixes
-                if not prefix.startswith(scheme)
+                if not prefix.startswith(allowed_schemes)
             ]
             if invalid:
                 raise ValueError(
-                    "artifacts.allowed_uri_prefixes must start with "
-                    f"{scheme!r}; invalid={invalid!r}"
+                    "artifacts.allowed_uri_prefixes must start with an allowed "
+                    f"scheme {allowed_schemes!r}; invalid={invalid!r}"
                 )
+        if self.artifacts.http_base_url and not self.artifacts.http_base_url.startswith(
+            ("http://", "https://")
+        ):
+            raise ValueError("artifacts.http_base_url must be an http(s) URL")
         return self
 
 

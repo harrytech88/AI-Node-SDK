@@ -91,7 +91,8 @@ class AsyncInvocationWorker:
                 ],
                 metadata=record.metadata,
             )
-            await self._engine.invoke(invocation, trigger="async")
+            result = await self._engine.invoke(invocation, trigger="async")
+            await self._enqueue_webhook(record, result)
             await self._store.finish_pending_invocation(
                 execution_id, status=PendingInvocationStatus.DONE
             )
@@ -106,6 +107,25 @@ class AsyncInvocationWorker:
             await self._handle_error(
                 record, normalize_exception(exc, operation="async_invocation")
             )
+
+    async def _enqueue_webhook(self, record: PendingInvocationRecord, result) -> None:
+        webhook_url = record.metadata.get("webhook_url")
+        if not webhook_url:
+            return
+        await self._store.append_outbox(
+            "async_webhook",
+            {
+                "execution_id": record.execution_id,
+                "graph_id": record.graph_id,
+                "webhook_url": webhook_url,
+                "event_type": "async.invocation.finished",
+                "result": result.model_dump(mode="json"),
+            },
+        )
+        self._telemetry.increment(
+            "async_invocation.webhook_queued",
+            attributes={"graph.id": record.graph_id},
+        )
 
     async def _handle_error(
         self, record: PendingInvocationRecord, error: TechnicalError

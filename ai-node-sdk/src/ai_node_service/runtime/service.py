@@ -6,11 +6,7 @@ import asyncio
 import logging
 from typing import Any
 
-from dw_sdk.artifacts.store import (
-    ArtifactStore,
-    DisabledArtifactStore,
-    LocalArtifactStore,
-)
+from dw_sdk.artifacts.store import ArtifactStore, create_artifact_store
 from dw_sdk.config.schemas import ConfigError
 from dw_sdk.errors.base import checkpoint_error, resource_error
 from dw_sdk.evaluation.runner import EvaluationEmitter, EvaluationPublisher
@@ -33,6 +29,7 @@ from ai_node_service.persistence.postgres import PostgresExecutionStore
 from ai_node_service.runtime.async_invocation import AsyncInvocationWorker
 from ai_node_service.runtime.engine import ExecutionEngine
 from ai_node_service.runtime.recovery import RecoveryWorker
+from ai_node_service.runtime.webhook import AsyncWebhookPublisher
 from ai_node_service.settings import AppSettings
 
 logger = logging.getLogger(__name__)
@@ -73,6 +70,7 @@ class ServiceRuntime:
         self.ingress: EventIngress | None = None
         self.recovery: RecoveryWorker | None = None
         self.async_worker: AsyncInvocationWorker | None = None
+        self.webhook_publisher: AsyncWebhookPublisher | None = None
         self.flowable_worker: FlowableWorker | None = None
         self.flowable_client: FlowableClient | None = None
         self.evaluation_emitter: EvaluationEmitter | None = None
@@ -258,9 +256,7 @@ class ServiceRuntime:
         return MCPToolClient(self.settings.mcp, telemetry=self.telemetry)
 
     def _build_artifacts(self) -> ArtifactStore:
-        if not self.settings.artifacts.enabled:
-            return DisabledArtifactStore()
-        return LocalArtifactStore(self.settings.artifacts)
+        return create_artifact_store(self.settings.artifacts)
 
     def _start_background_workers(self) -> None:
         if self.settings.service.start_recovery_worker and self.recovery is None:
@@ -286,6 +282,20 @@ class ServiceRuntime:
             )
             self._tasks.append(
                 asyncio.create_task(self.async_worker.run(), name="dw-async-invocation")
+            )
+        if (
+            self.settings.runtime.async_webhook_enabled
+            and self.webhook_publisher is None
+        ):
+            self.webhook_publisher = AsyncWebhookPublisher(
+                settings=self.settings,
+                store=self.store,  # type: ignore[arg-type]
+                telemetry=self.telemetry,
+            )
+            self._tasks.append(
+                asyncio.create_task(
+                    self.webhook_publisher.run(), name="dw-async-webhook"
+                )
             )
         if self.settings.flowable.enabled and self.engine is not None:
             from dw_sdk.config.schemas import FlowableSettings
@@ -316,6 +326,8 @@ class ServiceRuntime:
             self.recovery.request_stop()
         if self.async_worker is not None:
             self.async_worker.request_stop()
+        if self.webhook_publisher is not None:
+            self.webhook_publisher.request_stop()
         for task in self._tasks:
             task.cancel()
         if self._tasks:
@@ -335,6 +347,16 @@ class ServiceRuntime:
             except Exception:
                 logger.debug("client close failed", exc_info=True)
         self._owns_clients.clear()
+        if self.webhook_publisher is not None:
+            await self.webhook_publisher.close()
+            self.webhook_publisher = None
+        if self.services is not None:
+            close_artifacts = getattr(self.services.artifacts, "close", None)
+            if close_artifacts is not None:
+                try:
+                    await close_artifacts()
+                except Exception:
+                    logger.debug("artifact store close failed", exc_info=True)
         if self.store is not None and self._owns_store:
             await self.store.close()
         if self._checkpointer_manager is not None:
