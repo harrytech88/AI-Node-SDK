@@ -17,6 +17,7 @@ class FakeFlowableClient:
         self.completed: list[tuple[str, dict]] = []
         self.bpmn_errors: list[tuple[str, str, str]] = []
         self.failures: list[tuple[str, dict]] = []
+        self.unlocked: list[str] = []
 
     async def complete(self, task_id: str, variables: dict) -> None:
         self.completed.append((task_id, variables))
@@ -29,6 +30,9 @@ class FakeFlowableClient:
 
     async def extend_lock(self, *args, **kwargs) -> None:
         return None
+
+    async def unlock(self, task_id: str) -> None:
+        self.unlocked.append(task_id)
 
 
 def make_task() -> FlowableTask:
@@ -129,3 +133,26 @@ async def test_worker_maps_handler_exception_to_failure():
     worker = FlowableWorker(client, handler, settings)
     await worker.process_task(make_task())
     assert client.failures[0][1]["retries"] == 0
+
+
+async def test_worker_unlocks_task_when_cancelled():
+    import asyncio
+
+    client = FakeFlowableClient()
+    settings = FlowableSettings(enabled=True, lock_seconds=10)
+
+    started = asyncio.Event()
+
+    async def handler(invocation):
+        started.set()
+        await asyncio.sleep(30)
+
+    worker = FlowableWorker(client, handler, settings)
+    task = asyncio.create_task(worker.process_task(make_task()))
+    await started.wait()
+    task.cancel()
+    try:
+        await task
+    except asyncio.CancelledError:
+        pass
+    assert client.unlocked == ["task-1"]

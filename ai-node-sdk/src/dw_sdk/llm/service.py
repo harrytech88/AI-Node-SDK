@@ -280,12 +280,23 @@ class LLMService:
             attempt = 0
             while True:
                 try:
+                    if self._settings.structured_mode == "json_schema":
+                        response_format: dict[str, Any] = {
+                            "type": "json_schema",
+                            "json_schema": {
+                                "name": schema.__name__,
+                                "strict": True,
+                                "schema": schema.model_json_schema(),
+                            },
+                        }
+                    else:
+                        response_format = {"type": "json_object"}
                     provider_response = await self._provider.chat(  # type: ignore[union-attr]
                         normalized,
                         model=model_name,
                         temperature=self._settings.temperature if temperature is None else temperature,
                         max_tokens=self._settings.max_tokens if max_tokens is None else max_tokens,
-                        response_format={"type": self._settings.structured_mode},
+                        response_format=response_format,
                         timeout=deadline,
                     )
                     response = LLMResponse(

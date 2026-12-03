@@ -32,7 +32,7 @@ class FlowableWorker:
         self._settings = settings
         self._telemetry = telemetry or Telemetry(enabled=False)
         self._semaphore = asyncio.Semaphore(concurrency or settings.max_tasks)
-        self._active: set[asyncio.Task] = set()
+        self._active: dict[asyncio.Task, FlowableTask] = {}
         self._stop = GracefulStop()
 
     def request_stop(self) -> None:
@@ -57,8 +57,10 @@ class FlowableWorker:
                 continue
             for task in tasks:
                 worker_task = asyncio.create_task(self._bounded_process(task))
-                self._active.add(worker_task)
-                worker_task.add_done_callback(self._active.discard)
+                self._active[worker_task] = task
+                worker_task.add_done_callback(
+                    lambda finished: self._active.pop(finished, None)
+                )
         await self._drain()
 
     async def _drain(self) -> None:
@@ -70,10 +72,12 @@ class FlowableWorker:
                 timeout=max(1.0, self._settings.lock_seconds / 2),
             )
         except TimeoutError:
-            logger.warning("Flowable drain timeout; abandoning active task attempts")
-            for task in list(self._active):
+            logger.warning("Flowable drain timeout; unlocking active task attempts")
+            active = list(self._active.items())
+            for task, flowable_task in active:
                 task.cancel()
-            await asyncio.gather(*self._active, return_exceptions=True)
+                await self._safe_unlock(flowable_task.id)
+            await asyncio.gather(*(task for task, _ in active), return_exceptions=True)
 
     async def _bounded_process(self, task: FlowableTask) -> None:
         async with self._semaphore:
@@ -106,6 +110,7 @@ class FlowableWorker:
                 return
             await self._map_result(task.id, result)
         except asyncio.CancelledError:
+            await self._safe_unlock(task.id)
             raise
         except BusinessError as exc:
             if not lock_lost.is_set():
@@ -148,6 +153,18 @@ class FlowableWorker:
                 self._telemetry.increment("flowable.lock.failures")
                 lock_lost.set()
                 return
+
+    async def _safe_unlock(self, task_id: str) -> None:
+        unlock = getattr(self._client, "unlock", None)
+        if unlock is None:
+            return
+        try:
+            await unlock(task_id)
+            self._telemetry.increment("flowable.lock.unlocked")
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.warning("Flowable unlock failed for task %s", task_id, exc_info=True)
 
     async def _safe_failure(
         self, task_id: str, error: TechnicalError, *, execution_id: str | None = None

@@ -86,6 +86,7 @@ async def test_client_fetch_complete_and_failure_protocol():
         base_url="http://flowable/flowable-rest/service", protocol="external_task"
     )
     client = FlowableClient(settings, transport=httpx.MockTransport(handler))
+    assert client.supports_lock_renewal is True
     tasks = await client.fetch_and_lock()
     assert tasks[0].id == "t1"
     await client.complete("t1", {"status": "completed", "output": {"ok": True}})
@@ -135,6 +136,7 @@ async def test_external_job_protocol_for_flowable_71():
         lock_seconds=120,
     )
     client = FlowableClient(settings, transport=httpx.MockTransport(handler))
+    assert client.supports_lock_renewal is False
     tasks = await client.fetch_and_lock()
     assert tasks[0].id == "job-1"
     assert tasks[0].process_instance_id == "proc-1"
@@ -142,11 +144,15 @@ async def test_external_job_protocol_for_flowable_71():
     await client.complete("job-1", {"status": "completed", "output": {"ok": True}})
     await client.bpmn_error("job-1", error_code="E", error_message="ignored")
     await client.failure("job-1", error_message="boom", retries=0, retry_timeout_ms=5000)
+    await client.extend_lock("job-1")
+    await client.unlock("job-1")
     paths = [path for path, _ in calls]
     assert paths[0] == "/flowable-rest/external-job-api/acquire/jobs"
     assert paths[1].endswith("/acquire/jobs/job-1/complete")
     assert paths[2].endswith("/bpmnError")
     assert paths[3].endswith("/fail")
+    assert paths[4].endswith("/unacquire/jobs/job-1")
+    assert len(paths) == 5  # extendLock is a local no-op for external jobs
     acquire = calls[0][1]
     assert acquire["lockDuration"] == "PT120S"
     complete = calls[1][1]

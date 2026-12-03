@@ -71,3 +71,18 @@ async def test_invalid_structured_output_is_bounded_and_normalized():
     assert error.value.category == ErrorCategory.LLM
     assert error.value.retryable is True
     assert len(provider.calls) == 2
+
+
+async def test_structured_generation_can_enforce_json_schema():
+    provider = ScriptedLLMProvider([json.dumps({"answer": "yes", "score": 7})])
+    service = LLMService(
+        provider,
+        LLMSettings(model="m", max_retries=0, structured_mode="json_schema"),
+    )
+    structured = await service.generate_structured("question", Answer)
+    assert structured.value.score == 7
+    response_format = provider.calls[0]["response_format"]
+    assert response_format["type"] == "json_schema"
+    assert response_format["json_schema"]["name"] == "Answer"
+    assert response_format["json_schema"]["strict"] is True
+    assert response_format["json_schema"]["schema"]["properties"]["score"]["type"] == "integer"
