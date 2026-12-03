@@ -26,6 +26,9 @@ checkpoints. The SDK/service never implements a second workflow or Graph engine.
 
 > **Contributing:** see [`CONTRIBUTING.md`](CONTRIBUTING.md). API docs are generated
 > in [`docs/api/`](docs/api/); release steps are in [`docs/RELEASE.md`](docs/RELEASE.md);
+> the 1.0 plan is in [`docs/RELEASE_1.0_PLAN.md`](docs/RELEASE_1.0_PLAN.md), API
+> stability rules are in [`docs/API_STABILITY.md`](docs/API_STABILITY.md), and the
+> developer starter guide is in [`docs/guides/dw-starter.md`](docs/guides/dw-starter.md);
 > changes are tracked in [`CHANGELOG.md`](CHANGELOG.md); license terms are in
 > [`LICENSE`](LICENSE).
 >
@@ -621,6 +624,24 @@ See [`docs/guides/debugging-guide.md`](docs/guides/debugging-guide.md),
 
 ### 5.1 Package entry point
 
+A DW declares its SDK compatibility:
+
+```python
+DWPackage(
+    package_id="my-dw",
+    version="1.0.0",
+    api_version="dw-sdk/v1",
+    requires_sdk=">=1.0,<2.0",
+    ...
+)
+```
+
+The SDK rejects an unsupported `api_version` or an installed SDK outside
+`requires_sdk`. The golden compatibility test is
+`example/tests/test_sdk_compatibility.py`. Start a new DW from
+[`docs/guides/dw-starter.md`](docs/guides/dw-starter.md).
+
+
 ```python
 from pathlib import Path
 from dw_sdk.package import DWPackage, GraphSpec
@@ -632,6 +653,8 @@ def create_package() -> DWPackage:
     return DWPackage(
         package_id="my-dw",
         version="1.0.0",
+        api_version="dw-sdk/v1",
+        requires_sdk=">=1.0,<2.0",
         graphs={
             "my-graph": GraphSpec(
                 graph_id="my-graph",
@@ -790,7 +813,7 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
 
 ## 9. Verification snapshot
 
-- `182 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
+- `186 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
 - Ruff: pass; mypy: pass.
 - Docker smoke: Postgres checkpointer, mock LLM/MCP/workspace/DB/KB, AI Node Service.
 - E2E verified: document review, HITL, chat resume, email resume, product advisor

@@ -1,5 +1,17 @@
 # Release checklist
 
+See `docs/RELEASE_1.0_PLAN.md` for the developer-release scope and
+`docs/API_STABILITY.md` for the compatibility contract.
+
+## 0. 1.0.0 developer-release gate
+
+- [ ] Public API frozen and documented.
+- [ ] `api_version` / `requires_sdk` enforced at package load.
+- [ ] Golden DW compatibility test passes.
+- [ ] Two pilot DWs built or upgraded against the RC.
+- [ ] No open P0/P1; remaining P2 items Done or Accepted.
+- [ ] Upgrade and rollback steps verified.
+
 ## 1. Version
 
 - [ ] Update `ai-node-sdk`, `example`, `mockup-services`, `tools/dw-debugger`
