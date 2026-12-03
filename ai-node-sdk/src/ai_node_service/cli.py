@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import importlib
 import json
 from pathlib import Path
 
@@ -11,7 +12,7 @@ from dw_sdk.artifacts.store import create_artifact_store
 from dw_sdk.config.schemas import ConfigError
 from dw_sdk.errors.base import safe_error_info
 from dw_sdk.evaluation.regression import compare_reports, load_report
-from dw_sdk.evaluation.runner import load_dataset, run_graph_cases
+from dw_sdk.evaluation.runner import load_dataset, run_graph_cases, run_node_case
 from dw_sdk.execution.memory import MemoryExecutionStore
 from dw_sdk.execution.scope import GraphServices
 from dw_sdk.llm.service import LLMService, OpenAIProvider
@@ -188,6 +189,72 @@ def eval_command(
             config_factory=config_factory,
         )
         typer.echo(json.dumps(report.model_dump(mode="json"), indent=2))
+        await tools.close()
+        await llm.close()
+
+    try:
+        asyncio.run(_run())
+    except Exception as exc:
+        info = safe_error_info(exc)
+        typer.echo(json.dumps(info.model_dump(mode="json"), indent=2), err=True)
+        raise typer.Exit(code=1) from exc
+
+
+@app.command("eval-node")
+def eval_node_command(
+    node_target: str = typer.Option(..., help="Node class target module:Class"),
+    dataset: Path = typer.Option(..., exists=True, dir_okay=False, help="JSONL dataset"),
+    package: str | None = typer.Option(None, help="DW package target module:factory"),
+    config: list[str] = typer.Option([], "--config", "-c", help="Config YAML file(s)"),
+) -> None:
+    """Run an offline golden-dataset evaluation for one Node."""
+
+    async def _run() -> None:
+        from dw_sdk.contracts.envelopes import ExecutionMetadata
+
+        settings = _settings(config)
+        pkg = load_package(package or settings.service.package)
+        configure_logging(settings.log_level, json_logs=settings.service.json_logs)
+        telemetry = Telemetry(service_name="dw-eval-node", enabled=False)
+        llm = LLMService(OpenAIProvider(settings.llm), settings.llm, telemetry=telemetry)
+        tools = MCPToolClient(settings.mcp, telemetry=telemetry)
+        artifacts = create_artifact_store(settings.artifacts)
+        module_name, separator, attribute = node_target.partition(":")
+        if not separator:
+            typer.echo("node target must be module:Class", err=True)
+            raise typer.Exit(code=2)
+        module = importlib.import_module(module_name)
+        factory = getattr(module, attribute)
+        node = factory() if isinstance(factory, type) else factory
+        results = []
+        for case in load_dataset(dataset):
+            result = await run_node_case(
+                node,
+                case,
+                execution=ExecutionMetadata(
+                    package_id=pkg.package_id,
+                    package_version=pkg.version,
+                    graph_id="node-eval",
+                    execution_id=f"eval-node-{case.id}",
+                    attempt_id="eval-node-attempt",
+                ),
+                llm=llm,
+                tools=tools,
+                artifacts=artifacts,
+                resources=pkg.resources,
+                config=settings.model_dump(mode="json"),
+                telemetry=telemetry,
+            )
+            results.append(result)
+        passed = sum(1 for item in results if item.passed)
+        report = {
+            "node": node_target,
+            "total": len(results),
+            "passed": passed,
+            "failed": len(results) - passed,
+            "results": [item.model_dump(mode="json") for item in results],
+        }
+        typer.echo(json.dumps(report, indent=2))
         await tools.close()
         await llm.close()
 
