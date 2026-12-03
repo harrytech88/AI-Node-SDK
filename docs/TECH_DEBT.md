@@ -2,7 +2,7 @@
 
 **Cập nhật:** 2026-12-03  
 **Phạm vi:** `ai-node-sdk`, `example/sample_dw`, `mockup-services`, `deploy/`, `docker-compose.yml`  
-**Trạng thái baseline:** MVP chạy được end-to-end; 80 test pass, 1 test Postgres skip mặc định; đã smoke-test Docker + Postgres + Flowable 7.1.
+**Trạng thái baseline:** MVP chạy được end-to-end; 116 test pass, 9 test Postgres skip mặc định (125 pass khi có `DW_TEST_POSTGRES_DSN`); đã smoke-test Docker + Postgres + Flowable 7.1.
 
 Mục đích của file này là theo dõi các khoản nợ kỹ thuật một cách có thể hành động được, không phải danh sách mong muốn chung chung. Mỗi mục có ID, mức ưu tiên, bằng chứng trong code, hướng xử lý và tiêu chí nghiệm thu.
 
@@ -14,6 +14,20 @@ Mục đích của file này là theo dõi các khoản nợ kỹ thuật một 
 - Khi xử lý xong: đổi `Status` thành `Done`, thêm PR/commit và test tương ứng.
 - Không xoá mục đã xong; giữ lại để làm changelog kỹ thuật.
 - Nếu một mục được chấp nhận là giới hạn có chủ đích, đổi thành `Accepted` và ghi rõ lý do.
+
+## Phase 0 — Implementation progress (2026-12-03)
+
+Đã hoàn thành một phần Phase 0:
+
+- **TD-21 (Partial):** thêm GitHub Actions CI (ruff, mypy, pytest + coverage, Docker build), coverage gate 65%, `.pre-commit-config.yaml`; coverage local hiện ~71%. Còn testcontainers/nightly chaos.
+- **TD-29 (Done):** thêm `test_store_conformance.py` chạy cùng suite cho memory + Postgres; Postgres pass khi có DSN.
+- **TD-28 (Done):** `/readyz` kiểm tra cả checkpointer; startup failure gọi cleanup tài nguyên.
+- **TD-14 (Partial):** startup fail nếu package id/version config không khớp DWPackage; honor `mcp.enabled` và `artifacts.enabled`; cross-field validation còn lại.
+- **TD-26 (Done):** `sample_dw/version.py` là source of truth; test đối chiếu `dw.yaml` + distribution metadata.
+- **TD-30 (Partial):** xoá `BoundedExecutor`; còn một số state helper/status chưa dùng.
+- **Bug fix:** `DW_TEST_POSTGRES_DSN` không còn bị ConfigLoader hiểu nhầm thành config key.
+
+Test hiện tại: `116 passed, 9 skipped` mặc định; `125 passed` khi chạy với Postgres DSN.
 
 ## Tổng quan
 
@@ -32,23 +46,23 @@ Mục đích của file này là theo dõi các khoản nợ kỹ thuật một 
 | TD-11 | P1 | Artifacts | Chỉ có local file store; thiếu S3/HTTP adapter và authorization service | Open |
 | TD-12 | P1 | MCP | Adapter là HTTP contract nội bộ, chưa phải MCP transport chuẩn; `mcp.enabled` bị bỏ qua | Open |
 | TD-13 | P1 | LLM | Structured output dựa trên prompt + `json_object`, chưa enforce JSON Schema; retry/cancel chưa tối ưu | Open |
-| TD-14 | P1 | Config | Chưa đối chiếu package identity giữa config và DWPackage; một số feature flag bị bỏ qua | Open |
+| TD-14 | P1 | Config | Đã đối chiếu package identity và honor MCP/artifact flags; cross-field validators còn thiếu | Partial |
 | TD-15 | P1 | Execution | State machine có định nghĩa nhưng store không enforce; `RESUME_PENDING`/`CLAIMED` gần như không dùng | Open |
 | TD-16 | P1 | Database | Chưa có migration framework, retention job, pool tuning, schema namespace | Open |
 | TD-17 | P1 | Observability | Thiếu FastAPI/DB instrumentation, W3C propagation đầy đủ, metrics endpoint | Open |
 | TD-18 | P1 | Security | Event secret chỉ có một key, chưa rotate/key-id; chưa tích hợp secret provider | Open |
 | TD-19 | P1 | API | Invocation là HTTP đồng bộ; chưa có async start + status/webhook cho Graph dài | Open |
 | TD-20 | P1 | Errors | Normalize lỗi còn heuristic; ValueError/TypeError/KeyError bị xếp vào validation | Open |
-| TD-21 | P2 | CI/CD | Chưa có CI, coverage gate, pre-commit, testcontainers | Open |
+| TD-21 | P2 | CI/CD | CI/coverage/pre-commit đã có; còn testcontainers/nightly chaos | Partial |
 | TD-22 | P2 | Node SDK | Thiếu per-node retry/deadline, hook/middleware, typed graph-state helpers | Open |
 | TD-23 | P2 | Evaluation | `AIJudge` đã có; còn thiếu regression comparison, per-node eval CLI, judge dashboard | Partial |
 | TD-24 | P2 | Docs | Thiếu API reference tự sinh, contribution guide, license | Open |
 | TD-25 | P2 | Supply chain | Docker base image/Flowable image chưa pin digest; Docker pip install không dùng lock/hash | Open |
-| TD-26 | P2 | Sample | Version bị lặp ở `main.py` và `dw.yaml`; semantics HITL high-risk dễ gây nhầm | Open |
+| TD-26 | P2 | Sample | Version có single source + test; semantics HITL vẫn có thể cải thiện | Done |
 | TD-27 | P2 | Resources | Chưa enforce immutable content bằng hash; JSON Schema trong manifest chưa được Graph dùng để validate | Open |
-| TD-28 | P2 | Health | Readiness chưa kiểm tra checkpointer; startup failure chưa cleanup/retry hoàn chỉnh | Open |
-| TD-29 | P2 | Testing | Chưa có conformance test đầy đủ giữa MemoryExecutionStore và PostgresExecutionStore | Open |
-| TD-30 | P2 | Code quality | Còn dead code/utility chưa dùng (`BoundedExecutor`, state helpers, status `CLAIMED`...) | Open |
+| TD-28 | P2 | Health | Readiness đã check checkpointer; startup cleanup đã có | Done |
+| TD-29 | P2 | Testing | Conformance suite memory/Postgres đã có | Done |
+| TD-30 | P2 | Code quality | Đã xoá `BoundedExecutor`; còn state helpers/status `CLAIMED` | Partial |
 | TD-31 | P2 | Mock services | Mock workspace lưu state trong RAM, chưa durable; retry event thủ công; không có auth cho UI | Open |
 | TD-32 | P1 | Correlation | Correlation_id chưa được namespace theo execution; hai execution dùng cùng thread/subject có thể xung đột | Open |
 | TD-33 | P2 | Mock RAG | Knowledge base mock dùng keyword overlap, chưa có embedding/vector DB thật | Open |
@@ -312,6 +326,8 @@ Mục đích của file này là theo dõi các khoản nợ kỹ thuật một 
 
 ### TD-14 — Config/package identity và feature flags
 
+**Phase 0:** package identity check + honor `mcp.enabled`/`artifacts.enabled` đã có; còn cross-field validation.
+
 **Hiện trạng**
 - `AppSettings.package.id/version` không được đối chiếu với `DWPackage.package_id/version`; có thể deploy nhầm package.
 - `MCPSettings.enabled` và `ArtifactSettings.enabled` chưa được honor.
@@ -416,6 +432,8 @@ Mục đích của file này là theo dõi các khoản nợ kỹ thuật một 
 
 ### TD-21 — CI/CD, coverage, pre-commit, testcontainers
 
+**Phase 0:** CI, coverage gate, pre-commit đã thêm; testcontainers/nightly chaos còn lại.
+
 **Hiện trạng**
 - Chưa có pipeline CI; test/ruff/mypy chạy thủ công.
 - Chưa có coverage gate; chưa có pre-commit.
@@ -490,6 +508,8 @@ Mục đích của file này là theo dõi các khoản nợ kỹ thuật một 
 
 ### TD-26 — Sample consistency
 
+**Phase 0:** `sample_dw/version.py` là source of truth; test đối chiếu `dw.yaml` + distribution metadata.
+
 **Hiện trạng**
 - `PACKAGE_VERSION` lặp ở `sample_dw/main.py` và `example/dw.yaml`.
 - Khi human approve high-risk, output có `decision=approved` nhưng `approved=false` do risk >= 80; dễ gây nhầm.
@@ -518,6 +538,8 @@ Mục đích của file này là theo dõi các khoản nợ kỹ thuật một 
 
 ### TD-28 — Readiness/startup cleanup
 
+**Phase 0:** readiness đã check store + checkpointer; startup failure cleanup.
+
 **Hiện trạng**
 - `/readyz` ping store nhưng không ping checkpointer.
 - Nếu startup fail sau khi mở store/checkpointer, cleanup không hoàn chỉnh; process thường exit.
@@ -532,6 +554,8 @@ Mục đích của file này là theo dõi các khoản nợ kỹ thuật một 
 
 ### TD-29 — Store conformance tests
 
+**Phase 0:** conformance suite memory/Postgres đã thêm.
+
 **Hiện trạng**
 - Memory và Postgres store chia sẻ protocol nhưng chưa có bộ test conformance chạy cùng một suite cho cả hai.
 - Postgres test hiện chỉ cover claim/suspend/dedupe cơ bản; chưa cover mọi method/edge case.
@@ -544,6 +568,8 @@ Mục đích của file này là theo dõi các khoản nợ kỹ thuật một 
 ---
 
 ### TD-30 — Dead code/status cleanup
+
+**Phase 0:** `BoundedExecutor` đã xoá; state helpers/`CLAIMED` còn lại.
 
 **Hiện trạng**
 - `BoundedExecutor` chưa dùng.
@@ -655,7 +681,7 @@ Các mục sau là quyết định phạm vi MVP, không cần “trả nợ” 
 
 ## Snapshot kiểm chứng hiện tại
 
-- Unit/integration: `101 passed, 1 skipped` (Postgres test skip nếu không có `DW_TEST_POSTGRES_DSN`).
+- Unit/integration: `116 passed, 9 skipped` mặc định; `125 passed` khi có `DW_TEST_POSTGRES_DSN`.
 - Postgres store integration: pass khi chạy với Postgres thật.
 - Ruff: pass.
 - Mypy (`ai-node-sdk/src`): pass với `--ignore-missing-imports`.

@@ -234,7 +234,7 @@ class ConfigLoader:
             remainder = key[len(self.env_prefix) :]
             if not remainder:
                 continue
-            if remainder.upper() in {"CONFIG_FILE", "CONFIG_FILES"}:
+            if remainder.upper() in {"CONFIG_FILE", "CONFIG_FILES", "TEST_POSTGRES_DSN"}:
                 continue
             parts = [part.lower() for part in remainder.split("__")]
             node = tree

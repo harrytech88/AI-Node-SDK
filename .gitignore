@@ -9,3 +9,9 @@ dist/
 build/
 .env
 example/artifacts/generated/
+
+# Temporary planning artifacts (not official docs)
+plans/
+.coverage
+coverage.xml
+.pre-commit-cache/

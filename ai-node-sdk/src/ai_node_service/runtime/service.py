@@ -6,7 +6,11 @@ import asyncio
 import logging
 from typing import Any
 
-from dw_sdk.artifacts.store import ArtifactStore, LocalArtifactStore
+from dw_sdk.artifacts.store import (
+    ArtifactStore,
+    DisabledArtifactStore,
+    LocalArtifactStore,
+)
 from dw_sdk.config.schemas import ConfigError
 from dw_sdk.errors.base import checkpoint_error, resource_error
 from dw_sdk.evaluation.runner import EvaluationEmitter, EvaluationPublisher
@@ -16,7 +20,7 @@ from dw_sdk.execution.scope import GraphServices
 from dw_sdk.integrations.flowable.client import FlowableClient
 from dw_sdk.integrations.flowable.worker import FlowableWorker
 from dw_sdk.llm.service import LLMService, OpenAIProvider
-from dw_sdk.mcp.client import MCPToolClient, ToolInvoker
+from dw_sdk.mcp.client import DisabledToolInvoker, MCPToolClient, ToolInvoker
 from dw_sdk.observability.telemetry import Telemetry, configure_logging, setup_telemetry
 from dw_sdk.package import DWPackage
 from dw_sdk.runtime.concurrency import ConcurrencyLimiter, GracefulStop
@@ -80,6 +84,19 @@ class ServiceRuntime:
     async def start(self) -> None:
         if self.ready:
             return
+        # Reset after a previous stop/failed start so a retry can start workers.
+        self._stop = GracefulStop()
+        try:
+            await self._start()
+        except BaseException:
+            logger.exception("Service startup failed; cleaning up partial resources")
+            try:
+                await self.stop()
+            except Exception:
+                logger.warning("Partial-start cleanup failed", exc_info=True)
+            raise
+
+    async def _start(self) -> None:
         settings = self.settings
         configure_logging(settings.log_level, json_logs=settings.service.json_logs)
         self._validate_security()
@@ -92,6 +109,7 @@ class ServiceRuntime:
             )
         self.package.resources.validate_overrides()
         self.package.validate()
+        self._validate_package_identity(self.package)
 
         self.store = self._store_override or self._create_store()
         await self.store.initialize()
@@ -114,7 +132,7 @@ class ServiceRuntime:
 
         llm = self._llm_override or self._build_llm()
         tools = self._tools_override or self._build_tools()
-        artifacts = self._artifacts_override or LocalArtifactStore(settings.artifacts)
+        artifacts = self._artifacts_override or self._build_artifacts()
         if self._llm_override is None:
             self._owns_clients.append(llm)
         if self._tools_override is None:
@@ -188,6 +206,20 @@ class ServiceRuntime:
                 "Event ingress secret is not configured and insecure_dev_mode is disabled"
             )
 
+    def _validate_package_identity(self, package: DWPackage) -> None:
+        configured = self.settings.package
+        # Defaults mean "not configured"; DWPackage remains the source of truth.
+        if configured.id not in {"", "dw-package"} and configured.id != package.package_id:
+            raise ConfigError(
+                "Configured package id does not match the loaded DW package: "
+                f"config={configured.id!r}, package={package.package_id!r}"
+            )
+        if configured.version not in {"", "0.0.0"} and configured.version != package.version:
+            raise ConfigError(
+                "Configured package version does not match the loaded DW package: "
+                f"config={configured.version!r}, package={package.version!r}"
+            )
+
     def _create_store(self) -> ExecutionStore:
         dsn = self.settings.database.dsn_value
         if dsn:
@@ -207,7 +239,14 @@ class ServiceRuntime:
         return LLMService(provider, self.settings.llm, telemetry=self.telemetry)
 
     def _build_tools(self) -> ToolInvoker:
+        if not self.settings.mcp.enabled:
+            return DisabledToolInvoker()
         return MCPToolClient(self.settings.mcp, telemetry=self.telemetry)
+
+    def _build_artifacts(self) -> ArtifactStore:
+        if not self.settings.artifacts.enabled:
+            return DisabledArtifactStore()
+        return LocalArtifactStore(self.settings.artifacts)
 
     def _start_background_workers(self) -> None:
         if self.settings.service.start_recovery_worker and self.recovery is None:
@@ -282,4 +321,22 @@ class ServiceRuntime:
         if not self.ready or self.store is None:
             return False, details
         details["store"] = await self.store.ping()
-        return bool(details["store"]), details
+        details["checkpointer"] = await self._checkpointer_ready()
+        return bool(details["store"] and details["checkpointer"]), details
+
+    async def _checkpointer_ready(self) -> bool:
+        if self.checkpointer is None:
+            return False
+        if self.settings.checkpoint.backend == "memory":
+            return True
+        probe = getattr(self.checkpointer, "aget_tuple", None)
+        if probe is None:
+            return True
+        try:
+            await probe(
+                {"configurable": {"thread_id": "__readiness_probe__"}}
+            )
+            return True
+        except Exception:
+            logger.warning("Checkpointer readiness probe failed", exc_info=True)
+            return False

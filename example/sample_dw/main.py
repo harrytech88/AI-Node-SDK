@@ -31,9 +31,7 @@ from sample_dw.graphs import (
     build_order_support,
     build_product_advisor,
 )
-
-PACKAGE_ID = "sample-dw"
-PACKAGE_VERSION = "0.1.0"
+from sample_dw.version import PACKAGE_ID, PACKAGE_VERSION
 
 
 def create_package() -> DWPackage:

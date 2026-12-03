@@ -59,3 +59,11 @@ def test_env_values_parsed_as_yaml():
     assert settings.runtime.global_concurrency == 3
     assert settings.telemetry.enabled is True
     assert settings.mcp.allowed_tools == ["a.b", "c.d"]
+
+
+def test_control_env_vars_are_not_parsed_as_config():
+    # CI exports this for Postgres tests; it must not become a settings key.
+    settings = ConfigLoader(env={"DW_TEST_POSTGRES_DSN": "postgresql://example"}).load(
+        CoreSettings
+    )
+    assert settings.environment == "local"

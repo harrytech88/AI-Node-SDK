@@ -1,3 +1,4 @@
+# Must match sample_dw/version.py (checked by tests)
 package:
   id: sample-dw
   version: 0.1.0

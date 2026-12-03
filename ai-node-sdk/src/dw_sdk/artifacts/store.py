@@ -28,6 +28,26 @@ class ArtifactInfo:
     metadata: dict
 
 
+class DisabledArtifactStore:
+    """Fails explicitly when artifact access is disabled by configuration."""
+
+    async def read(self, ref: ArtifactRef, *, max_bytes: int | None = None) -> bytes:
+        raise resource_error("Artifact access is disabled for this deployment", uri=ref.uri)
+
+    async def info(self, ref: ArtifactRef) -> ArtifactInfo:
+        raise resource_error("Artifact access is disabled for this deployment", uri=ref.uri)
+
+    async def write(
+        self,
+        data: bytes,
+        *,
+        filename: str,
+        content_type: str | None = None,
+        metadata: dict | None = None,
+    ) -> ArtifactRef:
+        raise resource_error("Artifact access is disabled for this deployment")
+
+
 class ArtifactStore(Protocol):
     async def read(self, ref: ArtifactRef, *, max_bytes: int | None = None) -> bytes: ...
 

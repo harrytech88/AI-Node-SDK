@@ -148,30 +148,3 @@ class GracefulStop:
             return True
         except TimeoutError:
             return False
-
-
-class BoundedExecutor:
-    """Isolate blocking synchronous work from the event loop."""
-
-    def __init__(self, max_workers: int = 8, *, queue_limit: int = 64) -> None:
-        from concurrent.futures import ThreadPoolExecutor
-
-        self._executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="dw-blocking")
-        self._slots = asyncio.Semaphore(queue_limit)
-
-    async def run(self, func, *args, timeout: float | None = None, **kwargs):
-        async with self._slots:
-            future = self._executor.submit(func, *args, **kwargs)
-            try:
-                return await asyncio.wait_for(
-                    asyncio.wrap_future(future), timeout=timeout
-                )
-            except TimeoutError as exc:
-                raise timeout_error("Blocking operation deadline exceeded") from exc
-
-    def shutdown(self) -> None:
-        self._executor.shutdown(wait=False, cancel_futures=True)
-
-
-def utcnow() -> datetime:
-    return datetime.now(UTC)

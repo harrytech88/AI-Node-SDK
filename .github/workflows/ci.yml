@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: dw
+          POSTGRES_PASSWORD: dw
+          POSTGRES_DB: dw
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dw -d dw"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DW_TEST_POSTGRES_DSN: postgresql://dw:dw@127.0.0.1:5432/dw
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install workspace
+        run: uv sync --all-packages --frozen
+      - name: Lint
+        run: uv run ruff check ai-node-sdk example mockup-services scripts tools
+      - name: Type check
+        run: uv run mypy ai-node-sdk/src --ignore-missing-imports
+      - name: Unit / integration tests
+        run: |
+          uv run pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests \
+            --cov=dw_sdk --cov=ai_node_service --cov=dw_debugger \
+            --cov-report=term-missing --cov-report=xml --cov-fail-under=65
+      - name: Upload coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml
+          path: coverage.xml
+          if-no-files-found: ignore
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build local images
+        run: |
+          docker compose -f docker-compose.all.yml build \
+            ai-node-service mock-llm mock-mcp mock-business-db mock-knowledge mock-workspace dw-debugger

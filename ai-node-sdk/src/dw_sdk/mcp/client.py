@@ -23,6 +23,26 @@ class ToolResult(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
+class DisabledToolInvoker:
+    """Fails explicitly when MCP access is disabled by configuration."""
+
+    async def invoke(
+        self,
+        tool: str,
+        arguments: dict[str, Any],
+        *,
+        idempotency_key: str | None = None,
+        timeout: float | None = None,
+    ) -> ToolResult:
+        raise TechnicalError(
+            ErrorCategory.TOOL,
+            "MCP tool access is disabled for this deployment.",
+            details={"tool": tool, "reason": "mcp_disabled"},
+            retryable=False,
+            code="TOOL_DISABLED",
+        )
+
+
 class ToolInvoker(Protocol):
     async def invoke(
         self,

@@ -12,13 +12,23 @@ package = false
 dev = [
   "pytest>=8.0,<9",
   "pytest-asyncio>=0.24,<2",
+  "pytest-cov>=5.0,<6",
   "ruff>=0.6,<1",
   "mypy>=1.11,<2",
   "types-PyYAML>=6.0",
+  "pre-commit>=3.7,<5",
 ]
 
 [tool.uv.workspace]
 members = ["ai-node-sdk", "example", "mockup-services", "tools/dw-debugger"]
+
+[tool.coverage.run]
+source = ["dw_sdk", "ai_node_service", "dw_debugger"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
 
 [tool.pytest.ini_options]
 testpaths = ["ai-node-sdk/tests", "example/tests", "mockup-services/tests", "tools/dw-debugger/tests"]
