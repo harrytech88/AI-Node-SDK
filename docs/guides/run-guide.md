@@ -399,7 +399,36 @@ export DW_CHECKPOINT__DSN=$DW_DATABASE__DSN
 # chạy lại terminal 6
 ```
 
-### 2.8 Terminal 7 — DW Debugger (optional)
+### 2.8 Real integration options (optional)
+
+Artifact HTTP/S3 presigned:
+
+```bash
+DW_ARTIFACTS__PROVIDER=http \
+DW_ARTIFACTS__HTTP_BASE_URL=https://objects.example.test/bucket \
+DW_ARTIFACTS__HTTP_TOKEN=$OBJECT_STORE_TOKEN \
+DW_ARTIFACTS__ALLOWED_URI_PREFIXES='["https://objects.example.test/bucket/"]' \
+  uv run ai-node-service serve ...
+```
+
+MCP Streamable HTTP:
+
+```bash
+DW_MCP__TRANSPORT=mcp_streamable_http \
+DW_MCP__BASE_URL=https://mcp.example.test/mcp \
+DW_MCP__ALLOWED_TOOLS='["compliance.lookup"]' \
+  uv run ai-node-service serve ...
+```
+
+Async webhook callback:
+
+```bash
+DW_RUNTIME__ASYNC_WEBHOOK_ENABLED=true \
+DW_RUNTIME__ASYNC_WEBHOOK_ALLOWLIST='["https://hooks.example.test/"]' \
+  uv run ai-node-service serve ...
+```
+
+### 2.9 Terminal 7 — DW Debugger (optional)
 
 ```bash
 AI_NODE_URL=http://127.0.0.1:8010 \
