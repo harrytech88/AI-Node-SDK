@@ -77,6 +77,40 @@ class NodeContext:
         self.cancellation.check()
         self.deadline.check()
 
+    def side_effect_key(self, operation: str) -> str:
+        """Stable idempotency key across safe retries (attempt id excluded)."""
+
+        return f"{self.execution.execution_id}:{self.node_id}:{operation}"
+
+    async def call_tool(
+        self,
+        tool: str,
+        arguments: dict[str, Any],
+        *,
+        operation: str | None = None,
+        idempotency_key: str | None = None,
+        timeout: float | None = None,
+    ):
+        """Invoke a tool with cancellation fencing and an idempotency key.
+
+        The key is stable across retries of the same logical execution. A
+        cancellation observed before or after the call is surfaced; side effects
+        still require downstream idempotency, since distributed cancellation
+        cannot roll back a call already accepted by another system.
+        """
+
+        self.check_active()
+        key = idempotency_key or self.side_effect_key(operation or tool)
+        remaining = self.deadline.remaining() if timeout is None else timeout
+        result = await self.tools.invoke(
+            tool,
+            arguments,
+            idempotency_key=key,
+            timeout=remaining,
+        )
+        self.check_active()
+        return result
+
     @property
     def execution_id(self) -> str:
         return self.execution.execution_id

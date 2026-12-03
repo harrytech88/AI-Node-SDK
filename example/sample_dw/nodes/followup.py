@@ -30,7 +30,7 @@ class SendMessageNode(BaseNode[SendMessageInput, SendMessageOutput]):
         text = render_template(
             template, {"employee_id": input.employee_id, "message": input.message}
         )
-        result = await context.tools.invoke(
+        result = await context.call_tool(
             "teams.send_message",
             {"employee_id": input.employee_id, "text": text},
             idempotency_key=f"{context.execution_id}:teams-send",

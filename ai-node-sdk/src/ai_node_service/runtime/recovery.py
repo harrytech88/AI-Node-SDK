@@ -47,6 +47,7 @@ class RecoveryWorker:
                 expired = await self._store.expire_due()
                 reaped = await self._store.reap_stale()
                 reconciled = await self.reconcile_once()
+                orphaned = await self.scan_orphan_checkpoints()
                 published = (
                     await self._evaluation_publisher.publish_pending()
                     if self._evaluation_publisher
@@ -60,6 +61,7 @@ class RecoveryWorker:
                             "expired": expired,
                             "reaped": reaped,
                             "reconciled": reconciled,
+                            "orphaned_checkpoints": orphaned,
                             "published": published,
                         },
                     )
@@ -70,6 +72,47 @@ class RecoveryWorker:
                 logger.warning("Recovery cycle failed", exc_info=True)
             if await self._stop.sleep(interval):
                 break
+
+    async def scan_orphan_checkpoints(self) -> int:
+        """Detect checkpoint threads that have no ledger record.
+
+        Detection is read-only. Deleting checkpoints remains an explicit
+        retention/cleanup operation so an active or manually recovered execution
+        is never lost automatically.
+        """
+
+        limit = self._settings.runtime.orphan_checkpoint_scan_limit
+        if (
+            limit <= 0
+            or self._checkpointer is None
+            or not hasattr(self._checkpointer, "alist")
+        ):
+            return 0
+        seen: set[str] = set()
+        orphans = 0
+        try:
+            async for checkpoint in self._checkpointer.alist(None, limit=limit * 2):
+                config = getattr(checkpoint, "config", None) or {}
+                thread_id = (config.get("configurable") or {}).get("thread_id")
+                if not thread_id or thread_id == "__readiness_probe__":
+                    continue
+                if thread_id in seen:
+                    continue
+                seen.add(thread_id)
+                if await self._store.get_execution(thread_id) is None:
+                    orphans += 1
+                    self._telemetry.increment("recovery.orphan_checkpoints")
+                    logger.warning(
+                        "orphan checkpoint has no execution ledger record",
+                        extra={"execution_id": thread_id},
+                    )
+                if len(seen) >= limit:
+                    break
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.warning("orphan checkpoint scan failed", exc_info=True)
+        return orphans
 
     async def reconcile_once(self) -> int:
         """Fail waiting executions whose LangGraph checkpoint is missing.

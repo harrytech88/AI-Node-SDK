@@ -66,13 +66,13 @@ class LookupCustomerNode(BaseNode[LookupCustomerInput, CustomerContext]):
     async def execute(
         self, input: LookupCustomerInput, context: NodeContext
     ) -> CustomerContext:
-        customer_result = await context.tools.invoke(
+        customer_result = await context.call_tool(
             "db.customer.get",
             {"customer_id": input.customer_id},
             idempotency_key=f"{context.execution_id}:customer:{input.customer_id}",
             timeout=context.deadline.remaining(),
         )
-        orders_result = await context.tools.invoke(
+        orders_result = await context.call_tool(
             "db.orders.list",
             {"customer_id": input.customer_id},
             idempotency_key=f"{context.execution_id}:orders:{input.customer_id}",
@@ -108,7 +108,7 @@ class RetrieveKnowledgeNode(BaseNode[RetrieveKnowledgeInput, KnowledgeContext]):
     ) -> KnowledgeContext:
         products = " ".join(order.product_name for order in input.orders)
         query = f"{input.question} {products} return warranty delivery support"
-        result = await context.tools.invoke(
+        result = await context.call_tool(
             "kb.search",
             {"query": query, "top_k": 4},
             idempotency_key=f"{context.execution_id}:kb-search",
@@ -203,7 +203,7 @@ class SendSupportAnswerNode(BaseNode[SendSupportAnswerInput, SendSupportAnswerOu
             template,
             {"answer": input.answer, "citations": citations},
         )
-        result = await context.tools.invoke(
+        result = await context.call_tool(
             "teams.send_message",
             {"employee_id": input.customer_id, "text": text},
             idempotency_key=f"{context.execution_id}:support-answer",

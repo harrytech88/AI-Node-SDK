@@ -5,6 +5,7 @@ The checkpointer owns Graph state. The execution ledger never duplicates it.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -40,14 +41,32 @@ async def create_checkpointer(
                 # serialize setup with a PostgreSQL advisory lock.
                 import psycopg
 
-                lock_connection = await psycopg.AsyncConnection.connect(
-                    dsn, autocommit=True
-                )
-                await lock_connection.set_autocommit(True)
-                try:
-                    await lock_connection.execute(
-                        "SELECT pg_advisory_lock(%s)", (984322,)
+                # Use try-lock + bounded polling instead of a blocking advisory
+                # lock. PostgreSQL's blocking lock can create a deadlock with
+                # LangGraph's CREATE INDEX CONCURRENTLY while another setup
+                # transaction holds a snapshot.
+                lock_connection = None
+                for _ in range(120):
+                    candidate = await psycopg.AsyncConnection.connect(
+                        dsn, autocommit=True
                     )
+                    try:
+                        acquired = await candidate.execute(
+                            "SELECT pg_try_advisory_lock(%s)", (984322,)
+                        )
+                        row = await acquired.fetchone()
+                        if row and row[0]:
+                            lock_connection = candidate
+                            break
+                    finally:
+                        if lock_connection is None:
+                            await candidate.close()
+                    await asyncio.sleep(0.5)
+                if lock_connection is None:
+                    raise checkpoint_error(
+                        "Timed out waiting for LangGraph checkpoint setup lock"
+                    )
+                try:
                     await saver.setup()
                 finally:
                     try:

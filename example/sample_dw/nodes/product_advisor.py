@@ -98,7 +98,7 @@ class SearchCatalogNode(BaseNode[SearchCatalogInput, SearchCatalogOutput]):
     async def execute(
         self, input: SearchCatalogInput, context: NodeContext
     ) -> SearchCatalogOutput:
-        result = await context.tools.invoke(
+        result = await context.call_tool(
             "catalog.search",
             {
                 "category": input.need.category,
@@ -212,7 +212,7 @@ class SendRecommendationNode(BaseNode[SendRecommendationInput, SendRecommendatio
                 "rationale": input.selection.rationale,
             },
         )
-        result = await context.tools.invoke(
+        result = await context.call_tool(
             "teams.send_message",
             {"employee_id": input.customer_id, "text": text},
             idempotency_key=f"{context.execution_id}:advisor-chat",

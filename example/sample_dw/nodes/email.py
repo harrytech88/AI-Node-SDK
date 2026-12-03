@@ -31,7 +31,7 @@ class SendEmailNode(BaseNode[SendEmailInput, SendEmailOutput]):
             template,
             {"to": input.to, "subject": input.subject, "message": input.message},
         )
-        result = await context.tools.invoke(
+        result = await context.call_tool(
             "email.send",
             {"to": [input.to], "subject": input.subject, "body": body},
             idempotency_key=f"{context.execution_id}:email-send",

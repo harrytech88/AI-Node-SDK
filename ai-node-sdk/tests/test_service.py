@@ -115,6 +115,14 @@ class _BrokenCheckpoint:
         raise RuntimeError("checkpoint store unavailable")
 
 
+class _OrphanCheckpoint:
+    async def alist(self, config, *, limit=None):
+        class _Tuple:
+            config = {"configurable": {"thread_id": "orphan-thread"}}
+
+        yield _Tuple()
+
+
 async def _waiting_execution(store, execution_id: str) -> None:
     await store.create_execution(
         ExecutionRecord(
@@ -185,3 +193,18 @@ async def test_reconciliation_does_not_fail_on_transient_probe_error():
     assert await worker.reconcile_once() == 0
     record = await store.get_execution("wait-probe-error")
     assert record.status == ExecutionStatus.WAITING_EXTERNAL
+
+
+async def test_orphan_checkpoint_scan_is_read_only():
+    store = MemoryExecutionStore()
+    await store.initialize()
+    worker = RecoveryWorker(
+        settings=settings(),
+        store=store,
+        ingress=None,  # type: ignore[arg-type]
+        telemetry=Telemetry(enabled=False),
+        checkpointer=_OrphanCheckpoint(),
+    )
+    assert await worker.scan_orphan_checkpoints() == 1
+    # No ledger record is created or mutated by detection.
+    assert await store.get_execution("orphan-thread") is None

@@ -69,7 +69,7 @@ class AnalyzeDocumentNode(BaseNode[AnalyzeDocumentInput, dict]):
             DocumentAnalysis,
             timeout=context.deadline.remaining(),
         )
-        compliance = await context.tools.invoke(
+        compliance = await context.call_tool(
             "compliance.lookup",
             {"document_id": input.document_id, "mode": input.review_mode},
             idempotency_key=f"{context.execution_id}:compliance-lookup",

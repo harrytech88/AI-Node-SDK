@@ -112,3 +112,27 @@ async def test_concurrent_nodes_do_not_share_context(engine_factory):
     results = await asyncio.gather(*(execute(index) for index in range(20)))
     assert results == [{"doubled": index * 2} for index in range(20)]
     assert node.calls == 20
+
+
+async def test_call_tool_uses_stable_key_and_cancellation_fence(engine_factory):
+    from dw_sdk.testing.fakes import FakeToolInvoker
+
+    harness = await engine_factory()
+    tools = FakeToolInvoker({"demo.tool": {"ok": True}})
+    harness.services.tools = tools
+    scope = make_scope(harness, "exec-side-effect", "attempt-1")
+    context = scope.context_for("demo-node")
+
+    result = await context.call_tool("demo.tool", {"x": 1}, operation="send")
+    assert result.content == {"ok": True}
+    assert tools.calls[-1][2] == "exec-side-effect:demo-node:send"
+
+    await context.call_tool("demo.tool", {"x": 2}, idempotency_key="explicit-key")
+    assert tools.calls[-1][2] == "explicit-key"
+
+    calls_before = len(tools.calls)
+    context.cancellation.cancel()
+    with pytest.raises(TechnicalError) as error:
+        await context.call_tool("demo.tool", {"x": 3})
+    assert error.value.category.value == "cancellation"
+    assert len(tools.calls) == calls_before
