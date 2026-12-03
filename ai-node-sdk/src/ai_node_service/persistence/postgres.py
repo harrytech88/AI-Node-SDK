@@ -22,7 +22,10 @@ from dw_sdk.execution.models import (
     InboxStatus,
     OutboxRecord,
     OutboxStatus,
+    PendingInvocationRecord,
+    PendingInvocationStatus,
 )
+from dw_sdk.execution.state import assert_transition
 from dw_sdk.observability.telemetry import Telemetry
 from dw_sdk.observability.tracing import TraceEvent
 
@@ -154,12 +157,33 @@ CREATE INDEX IF NOT EXISTS dw_event_inbox_received_idx ON dw_event_inbox(receive
 CREATE INDEX IF NOT EXISTS dw_outbox_created_idx ON dw_outbox(created_at);
 """
 
+_ASYNC_INVOCATION_QUEUE = """
+CREATE TABLE IF NOT EXISTS dw_pending_invocations (
+  execution_id text PRIMARY KEY REFERENCES dw_executions(execution_id) ON DELETE CASCADE,
+  graph_id text NOT NULL,
+  input jsonb NOT NULL DEFAULT '{}'::jsonb,
+  artifacts jsonb NOT NULL DEFAULT '[]'::jsonb,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  status text NOT NULL,
+  attempts integer NOT NULL DEFAULT 0,
+  next_attempt_at timestamptz,
+  claimed_by text,
+  lease_until timestamptz,
+  last_error text,
+  created_at timestamptz NOT NULL,
+  updated_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS dw_pending_invocations_claim_idx
+  ON dw_pending_invocations(status, next_attempt_at, created_at);
+"""
+
 # Ordered, additive schema migrations. Never edit an already-released entry;
 # append a new tuple instead. Every migration runs once inside the bootstrap
 # advisory lock and is recorded in dw_schema_migrations.
 MIGRATIONS: tuple[tuple[int, str], ...] = (
     (1, _BASE_SCHEMA),
     (2, _ADDITIVE_MIGRATIONS),
+    (3, _ASYNC_INVOCATION_QUEUE),
 )
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
@@ -339,6 +363,24 @@ def _trace(row: asyncpg.Record) -> TraceEvent:
     )
 
 
+def _pending_invocation(row: asyncpg.Record) -> PendingInvocationRecord:
+    return PendingInvocationRecord(
+        execution_id=row["execution_id"],
+        graph_id=row["graph_id"],
+        input=row["input"] or {},
+        artifacts=row["artifacts"] or [],
+        metadata=row["metadata"] or {},
+        status=PendingInvocationStatus(row["status"]),
+        attempts=row["attempts"],
+        next_attempt_at=row["next_attempt_at"],
+        claimed_by=row["claimed_by"],
+        lease_until=row["lease_until"],
+        last_error=row["last_error"],
+        created_at=row["created_at"],
+        updated_at=row["updated_at"],
+    )
+
+
 def _outbox(row: asyncpg.Record) -> OutboxRecord:
     return OutboxRecord(
         id=row["id"],
@@ -505,6 +547,94 @@ class PostgresExecutionStore:
             )
         return [_attempt(row) for row in rows]
 
+    async def enqueue_invocation(self, record: PendingInvocationRecord) -> None:
+        async with self.pool.acquire() as connection:
+            await connection.execute(
+                """
+                INSERT INTO dw_pending_invocations (
+                  execution_id, graph_id, input, artifacts, metadata, status,
+                  attempts, next_attempt_at, created_at, updated_at
+                ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+                ON CONFLICT (execution_id) DO NOTHING
+                """,
+                record.execution_id,
+                record.graph_id,
+                record.input,
+                record.artifacts,
+                record.metadata,
+                record.status.value,
+                record.attempts,
+                record.next_attempt_at,
+                record.created_at,
+                record.updated_at,
+            )
+
+    async def claim_pending_invocations(
+        self, *, worker_id: str, lease_seconds: float, limit: int = 20
+    ) -> list[PendingInvocationRecord]:
+        now = utcnow()
+        lease_until = now + timedelta(seconds=lease_seconds)
+        async with self.pool.acquire() as connection:
+            async with connection.transaction():
+                rows = await connection.fetch(
+                    """
+                    WITH candidates AS (
+                      SELECT execution_id
+                      FROM dw_pending_invocations
+                      WHERE (
+                        status='PENDING'
+                        AND (next_attempt_at IS NULL OR next_attempt_at <= $1)
+                      ) OR (
+                        status='RUNNING'
+                        AND lease_until IS NOT NULL
+                        AND lease_until <= $1
+                      )
+                      ORDER BY created_at ASC
+                      FOR UPDATE SKIP LOCKED
+                      LIMIT $2
+                    )
+                    UPDATE dw_pending_invocations AS queue
+                    SET status='RUNNING', claimed_by=$3, lease_until=$4,
+                        attempts=queue.attempts + 1, updated_at=$1
+                    FROM candidates
+                    WHERE queue.execution_id = candidates.execution_id
+                    RETURNING queue.*
+                    """,
+                    now,
+                    max(1, min(limit, 100)),
+                    worker_id,
+                    lease_until,
+                )
+        return [_pending_invocation(row) for row in rows]
+
+    async def finish_pending_invocation(
+        self,
+        execution_id: str,
+        *,
+        status: PendingInvocationStatus,
+        error: str | None = None,
+        retry_after_seconds: float | None = None,
+    ) -> None:
+        now = utcnow()
+        next_attempt = (
+            now + timedelta(seconds=max(0.0, retry_after_seconds))
+            if status == PendingInvocationStatus.PENDING and retry_after_seconds is not None
+            else None
+        )
+        async with self.pool.acquire() as connection:
+            await connection.execute(
+                """
+                UPDATE dw_pending_invocations SET status=$2, last_error=$3,
+                  next_attempt_at=$4, claimed_by=NULL, lease_until=NULL, updated_at=$5
+                WHERE execution_id=$1
+                """,
+                execution_id,
+                status.value,
+                error,
+                next_attempt,
+                now,
+            )
+
     async def claim_attempt(
         self,
         execution_id: str,
@@ -529,6 +659,7 @@ class PostgresExecutionStore:
                     return None
                 if row["lease_until"] is not None and row["lease_until"] > now:
                     return None
+                assert_transition(ExecutionStatus(row["status"]), ExecutionStatus.RUNNING)
                 attempt_number = row["attempt_count"] + 1
                 updated = await connection.fetchrow(
                     """
@@ -634,6 +765,7 @@ class PostgresExecutionStore:
                     or execution_row["current_attempt_id"] != attempt_id
                 ):
                     return False
+                assert_transition(ExecutionStatus.RUNNING, execution_status)
                 await connection.execute(
                     """
                     UPDATE dw_attempts SET status=$2, finished_at=$3, error_code=$4,
@@ -726,6 +858,7 @@ class PostgresExecutionStore:
                     )
                     if attempt is None or attempt["status"] != AttemptStatus.RUNNING.value:
                         return False
+                    assert_transition(ExecutionStatus.RUNNING, waiting_status)
                     await connection.execute(
                         """
                         UPDATE dw_correlations SET status='CONSUMED', updated_at=$2
@@ -965,6 +1098,7 @@ class PostgresExecutionStore:
                     "EXPIRED",
                 }:
                     return False
+                assert_transition(ExecutionStatus(row["status"]), ExecutionStatus.CANCELLED)
                 await connection.execute(
                     """
                     UPDATE dw_executions SET status='CANCELLED', error_code=$2,
@@ -1071,6 +1205,13 @@ class PostgresExecutionStore:
                     "DELETE FROM dw_outbox WHERE published_at IS NOT NULL AND published_at < $1",
                     outbox_cutoff,
                 )
+                queue_result = await connection.execute(
+                    """
+                    DELETE FROM dw_pending_invocations
+                    WHERE status IN ('DONE','FAILED') AND updated_at < $1
+                    """,
+                    execution_cutoff,
+                )
                 execution_result = await connection.execute(
                     """
                     DELETE FROM dw_executions
@@ -1088,6 +1229,7 @@ class PostgresExecutionStore:
             "events": count(event_result),
             "outbox": count(outbox_result),
             "executions": count(execution_result),
+            "pending_invocations": count(queue_result),
         }
 
     async def fail_execution(
@@ -1113,6 +1255,7 @@ class PostgresExecutionStore:
                     "EXPIRED",
                 }:
                     return False
+                assert_transition(ExecutionStatus(row["status"]), ExecutionStatus.FAILED)
                 await connection.execute(
                     """
                     UPDATE dw_executions SET status='FAILED', error_code=$2,

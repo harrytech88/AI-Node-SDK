@@ -62,3 +62,17 @@ def test_custom_technical_error_retryability():
     error = TechnicalError(ErrorCategory.LLM, "temporary", retryable=True)
     assert error.code == "LLM_ERROR"
     assert safe_error_info(error).retryable is True
+
+
+def test_value_errors_are_execution_failures_not_validation():
+    normalized = normalize_exception(ValueError("bug"))
+    assert normalized.category == ErrorCategory.EXECUTION
+    assert normalized.retryable is False
+
+    import json
+
+    try:
+        json.loads("{bad")
+    except json.JSONDecodeError as exc:
+        invalid_json = normalize_exception(exc)
+    assert invalid_json.category == ErrorCategory.VALIDATION

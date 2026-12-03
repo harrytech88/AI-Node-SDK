@@ -82,6 +82,18 @@ class NodeContext:
 
         return f"{self.execution.execution_id}:{self.node_id}:{operation}"
 
+    def scoped_correlation_id(self, external_id: str) -> str:
+        """Namespace an external thread/subject id to this execution.
+
+        Two executions may legitimately wait on the same external thread id. The
+        event producer must send back the scoped value returned here; use it
+        whenever a Graph author does not fully control the external id.
+        """
+
+        if not external_id:
+            raise ValueError("external correlation id must not be empty")
+        return f"{self.execution.execution_id}:{external_id}"
+
     async def call_tool(
         self,
         tool: str,

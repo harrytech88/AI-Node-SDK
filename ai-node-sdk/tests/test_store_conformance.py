@@ -13,6 +13,7 @@ from datetime import timedelta
 
 import pytest
 from dw_sdk.contracts.envelopes import InboundEvent, new_id, utcnow
+from dw_sdk.errors.base import TechnicalError
 from dw_sdk.execution.memory import MemoryExecutionStore
 from dw_sdk.execution.models import (
     AttemptStatus,
@@ -21,6 +22,8 @@ from dw_sdk.execution.models import (
     ExecutionStatus,
     InboxStatus,
     OutboxStatus,
+    PendingInvocationRecord,
+    PendingInvocationStatus,
 )
 from dw_sdk.observability.tracing import TraceEvent
 
@@ -357,3 +360,73 @@ async def test_retention_prunes_processed_inbox_outbox_and_terminal_executions(s
     assert await store.get_execution(execution_id) is None
     assert await store.get_inbox_event(event.event_id) is None
     assert all(item.id != outbox.id for item in await store.pending_outbox())
+
+
+async def test_illegal_execution_transition_is_rejected(store):
+    execution_id = uid()
+    await store.create_execution(execution_record(execution_id))
+    claimed = await claim(store, execution_id)
+    assert claimed is not None
+    with pytest.raises(TechnicalError) as error:
+        await store.finish_attempt(
+            execution_id,
+            claimed.attempt.attempt_id,
+            attempt_status=AttemptStatus.COMPLETED,
+            execution_status=ExecutionStatus.PENDING,
+        )
+    assert error.value.code == "CONCURRENCY_ERROR"
+
+
+async def test_async_invocation_queue_claim_retry_and_complete(store):
+    execution_id = uid()
+    await store.create_execution(execution_record(execution_id))
+    await store.enqueue_invocation(
+        PendingInvocationRecord(
+            execution_id=execution_id,
+            graph_id="conformance-graph",
+            input={"x": 1},
+            metadata={"source": "test"},
+        )
+    )
+    await store.enqueue_invocation(
+        PendingInvocationRecord(
+            execution_id=execution_id,
+            graph_id="conformance-graph",
+            input={"x": 2},
+        )
+    )
+    claimed = await store.claim_pending_invocations(
+        worker_id="w-1", lease_seconds=60, limit=10
+    )
+    assert len(claimed) == 1
+    assert claimed[0].execution_id == execution_id
+    assert claimed[0].attempts == 1
+    assert claimed[0].status == PendingInvocationStatus.RUNNING
+    assert claimed[0].input == {"x": 1}
+
+    assert (
+        await store.claim_pending_invocations(
+            worker_id="w-2", lease_seconds=60, limit=10
+        )
+        == []
+    )
+    await store.finish_pending_invocation(
+        execution_id,
+        status=PendingInvocationStatus.PENDING,
+        error="TRANSIENT",
+        retry_after_seconds=0,
+    )
+    retried = await store.claim_pending_invocations(
+        worker_id="w-2", lease_seconds=60, limit=10
+    )
+    assert len(retried) == 1
+    assert retried[0].attempts == 2
+    await store.finish_pending_invocation(
+        execution_id, status=PendingInvocationStatus.DONE
+    )
+    assert (
+        await store.claim_pending_invocations(
+            worker_id="w-3", lease_seconds=60, limit=10
+        )
+        == []
+    )

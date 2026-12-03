@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 from enum import Enum
 from typing import Any
@@ -328,8 +329,15 @@ def normalize_exception(exc: BaseException, *, operation: str | None = None) -> 
             "An external service call failed.", retryable=retryable, **details
         )
 
+    if isinstance(exc, json.JSONDecodeError):
+        return validation_error("Request or data contains invalid JSON", **details)
+
     if isinstance(exc, (ValueError, TypeError, KeyError)):
-        return validation_error("Request or data validation failed", **details)
+        # Programming/data-shape bugs are execution failures, not contract
+        # validation. Only Pydantic/JSON contract errors are validation.
+        return execution_error(
+            "Execution failed while handling its data.", retryable=False, **details
+        )
 
     if isinstance(exc, asyncio.CancelledError):  # pragma: no cover - BaseException path
         return cancellation_error(**details)

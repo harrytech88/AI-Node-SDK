@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Literal, TypeVar
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -49,6 +49,12 @@ class RuntimeSettings(_Model):
     event_retry_backoff_seconds: float = Field(default=2.0, ge=0)
     event_retry_backoff_max_seconds: float = Field(default=60.0, ge=0)
     cancel_poll_seconds: float = Field(default=1.0, gt=0)
+    async_invocation_enabled: bool = True
+    async_invocation_max_attempts: int = Field(default=5, ge=1)
+    async_invocation_poll_seconds: float = Field(default=2.0, gt=0)
+    async_invocation_lease_seconds: float = Field(default=120.0, gt=0)
+    async_invocation_retry_backoff_seconds: float = Field(default=2.0, ge=0)
+    async_invocation_retry_backoff_max_seconds: float = Field(default=60.0, ge=0)
     output_replay_mode: Literal["none", "ledger"] = "none"
     retry_mode: Literal["fail_fast", "restart"] = "fail_fast"
     execution_retention_days: int = Field(default=30, ge=1)
@@ -77,7 +83,7 @@ class LLMSettings(_Model):
     timeout_seconds: float = Field(default=60.0, gt=0)
     max_retries: int = Field(default=2, ge=0, le=5)
     organization: str | None = None
-    structured_mode: Literal["json_object"] = "json_object"
+    structured_mode: Literal["json_object", "json_schema"] = "json_object"
 
 
 class MCPSettings(_Model):
@@ -198,6 +204,45 @@ class CoreSettings(_Model):
     flowable: FlowableSettings = Field(default_factory=FlowableSettings)
     checkpoint: CheckpointSettings = Field(default_factory=CheckpointSettings)
     database: DatabaseSettings = Field(default_factory=DatabaseSettings)
+
+    @model_validator(mode="after")
+    def _cross_field_constraints(self) -> CoreSettings:
+        runtime = self.runtime
+        if (
+            runtime.event_retry_backoff_max_seconds
+            < runtime.event_retry_backoff_seconds
+        ):
+            raise ValueError(
+                "runtime.event_retry_backoff_max_seconds must be >= "
+                "runtime.event_retry_backoff_seconds"
+            )
+        if (
+            runtime.async_invocation_retry_backoff_max_seconds
+            < runtime.async_invocation_retry_backoff_seconds
+        ):
+            raise ValueError(
+                "runtime.async_invocation_retry_backoff_max_seconds must be >= "
+                "runtime.async_invocation_retry_backoff_seconds"
+            )
+        if self.checkpoint.backend == "postgres" and not (
+            self.checkpoint.dsn.get_secret_value() or self.database.dsn_value
+        ):
+            raise ValueError(
+                "checkpoint.backend=postgres requires checkpoint.dsn or database.dsn"
+            )
+        if self.artifacts.allowed_uri_prefixes:
+            scheme = f"{self.artifacts.uri_scheme}://"
+            invalid = [
+                prefix
+                for prefix in self.artifacts.allowed_uri_prefixes
+                if not prefix.startswith(scheme)
+            ]
+            if invalid:
+                raise ValueError(
+                    "artifacts.allowed_uri_prefixes must start with "
+                    f"{scheme!r}; invalid={invalid!r}"
+                )
+        return self
 
 
 def deep_merge(base: Mapping[str, Any], override: Mapping[str, Any]) -> dict[str, Any]:

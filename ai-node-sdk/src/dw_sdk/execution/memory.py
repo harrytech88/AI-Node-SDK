@@ -24,7 +24,10 @@ from dw_sdk.execution.models import (
     InboxStatus,
     OutboxRecord,
     OutboxStatus,
+    PendingInvocationRecord,
+    PendingInvocationStatus,
 )
+from dw_sdk.execution.state import assert_transition
 from dw_sdk.observability.tracing import TraceEvent
 
 
@@ -38,6 +41,7 @@ class MemoryExecutionStore:
         self._outbox: dict[int, OutboxRecord] = {}
         self._outbox_seq = 0
         self._traces: list[TraceEvent] = []
+        self._pending_invocations: dict[str, PendingInvocationRecord] = {}
 
     async def initialize(self) -> None:
         return None
@@ -81,6 +85,70 @@ class MemoryExecutionStore:
             ]
         return sorted(attempts, key=lambda item: item.started_at)[:limit]
 
+    async def enqueue_invocation(self, record: PendingInvocationRecord) -> None:
+        async with self._lock:
+            self._pending_invocations.setdefault(
+                record.execution_id, record.model_copy(deep=True)
+            )
+
+    async def claim_pending_invocations(
+        self, *, worker_id: str, lease_seconds: float, limit: int = 20
+    ) -> list[PendingInvocationRecord]:
+        now = utcnow()
+        lease_until = datetime.fromtimestamp(
+            now.timestamp() + lease_seconds, tz=now.tzinfo
+        )
+        claimed: list[PendingInvocationRecord] = []
+        async with self._lock:
+            records = sorted(
+                self._pending_invocations.values(), key=lambda item: item.created_at
+            )
+            for record in records:
+                if len(claimed) >= limit:
+                    break
+                pending = record.status == PendingInvocationStatus.PENDING and (
+                    record.next_attempt_at is None or record.next_attempt_at <= now
+                )
+                expired = (
+                    record.status == PendingInvocationStatus.RUNNING
+                    and record.lease_until is not None
+                    and record.lease_until <= now
+                )
+                if not (pending or expired):
+                    continue
+                record.status = PendingInvocationStatus.RUNNING
+                record.claimed_by = worker_id
+                record.lease_until = lease_until
+                record.attempts += 1
+                record.updated_at = now
+                claimed.append(record.model_copy(deep=True))
+        return claimed
+
+    async def finish_pending_invocation(
+        self,
+        execution_id: str,
+        *,
+        status: PendingInvocationStatus,
+        error: str | None = None,
+        retry_after_seconds: float | None = None,
+    ) -> None:
+        now = utcnow()
+        async with self._lock:
+            record = self._pending_invocations.get(execution_id)
+            if record is None:
+                return
+            record.status = status
+            record.last_error = error
+            record.updated_at = now
+            record.claimed_by = None
+            record.lease_until = None
+            if status == PendingInvocationStatus.PENDING:
+                record.next_attempt_at = now + timedelta(
+                    seconds=max(0.0, retry_after_seconds or 0.0)
+                )
+            else:
+                record.next_attempt_at = None
+
     async def claim_attempt(
         self,
         execution_id: str,
@@ -96,6 +164,7 @@ class MemoryExecutionStore:
             execution = self._executions.get(execution_id)
             if execution is None or execution.status not in set(from_statuses):
                 return None
+            assert_transition(execution.status, ExecutionStatus.RUNNING)
             now = utcnow()
             if execution.lease_until is not None and execution.lease_until > now:
                 return None
@@ -171,6 +240,7 @@ class MemoryExecutionStore:
                 or execution.current_attempt_id != attempt_id
             ):
                 return False
+            assert_transition(execution.status, execution_status)
             now = utcnow()
             attempt.status = attempt_status
             attempt.finished_at = now
@@ -227,6 +297,7 @@ class MemoryExecutionStore:
                 or attempt.status != AttemptStatus.RUNNING
             ):
                 return False
+            assert_transition(execution.status, waiting_status)
             now = utcnow()
             for correlation in correlations:
                 for existing in self._correlations:
@@ -372,6 +443,7 @@ class MemoryExecutionStore:
                     and execution.expires_at is not None
                     and execution.expires_at <= current
                 ):
+                    assert_transition(execution.status, ExecutionStatus.EXPIRED)
                     execution.status = ExecutionStatus.EXPIRED
                     execution.updated_at = current
                     execution.lease_until = None
@@ -396,6 +468,7 @@ class MemoryExecutionStore:
                     and execution.lease_until is not None
                     and execution.lease_until <= current
                 ):
+                    assert_transition(execution.status, ExecutionStatus.FAILED)
                     if execution.current_attempt_id:
                         attempt = self._attempts.get(execution.current_attempt_id)
                         if attempt and attempt.status == AttemptStatus.RUNNING:
@@ -418,6 +491,7 @@ class MemoryExecutionStore:
             execution = self._executions.get(execution_id)
             if execution is None or execution.status.terminal:
                 return False
+            assert_transition(execution.status, ExecutionStatus.CANCELLED)
             now = utcnow()
             execution.status = ExecutionStatus.CANCELLED
             execution.error_code = reason or "CANCELLED"
@@ -489,6 +563,15 @@ class MemoryExecutionStore:
                 for execution_id, execution in self._executions.items()
                 if execution.status.terminal and execution.updated_at < execution_cutoff
             ]
+            queue_ids = [
+                execution_id
+                for execution_id, record in self._pending_invocations.items()
+                if record.status
+                in {PendingInvocationStatus.DONE, PendingInvocationStatus.FAILED}
+                and record.updated_at < execution_cutoff
+            ]
+            for execution_id in queue_ids:
+                del self._pending_invocations[execution_id]
             for execution_id in execution_ids:
                 del self._executions[execution_id]
                 for attempt_id in [
@@ -507,6 +590,7 @@ class MemoryExecutionStore:
             "events": len(event_ids),
             "outbox": len(outbox_ids),
             "executions": len(execution_ids),
+            "pending_invocations": len(queue_ids),
         }
 
     async def fail_execution(
@@ -521,6 +605,7 @@ class MemoryExecutionStore:
             execution = self._executions.get(execution_id)
             if execution is None or execution.status.terminal:
                 return False
+            assert_transition(execution.status, ExecutionStatus.FAILED)
             now = utcnow()
             execution.status = ExecutionStatus.FAILED
             execution.error_code = error_code

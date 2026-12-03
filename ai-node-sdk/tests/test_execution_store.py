@@ -38,6 +38,8 @@ def test_legal_state_transitions():
     assert can_transition(
         ExecutionStatus.WAITING_EXTERNAL, ExecutionStatus.RUNNING
     )
+    assert can_transition(ExecutionStatus.FAILED, ExecutionStatus.RUNNING)
+    assert can_transition(ExecutionStatus.PENDING, ExecutionStatus.FAILED)
     assert not can_transition(ExecutionStatus.COMPLETED, ExecutionStatus.RUNNING)
     with pytest.raises(TechnicalError):
         assert_transition(ExecutionStatus.COMPLETED, ExecutionStatus.RUNNING)

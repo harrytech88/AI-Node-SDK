@@ -136,3 +136,12 @@ async def test_call_tool_uses_stable_key_and_cancellation_fence(engine_factory):
         await context.call_tool("demo.tool", {"x": 3})
     assert error.value.category.value == "cancellation"
     assert len(tools.calls) == calls_before
+
+
+async def test_scoped_correlation_id_is_execution_scoped(engine_factory):
+    harness = await engine_factory()
+    context = make_scope(harness, "exec-scope", "attempt-1").context_for("wait")
+    assert context.scoped_correlation_id("thread-1") == "exec-scope:thread-1"
+    assert context.scoped_correlation_id("thread-1") != context.scoped_correlation_id("thread-2")
+    with pytest.raises(ValueError):
+        context.scoped_correlation_id("")

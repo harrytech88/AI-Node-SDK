@@ -180,6 +180,31 @@ class OutboxRecord(_Model):
     published_at: datetime | None = None
 
 
+class PendingInvocationStatus(str, Enum):
+    PENDING = "PENDING"
+    RUNNING = "RUNNING"
+    DONE = "DONE"
+    FAILED = "FAILED"
+
+
+class PendingInvocationRecord(_Model):
+    """Durable async-invocation queue entry; deleted/pruned after completion."""
+
+    execution_id: str
+    graph_id: str
+    input: dict[str, Any] = Field(default_factory=dict)
+    artifacts: list[dict[str, Any]] = Field(default_factory=list)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+    status: PendingInvocationStatus = PendingInvocationStatus.PENDING
+    attempts: int = 0
+    next_attempt_at: datetime | None = None
+    claimed_by: str | None = None
+    lease_until: datetime | None = None
+    last_error: str | None = None
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
 class AttemptClaim(_Model):
     execution: ExecutionRecord
     attempt: AttemptRecord
@@ -203,6 +228,21 @@ class ExecutionStore(Protocol):
     ) -> list[ExecutionRecord]: ...
 
     async def list_attempts(self, execution_id: str, *, limit: int = 100) -> list[AttemptRecord]: ...
+
+    async def enqueue_invocation(self, record: PendingInvocationRecord) -> None: ...
+
+    async def claim_pending_invocations(
+        self, *, worker_id: str, lease_seconds: float, limit: int = 20
+    ) -> list[PendingInvocationRecord]: ...
+
+    async def finish_pending_invocation(
+        self,
+        execution_id: str,
+        *,
+        status: PendingInvocationStatus,
+        error: str | None = None,
+        retry_after_seconds: float | None = None,
+    ) -> None: ...
 
     async def claim_attempt(
         self,

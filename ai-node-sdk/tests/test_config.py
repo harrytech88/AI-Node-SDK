@@ -86,3 +86,36 @@ def test_database_schema_name_is_validated():
     assert settings.database.schema_name == "dw_test"
     with pytest.raises(ConfigError):
         ConfigLoader(env={"DW_DATABASE__SCHEMA_NAME": "bad-name;"}).load(CoreSettings)
+
+
+def test_cross_field_backoff_validation():
+    with pytest.raises(ConfigError):
+        ConfigLoader(
+            env={
+                "DW_RUNTIME__EVENT_RETRY_BACKOFF_SECONDS": "10",
+                "DW_RUNTIME__EVENT_RETRY_BACKOFF_MAX_SECONDS": "5",
+            }
+        ).load(CoreSettings)
+
+
+def test_cross_field_checkpoint_dsn_validation():
+    with pytest.raises(ConfigError):
+        ConfigLoader(env={"DW_CHECKPOINT__BACKEND": "postgres"}).load(CoreSettings)
+    settings = ConfigLoader(
+        env={
+            "DW_CHECKPOINT__BACKEND": "postgres",
+            "DW_DATABASE__DSN": "postgresql://example/db",
+        }
+    ).load(CoreSettings)
+    assert settings.checkpoint.backend == "postgres"
+
+
+def test_cross_field_artifact_prefix_validation():
+    with pytest.raises(ConfigError):
+        ConfigLoader(
+            env={"DW_ARTIFACTS__ALLOWED_URI_PREFIXES": '["https://example"]'}
+        ).load(CoreSettings)
+    settings = ConfigLoader(
+        env={"DW_ARTIFACTS__ALLOWED_URI_PREFIXES": '["file://inputs"]'}
+    ).load(CoreSettings)
+    assert settings.artifacts.allowed_uri_prefixes == ["file://inputs"]

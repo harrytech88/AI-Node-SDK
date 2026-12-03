@@ -6,7 +6,11 @@ from dw_sdk.errors.base import concurrency_error
 from dw_sdk.execution.models import ExecutionStatus
 
 LEGAL_TRANSITIONS: dict[ExecutionStatus, set[ExecutionStatus]] = {
-    ExecutionStatus.PENDING: {ExecutionStatus.RUNNING, ExecutionStatus.CANCELLED},
+    ExecutionStatus.PENDING: {
+        ExecutionStatus.RUNNING,
+        ExecutionStatus.FAILED,
+        ExecutionStatus.CANCELLED,
+    },
     ExecutionStatus.RUNNING: {
         ExecutionStatus.COMPLETED,
         ExecutionStatus.FAILED,
@@ -37,7 +41,9 @@ LEGAL_TRANSITIONS: dict[ExecutionStatus, set[ExecutionStatus]] = {
         ExecutionStatus.WAITING_HUMAN,
     },
     ExecutionStatus.COMPLETED: set(),
-    ExecutionStatus.FAILED: set(),
+    # A failed attempt may be retried only through an explicit retry policy
+    # (runtime.retry_mode), never by an arbitrary state mutation.
+    ExecutionStatus.FAILED: {ExecutionStatus.RUNNING},
     ExecutionStatus.BUSINESS_ERROR: set(),
     ExecutionStatus.CANCELLED: set(),
     ExecutionStatus.EXPIRED: set(),
