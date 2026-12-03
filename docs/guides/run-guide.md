@@ -497,7 +497,13 @@ DW_TEST_POSTGRES_DSN=postgresql://dw:dw@127.0.0.1:55432/dw \
 uv run ai-node-service eval \
   --config example/dw.yaml \
   --graph failure-demo \
-  --dataset example/tests/datasets/failure_demo.jsonl
+  --dataset example/tests/datasets/failure_demo.jsonl > baseline.json
+
+# Regression comparison (exit 1 on regression)
+uv run ai-node-service eval-compare \
+  --baseline baseline.json \
+  --candidate candidate.json \
+  --max-regressions 0
 ```
 
 `AIJudge` dùng cho offline hoặc explicit Graph node:
