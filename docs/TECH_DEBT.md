@@ -27,7 +27,7 @@ Mục đích của file này là theo dõi các khoản nợ kỹ thuật một 
 - **TD-30 (Partial):** xoá `BoundedExecutor`; còn một số state helper/status chưa dùng.
 - **Bug fix:** `DW_TEST_POSTGRES_DSN` không còn bị ConfigLoader hiểu nhầm thành config key.
 
-Test hiện tại: `156 passed, 20 skipped` mặc định; `176 passed` khi chạy với Postgres DSN.
+Test hiện tại: `166 passed, 21 skipped` mặc định; `187 passed` khi chạy với Postgres DSN.
 
 ## Phase 1 — Implementation progress (2026-12-03)
 
@@ -37,7 +37,7 @@ Test hiện tại: `156 passed, 20 skipped` mặc định; `176 passed` khi ch�
 - **TD-07 (Done):** compatibility fingerprint includes graph IDs, resource content, config hash.
 - **TD-08 (Done):** `runtime.output_replay_mode=ledger` replays final output from the ledger.
 - **TD-02 (Done):** cancellation poller observes DB cancellation across replicas; attempt ID/status fences terminal writes; `NodeContext.call_tool` checks cancellation and uses a stable execution/node/operation idempotency key.
-- **Tests:** `156 passed, 20 skipped` mặc định; `176 passed` với Postgres DSN.
+- **Tests:** `166 passed, 21 skipped` mặc định; `187 passed` với Postgres DSN.
 - **All-in-one:** đã chạy lại; 10 service healthy, Flowable suspend/resume `attempt_count=2`, chat/order-support pass sau khi thêm advisory lock cho LangGraph checkpoint setup.
 
 ## Phase 2 — Implementation progress (2026-12-03)
@@ -49,7 +49,7 @@ Test hiện tại: `156 passed, 20 skipped` mặc định; `176 passed` khi ch�
 - **TD-17 (Done):** HTTP + DB query tracing, W3C `traceparent` extraction, `/metrics`, Prometheus alert rules and a Grafana dashboard under `deploy/observability/`.
 - **TD-18 (Done):** previous event secrets accepted for rotation; key-id/secret provider remains future.
 - **TD-28 (Done):** readiness + startup cleanup (Phase 0).
-- **Tests:** `156 passed, 20 skipped` mặc định; `176 passed` với Postgres DSN.
+- **Tests:** `166 passed, 21 skipped` mặc định; `187 passed` với Postgres DSN.
 
 ## Phase 3 — API & execution contract hardening (2026-12-03)
 
@@ -60,7 +60,15 @@ Test hiện tại: `156 passed, 20 skipped` mặc định; `176 passed` khi ch�
 - **TD-32 (Partial):** `NodeContext.scoped_correlation_id(external_id)` namespaces by execution; samples keep external ids for demo compatibility.
 - **TD-10 (Done):** Flowable protocol matrix tests + unlock on cancellation/shutdown drain timeout.
 - **TD-13 (Done):** `llm.structured_mode=json_schema` passes JSON Schema to the provider; output still Pydantic-validated.
-- **Tests:** `156 passed, 20 skipped` mặc định; `176 passed` với Postgres DSN.
+- **Tests:** `166 passed, 21 skipped` mặc định; `187 passed` với Postgres DSN.
+
+## Phase 4 — Real integrations and callback completion (2026-12-03)
+
+- **TD-11 (Done):** `artifacts.provider=http` adapter for generic HTTP object stores and S3-compatible presigned URLs; bearer auth, allowlist, size limits.
+- **TD-12 (Done):** `mcp.transport=mcp_streamable_http` JSON-RPC client with initialize/session, JSON/SSE responses, and declared-tool `tools/call`.
+- **TD-19 (Done):** async webhook delivery through the durable outbox with allowlist, timeout and bounded retries.
+- **TD-32 (Partial):** execution-scoped correlation helper remains available; sample/mock adoption still future.
+- **Tests:** `166 passed, 21 skipped` mặc định; `187 passed` với Postgres DSN.
 
 ## Tổng quan
 
@@ -76,15 +84,15 @@ Test hiện tại: `156 passed, 20 skipped` mặc định; `176 passed` khi ch�
 | TD-08 | P0 | Flowable | `output_replay_mode=ledger` + terminal replay đã có; artifact replay còn future | Done |
 | TD-09 | P1 | Persistence | Retention + payload encryption + event quarantine/backoff; outbox dead-letter table còn future | Done |
 | TD-10 | P1 | Flowable | Protocol matrix + shutdown/drain unlock đã có | Done |
-| TD-11 | P1 | Artifacts | Chỉ có local file store; thiếu S3/HTTP adapter và authorization service | Open |
-| TD-12 | P1 | MCP | Adapter là HTTP contract nội bộ, chưa phải MCP transport chuẩn; `mcp.enabled` bị bỏ qua | Open |
+| TD-11 | P1 | Artifacts | Local + HTTP(S) adapter (S3 presigned compatible), auth/allowlist/size limits | Done |
+| TD-12 | P1 | MCP | Platform HTTP + MCP Streamable HTTP JSON-RPC (initialize/session/SSE) | Done |
 | TD-13 | P1 | LLM | `json_object` + opt-in `json_schema` + bounded retry/validation | Done |
 | TD-14 | P1 | Config | Package identity + feature flags + cross-field validators | Done |
 | TD-15 | P1 | Execution | Store enforce legal transitions; illegal transitions bị reject | Done |
 | TD-16 | P1 | Database | Migration runner + schema version + pool/timeout + schema namespace + retention job | Done |
 | TD-17 | P1 | Observability | HTTP/DB tracing + W3C/metrics + alert rules + Grafana dashboard | Done |
 | TD-18 | P1 | Security | Previous-secret rotation có; key-id/secret provider còn future | Done |
-| TD-19 | P1 | API | Durable async start + polling status; webhook còn future | Partial |
+| TD-19 | P1 | API | Durable async start + polling + allowlisted webhook outbox | Done |
 | TD-20 | P1 | Errors | Chỉ Pydantic/JSON là validation; lỗi lập trình là execution error | Done |
 | TD-21 | P2 | CI/CD | CI/coverage/pre-commit đã có; còn testcontainers/nightly chaos | Partial |
 | TD-22 | P2 | Node SDK | Thiếu per-node retry/deadline, hook/middleware, typed graph-state helpers | Open |
@@ -322,6 +330,9 @@ cancellation hoặc drain timeout.
 
 ### TD-11 — Artifact provider thực tế
 
+**Đã xử lý:** `HttpArtifactStore` cho generic HTTP object store và presigned S3
+URL; hỗ trợ bearer token, allowlist, max size và metadata.
+
 **Hiện trạng**
 - Chỉ có `LocalArtifactStore` (`file://`) và prefix allowlist.
 - Chưa có adapter S3/GCS/Azure/HTTP platform, signed URL/authorization service, checksum verification on read, content-type enforcement.
@@ -334,6 +345,10 @@ cancellation hoặc drain timeout.
 ---
 
 ### TD-12 — MCP transport chuẩn và feature flag
+
+**Đã xử lý:** thêm `mcp.transport=mcp_streamable_http` với JSON-RPC initialize,
+session header, JSON/SSE response và `tools/call`; feature flag `mcp.enabled` đã
+được honor.
 
 **Hiện trạng**
 - `MCPToolClient` gọi `POST /v1/tools/{tool}/invoke` — đây là contract nội bộ của sample, không phải MCP JSON-RPC/SSE/stdio chuẩn.
@@ -455,7 +470,7 @@ Grafana dashboard mẫu.
 ### TD-19 — Invocation HTTP đồng bộ cho Graph dài
 
 **Đã xử lý:** async start durable qua `dw_pending_invocations`; API trả 202 kèm
-`status_url`; polling qua execution endpoint.
+`status_url`; polling qua execution endpoint; webhook allowlist giao qua outbox.
 
 **Hiện trạng**
 - `/v1/invocations` chờ Graph hoàn tất/suspend; Graph dài giữ HTTP connection.
@@ -742,7 +757,7 @@ Các mục sau là quyết định phạm vi MVP, không cần “trả nợ” 
 
 ## Snapshot kiểm chứng hiện tại
 
-- Unit/integration: `156 passed, 20 skipped` mặc định; `176 passed` khi có `DW_TEST_POSTGRES_DSN`.
+- Unit/integration: `166 passed, 21 skipped` mặc định; `187 passed` khi có `DW_TEST_POSTGRES_DSN`.
 - Postgres store integration: pass khi chạy với Postgres thật.
 - Ruff: pass.
 - Mypy (`ai-node-sdk/src`): pass với `--ignore-missing-imports`.

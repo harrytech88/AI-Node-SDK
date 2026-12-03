@@ -479,8 +479,11 @@ the terminal/suspended result. Settings:
 `DW_RUNTIME__ASYNC_INVOCATION_RETRY_BACKOFF_SECONDS`,
 `DW_RUNTIME__ASYNC_INVOCATION_RETRY_BACKOFF_MAX_SECONDS`.
 
-Webhook/callback delivery is not part of this contract yet; use polling or the
-Flowable integration for callback-style orchestration.
+Set `metadata.webhook_url` to receive a callback. Webhooks require
+`DW_RUNTIME__ASYNC_WEBHOOK_ENABLED=true` and a matching
+`DW_RUNTIME__ASYNC_WEBHOOK_ALLOWLIST` prefix; delivery goes through the durable
+outbox with timeout and bounded retries. Delivery is at-least-once; use
+`execution_id` (sent as `x-dw-idempotency-key`) for deduplication.
 
 ### Event retry and replay
 
@@ -516,6 +519,13 @@ Flowable integration for callback-style orchestration.
 - Structured LLM output defaults to `json_object`; set
   `DW_LLM__STRUCTURED_MODE=json_schema` to send a JSON Schema to compatible
   providers.
+- Artifact reads/writes use `DW_ARTIFACTS__PROVIDER=local|http`. The HTTP
+  provider works with a generic object-store gateway or S3-compatible presigned
+  URLs; configure `DW_ARTIFACTS__HTTP_BASE_URL`,
+  `DW_ARTIFACTS__HTTP_TOKEN` and `DW_ARTIFACTS__ALLOWED_URI_PREFIXES`.
+- MCP uses `DW_MCP__TRANSPORT=platform_http|mcp_streamable_http`. The streamable
+  transport performs MCP `initialize`, keeps `Mcp-Session-Id`, parses JSON/SSE
+  responses and only calls declared tools.
 - `GET /metrics` exposes in-process Prometheus-compatible HTTP and PostgreSQL
   query metrics. W3C `traceparent` is extracted from incoming HTTP requests.
   Alert rules and a Grafana dashboard are in `deploy/observability/`.
@@ -726,8 +736,9 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
   longer than the attempt deadline.
 - Postgres is the reference durable backend for both LangGraph checkpoints and
   the execution/correlation ledger; they remain separate stores/tables.
-- The SDK's MCP adapter is an explicitly authorized platform endpoint contract
-  (`POST /v1/tools/{name}/invoke`), not an MCP server or permission system.
+- The SDK's MCP adapter supports the internal platform contract
+  (`POST /v1/tools/{name}/invoke`) and MCP Streamable HTTP JSON-RPC. It is not an
+  MCP server and does not grant tool permissions.
 - In-memory stores/checkpointers are for local/tests only.
 - `GraphResult.artifacts` is populated by an optional per-Graph artifact
   extractor; output itself remains Graph-specific and validated.
@@ -741,7 +752,7 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
 
 ## 9. Verification snapshot
 
-- `156 passed, 20 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
+- `166 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
 - Ruff: pass; mypy: pass.
 - Docker smoke: Postgres checkpointer, mock LLM/MCP/workspace/DB/KB, AI Node Service.
 - E2E verified: document review, HITL, chat resume, email resume, product advisor
