@@ -17,7 +17,7 @@ name: dw-ai-node-all
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-dw}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dw}
@@ -115,7 +115,7 @@ services:
       retries: 10
 
   artifacts-init:
-    image: alpine:3.20
+    image: alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
     command:
       - sh
       - -c
@@ -182,7 +182,7 @@ services:
       start_period: 20s
 
   flowable:
-    image: flowable/flowable-rest:7.1.0
+    image: flowable/flowable-rest:7.1.0@sha256:b7ae287502cd5c243b577a0ca2894172e1c18cd75aea4fd67dc7d58f1b40db44
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/flowable
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-dw}

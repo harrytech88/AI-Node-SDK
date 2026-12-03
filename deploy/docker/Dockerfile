@@ -1,17 +1,23 @@
-FROM python:3.12-slim AS runtime
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    PATH=/app/.venv/bin:$PATH \
     DW_CONFIG_FILE=/app/example/dw.yaml
 
 WORKDIR /app
 
+COPY pyproject.toml uv.lock ./
 COPY ai-node-sdk /app/ai-node-sdk
 COPY example /app/example
+COPY mockup-services /app/mockup-services
+COPY tools/dw-debugger /app/tools/dw-debugger
 
-RUN pip install --no-cache-dir /app/ai-node-sdk \
-    && pip install --no-cache-dir /app/example
+RUN pip install --no-cache-dir "uv==0.13.9" \
+    && uv sync --frozen --no-dev --all-packages
 
 RUN useradd --create-home --uid 10001 dw \
     && mkdir -p /app/example/artifacts \
