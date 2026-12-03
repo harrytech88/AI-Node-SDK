@@ -543,7 +543,7 @@ outbox with timeout and bounded retries. Delivery is at-least-once; use
   `NodeHooks` (before/after/error) through `GraphServices.node_hooks`.
 - The mock knowledge base uses deterministic hash-vector + lexical hybrid
   retrieval; it is still a demo, not a production embedding database.
-- Current release: `0.2.0`. SBOM and Trivy SARIF scans run in the supply-chain
+- Current release: `1.0.0-rc.1`. SBOM and Trivy SARIF scans run in the supply-chain
   workflow; see `docs/RELEASE.md` for the release checklist.
 - Standalone tools support optional tokens: `DEBUGGER_API_TOKEN` for the debugger
   and `WORKSPACE_API_TOKEN` for the mock workspace UI/API.
@@ -813,7 +813,7 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
 
 ## 9. Verification snapshot
 
-- `186 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
+- `187 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
 - Ruff: pass; mypy: pass.
 - Docker smoke: Postgres checkpointer, mock LLM/MCP/workspace/DB/KB, AI Node Service.
 - E2E verified: document review, HITL, chat resume, email resume, product advisor
