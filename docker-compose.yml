@@ -98,6 +98,20 @@ services:
       timeout: 3s
       retries: 10
 
+  artifacts-init:
+    image: alpine:3.20
+    command:
+      - sh
+      - -c
+      - mkdir -p /artifacts/inputs /artifacts/generated && cp -a /seed/inputs/. /artifacts/inputs/ && chown -R 10001:10001 /artifacts
+    volumes:
+      - type: volume
+        source: artifacts-data
+        target: /artifacts
+        volume:
+          nocopy: true
+      - ./example/artifacts/inputs:/seed/inputs:ro
+
   ai-node-service:
     build:
       context: .
@@ -136,7 +150,11 @@ services:
       mock-knowledge:
         condition: service_healthy
     volumes:
-      - artifacts-data:/app/example/artifacts
+      - type: volume
+        source: artifacts-data
+        target: /app/example/artifacts
+        volume:
+          nocopy: true
 
   flowable-worker:
     build:
@@ -166,8 +184,14 @@ services:
     healthcheck:
       disable: true
     volumes:
-      - artifacts-data:/app/example/artifacts
+      - type: volume
+        source: artifacts-data
+        target: /app/example/artifacts
+        volume:
+          nocopy: true
     depends_on:
+      artifacts-init:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       mock-llm:

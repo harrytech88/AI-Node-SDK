@@ -58,6 +58,9 @@ docker compose -f docker-compose.all.yml down -v
 
 Các mục dưới dùng profile-based `docker-compose.yml` nếu cần chạy từng phần.
 
+Test matrix/acceptance checklist đầy đủ:
+[`docs/guides/all-in-one-testing-guide.md`](all-in-one-testing-guide.md).
+
 ### 1.1 Khởi động
 
 ```bash

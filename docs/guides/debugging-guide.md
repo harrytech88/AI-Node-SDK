@@ -590,6 +590,7 @@ curl -s "http://localhost:8100/api/debug/case?execution_id=<execution_id>" | jq
 
 - `README.md` — tổng quan repo và quick start.
 - `docs/guides/run-guide.md` — chạy tất cả scenario.
+- `docs/guides/all-in-one-testing-guide.md` — test matrix/acceptance all-in-one.
 - `tools/dw-debugger/README.md` — README của tool.
 - `docs/operations/runbook.md` — vận hành/recovery.
 - `docs/TECH_DEBT.md` — `TD-34` và các giới hạn debugger.

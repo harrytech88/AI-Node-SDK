@@ -29,6 +29,9 @@ checkpoints. The SDK/service never implements a second workflow or Graph engine.
 >
 > **Debug guide:** [`docs/guides/debugging-guide.md`](docs/guides/debugging-guide.md)
 > covers trace capture, the debugger UI, and case-by-case debugging workflows.
+>
+> **All-in-one test guide:** [`docs/guides/all-in-one-testing-guide.md`](docs/guides/all-in-one-testing-guide.md)
+> contains the full test matrix and copy/paste acceptance checks.
 
 ---
 
@@ -125,6 +128,9 @@ docker compose -f docker-compose.all.yml down -v   # reset DB/artifacts
 
 The profile-based `docker-compose.yml` remains available for lightweight runs
 (DB + mocks only, `app`, `flowable`, `debug` profiles).
+
+Full acceptance checklist:
+[`docs/guides/all-in-one-testing-guide.md`](docs/guides/all-in-one-testing-guide.md).
 
 ### 2.1 Database + mocks + service
 
