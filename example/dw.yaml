@@ -1,7 +1,7 @@
 # Must match sample_dw/version.py (checked by tests)
 package:
   id: sample-dw
-  version: 1.0.0rc1
+  version: 1.0.0
   description: Sample Digital Worker demonstrating Nodes, Graphs, resources, LLM, MCP, artifacts, suspension, HITL and Flowable.
 
 environment: local

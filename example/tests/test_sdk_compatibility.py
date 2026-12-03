@@ -32,7 +32,7 @@ def test_public_sdk_imports_are_available():
 def test_golden_dw_declares_compatible_sdk_contract():
     package = create_package()
     assert package.api_version == "dw-sdk/v1"
-    assert package.requires_sdk == ">=1.0.0rc1,<2.0"
+    assert package.requires_sdk == ">=1.0,<2.0"
     package.validate()
     package.validate_sdk(dw_sdk.__version__)
 

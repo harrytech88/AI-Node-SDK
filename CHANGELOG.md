@@ -2,6 +2,25 @@
 
 All notable changes to this repository are documented here.
 
+## [1.0.0] — 2026-12-03
+
+First stable developer release.
+
+### Highlights
+
+- Frozen public API for DW authors.
+- `DWPackage.api_version` and `requires_sdk` compatibility enforcement.
+- Golden DW and second internal pilot DW compatibility checks.
+- DW starter guide, API stability policy and release gates.
+- Stable async invocation, Flowable, artifact, MCP, resource-schema,
+  observability and HA foundations from the 0.2 pilot.
+
+### Compatibility
+
+- Stable APIs follow semantic versioning for the `1.x` line.
+- Breaking changes to stable APIs are reserved for `2.0`.
+- DW packages should pin `requires_sdk=">=1.0,<2.0"`.
+
 ## [1.0.0-rc.1] — 2026-12-03
 
 ### Added

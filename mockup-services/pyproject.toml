@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dw-mock-services"
-version = "1.0.0rc1"
+version = "1.0.0"
 description = "Mock OpenAI-compatible LLM and MCP endpoints for local development"
 requires-python = ">=3.11"
 dependencies = [

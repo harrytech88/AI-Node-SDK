@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__version__ = "1.0.0rc1"
+__version__ = "1.0.0"
 
 from dw_sdk.artifacts.store import (
     ArtifactStore,

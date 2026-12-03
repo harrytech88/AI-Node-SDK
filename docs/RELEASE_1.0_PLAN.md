@@ -63,7 +63,6 @@ public contract is frozen and two pilot DWs have upgraded successfully.
 
 ## Status — 2026-12-03
 
-Engineering steps 1–5 are complete. `1.0.0-rc.1` has been prepared for the
-internal pilot. The two pilot packages are `sample_dw` and the minimal
-`pilot_dw` fixture in `example/tests/pilot_dw.py`. Final `1.0.0` remains gated
-on pilot sign-off and CI for the RC.
+Engineering steps 1–5 are complete. `1.0.0-rc.1` passed the internal pilot with
+`sample_dw` and the minimal `pilot_dw` fixture. `1.0.0` is the first stable
+developer release.

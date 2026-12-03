@@ -543,7 +543,7 @@ outbox with timeout and bounded retries. Delivery is at-least-once; use
   `NodeHooks` (before/after/error) through `GraphServices.node_hooks`.
 - The mock knowledge base uses deterministic hash-vector + lexical hybrid
   retrieval; it is still a demo, not a production embedding database.
-- Current release: `1.0.0-rc.1`. SBOM and Trivy SARIF scans run in the supply-chain
+- Current release: `1.0.0`. SBOM and Trivy SARIF scans run in the supply-chain
   workflow; see `docs/RELEASE.md` for the release checklist.
 - Standalone tools support optional tokens: `DEBUGGER_API_TOKEN` for the debugger
   and `WORKSPACE_API_TOKEN` for the mock workspace UI/API.

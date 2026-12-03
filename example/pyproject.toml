@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "sample-dw"
-version = "1.0.0rc1"
+version = "1.0.0"
 description = "Sample Digital Worker package for dw-sdk"
 requires-python = ">=3.11"
 dependencies = ["dw-sdk"]

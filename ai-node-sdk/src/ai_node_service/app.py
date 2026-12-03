@@ -72,7 +72,7 @@ def create_app(
 
     app = FastAPI(
         title="Digital Worker AI Node Service",
-        version="1.0.0rc1",
+        version="1.0.0",
         lifespan=lifespan,
         docs_url="/docs" if settings.service.expose_docs else None,
         redoc_url=None,

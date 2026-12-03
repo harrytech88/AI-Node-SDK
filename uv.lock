@@ -642,7 +642,7 @@ dev = [
 
 [[package]]
 name = "dw-debugger"
-version = "1.0.0rc1"
+version = "1.0.0"
 source = { editable = "tools/dw-debugger" }
 dependencies = [
     { name = "fastapi" },
@@ -661,7 +661,7 @@ requires-dist = [
 
 [[package]]
 name = "dw-mock-services"
-version = "1.0.0rc1"
+version = "1.0.0"
 source = { editable = "mockup-services" }
 dependencies = [
     { name = "fastapi" },
@@ -680,7 +680,7 @@ requires-dist = [
 
 [[package]]
 name = "dw-sdk"
-version = "1.0.0rc1"
+version = "1.0.0"
 source = { editable = "ai-node-sdk" }
 dependencies = [
     { name = "asyncpg" },
@@ -2403,7 +2403,7 @@ wheels = [
 
 [[package]]
 name = "sample-dw"
-version = "1.0.0rc1"
+version = "1.0.0"
 source = { editable = "example" }
 dependencies = [
     { name = "dw-sdk" },

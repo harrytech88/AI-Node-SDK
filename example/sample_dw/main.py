@@ -105,7 +105,7 @@ def create_package() -> DWPackage:
         package_id=PACKAGE_ID,
         version=PACKAGE_VERSION,
         api_version="dw-sdk/v1",
-        requires_sdk=">=1.0.0rc1,<2.0",
+        requires_sdk=">=1.0,<2.0",
         graphs=graphs,
         resources=resolver,
         description="Digital Worker SDK sample package",

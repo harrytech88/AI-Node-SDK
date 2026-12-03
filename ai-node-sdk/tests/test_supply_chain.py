@@ -53,9 +53,9 @@ def test_workspace_versions_are_release_aligned():
         assert match is not None
         package_versions.append(match.group(1))
     assert len(set(package_versions)) == 1
-    assert package_versions[0] == "1.0.0rc1"
+    assert package_versions[0] == "1.0.0"
 
     version_file = (root / "ai-node-sdk/src/dw_sdk/__init__.py").read_text(encoding="utf-8")
-    assert '__version__ = "1.0.0rc1"' in version_file
+    assert '__version__ = "1.0.0"' in version_file
     sample_version = (root / "example/sample_dw/version.py").read_text(encoding="utf-8")
-    assert 'PACKAGE_VERSION = "1.0.0rc1"' in sample_version
+    assert 'PACKAGE_VERSION = "1.0.0"' in sample_version
