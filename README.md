@@ -630,9 +630,10 @@ For a new DW:
 uvx create-dw my-dw
 ```
 
-The scaffold lives in `tools/create-dw`. It creates an independent project that
-depends on published `dw-sdk`, with optional Docker, CI, tests, lint, pre-commit,
-VS Code, devcontainer and local SDK support. See `tools/create-dw/README.md`.
+The scaffold lives in `tools/create-dw`, currently released as `1.0.0`
+(`create-dw-v1.0.0`). It creates an independent project that depends on published
+`dw-sdk`, with optional Docker, CI, tests, lint, pre-commit, VS Code, devcontainer
+and local SDK support. See `tools/create-dw/README.md`.
 
 
 ### 5.1 Package entry point

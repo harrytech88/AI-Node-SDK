@@ -1,0 +1,17 @@
+# Changelog
+
+## [1.0.0] — 2026-12-04
+
+First release of the Digital Worker scaffolding tool.
+
+### Added
+
+- Interactive keyboard wizard with Typer + Questionary + Jinja2.
+- `minimal`, `event`, `flowable` and `full` templates.
+- Optional Docker, compose, CI, tests, lint, pre-commit, VS Code and devcontainer components.
+- Default components: tests, lint, git and install; Docker/CI are opt-in.
+- `--sdk-path` local SDK support through `.dw-local-sdk` and `scripts/use-local-sdk.sh`.
+- Generated-project tests for all templates and component combinations.
+- Runtime image excludes the `create-dw` package and templates.
+
+[1.0.0]: https://github.com/harrytech88/AI-Node-SDK/releases/tag/create-dw-v1.0.0

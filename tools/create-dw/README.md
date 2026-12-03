@@ -1,6 +1,8 @@
-# create-dw
+# create-dw 1.0.0
 
 Scaffold an independent Digital Worker project for `dw-sdk`.
+
+Release tag: `create-dw-v1.0.0`.
 
 ```bash
 uvx create-dw my-dw
