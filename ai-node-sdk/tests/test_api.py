@@ -262,3 +262,42 @@ async def test_metrics_endpoint_reports_http_requests(api_client):
     assert response.status_code == 200
     assert "http_requests_total" in response.text
     assert "http_request_duration_seconds_count" in response.text
+
+
+async def test_api_async_invocation_returns_accepted_and_completes(api_client):
+    from ai_node_service.runtime.async_invocation import AsyncInvocationWorker
+
+    client, runtime = api_client
+    response = await client.post(
+        "/v1/invocations?mode=async",
+        json={
+            "graph_id": "failure-demo",
+            "execution_id": "api-async-1",
+            "input": {"mode": "success"},
+        },
+    )
+    assert response.status_code == 202, response.text
+    body = response.json()
+    assert body["status"] == "accepted"
+    assert body["execution_id"] == "api-async-1"
+    assert body["current_status"] == "PENDING"
+    worker = AsyncInvocationWorker(
+        settings=runtime.settings,
+        store=runtime.store,
+        engine=runtime.engine,
+        telemetry=runtime.telemetry,
+    )
+    assert await worker.process_once() == 1
+    result = await client.get("/v1/executions/api-async-1")
+    assert result.status_code == 200
+    assert result.json()["status"] == "COMPLETED"
+
+
+async def test_api_async_invocation_can_be_disabled(api_client):
+    client, runtime = api_client
+    runtime.settings.runtime.async_invocation_enabled = False
+    response = await client.post(
+        "/v1/invocations?mode=async",
+        json={"graph_id": "failure-demo", "input": {"mode": "success"}},
+    )
+    assert response.status_code == 409

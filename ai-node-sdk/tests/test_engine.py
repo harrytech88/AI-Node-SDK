@@ -5,6 +5,8 @@ import json
 from typing import TypedDict
 
 import pytest
+from ai_node_service.runtime.async_invocation import AsyncInvocationWorker
+from ai_node_service.runtime.engine import ExecutionEngine
 from dw_sdk.contracts.envelopes import GraphInvocation, ResultStatus
 from dw_sdk.errors.base import TechnicalError
 from dw_sdk.execution.models import ExecutionRecord, ExecutionStatus
@@ -200,8 +202,6 @@ async def test_package_incompatibility_prevents_resume(engine_factory, sample_pa
     await harness.engine.invoke(invocation)
 
     # Simulate an incompatible deployed package sharing the same durable store.
-    from ai_node_service.runtime.engine import ExecutionEngine
-
     incompatible = ExecutionEngine(
         package_id=sample_package.package_id,
         package_version="9.9.9",
@@ -512,3 +512,25 @@ async def test_retry_restart_mode_deletes_checkpoint_and_starts_clean(engine_fac
     )
     assert result.status == ResultStatus.COMPLETED
     assert result.output == {"ok": True, "mode": "success"}
+
+
+async def test_async_invocation_queue_runs_graph(engine_factory):
+    harness = await engine_factory()
+    record = await harness.engine.prepare_async(
+        GraphInvocation(
+            graph_id="failure-demo",
+            execution_id="exec-async-1",
+            input={"mode": "success"},
+        )
+    )
+    assert record.status == ExecutionStatus.PENDING
+    worker = AsyncInvocationWorker(
+        settings=harness.settings,
+        store=harness.store,
+        engine=harness.engine,
+        telemetry=harness.services.telemetry,
+    )
+    assert await worker.process_once() == 1
+    execution = await harness.store.get_execution("exec-async-1")
+    assert execution.status == ExecutionStatus.COMPLETED
+    assert execution.final_output == {"ok": True, "mode": "success"}

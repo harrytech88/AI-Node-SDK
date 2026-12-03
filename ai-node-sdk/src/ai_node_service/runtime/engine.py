@@ -37,6 +37,7 @@ from dw_sdk.execution.models import (
     ExecutionRecord,
     ExecutionStatus,
     ExecutionStore,
+    PendingInvocationRecord,
 )
 from dw_sdk.execution.scope import AttemptScope, GraphServices
 from dw_sdk.integrations.flowable.mapper import FlowableInvocation
@@ -175,6 +176,47 @@ class ExecutionEngine:
                 resume_payload=None,
                 trigger=trigger,
             )
+
+    async def prepare_async(
+        self,
+        invocation: GraphInvocation,
+        *,
+        trigger: str = "api",
+    ) -> ExecutionRecord:
+        """Validate and durably enqueue an invocation for the async worker."""
+
+        spec = self._specs.get(invocation.graph_id)
+        if spec is None:
+            raise validation_error(
+                "Unknown graph_id", graph_id=invocation.graph_id, available=sorted(self._specs)
+            )
+        graph_input = self._validate_input(spec, invocation.input)
+        metadata = {
+            **invocation.metadata,
+            "_artifacts": [
+                artifact.model_dump(mode="json") for artifact in invocation.artifacts
+            ],
+        }
+        existing = await self._ensure_execution(
+            execution_id=invocation.execution_id,
+            graph_id=invocation.graph_id,
+            metadata=metadata,
+        )
+        existing = self._assert_compatible(existing)
+        if existing.terminal or existing.waiting or existing.status == ExecutionStatus.RUNNING:
+            return existing
+        await self._store.enqueue_invocation(
+            PendingInvocationRecord(
+                execution_id=existing.execution_id,
+                graph_id=existing.graph_id,
+                input=graph_input,
+                artifacts=[
+                    artifact.model_dump(mode="json") for artifact in invocation.artifacts
+                ],
+                metadata=metadata,
+            )
+        )
+        return existing
 
     async def resume(
         self,

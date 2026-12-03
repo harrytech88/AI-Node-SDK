@@ -260,15 +260,32 @@ def create_app(
         }
 
     @app.post("/v1/invocations")
-    async def invoke(invocation: GraphInvocation, request: Request):
+    async def invoke(
+        invocation: GraphInvocation,
+        request: Request,
+        mode: str = Query(default="sync", pattern="^(sync|async)$"),
+    ):
         authorize(request, "invoke")
         metadata = dict(invocation.metadata)
         traceparent = request.headers.get("traceparent")
         if traceparent:
             metadata.setdefault("traceparent", traceparent)
-        result = await runtime.engine.invoke(  # type: ignore[union-attr]
-            invocation.model_copy(update={"metadata": metadata}), trigger="api"
-        )
+        prepared = invocation.model_copy(update={"metadata": metadata})
+        if mode == "async" or request.headers.get("prefer", "").lower() == "respond-async":
+            if not runtime.settings.runtime.async_invocation_enabled:
+                raise HTTPException(status_code=409, detail="async_invocation_disabled")
+            record = await runtime.engine.prepare_async(prepared, trigger="api")  # type: ignore[union-attr]
+            return JSONResponse(
+                status_code=202,
+                content={
+                    "status": "accepted",
+                    "execution_id": record.execution_id,
+                    "graph_id": record.graph_id,
+                    "current_status": record.status.value,
+                    "status_url": f"/v1/executions/{record.execution_id}",
+                },
+            )
+        result = await runtime.engine.invoke(prepared, trigger="api")  # type: ignore[union-attr]
         return result.model_dump(mode="json")
 
     @app.post("/v1/invocations/{execution_id}/resume")

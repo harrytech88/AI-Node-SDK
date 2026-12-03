@@ -30,6 +30,7 @@ from ai_node_service.metrics import MetricsRegistry
 from ai_node_service.package import load_package
 from ai_node_service.persistence.checkpoint import create_checkpointer
 from ai_node_service.persistence.postgres import PostgresExecutionStore
+from ai_node_service.runtime.async_invocation import AsyncInvocationWorker
 from ai_node_service.runtime.engine import ExecutionEngine
 from ai_node_service.runtime.recovery import RecoveryWorker
 from ai_node_service.settings import AppSettings
@@ -71,6 +72,7 @@ class ServiceRuntime:
         self.engine: ExecutionEngine | None = None
         self.ingress: EventIngress | None = None
         self.recovery: RecoveryWorker | None = None
+        self.async_worker: AsyncInvocationWorker | None = None
         self.flowable_worker: FlowableWorker | None = None
         self.flowable_client: FlowableClient | None = None
         self.evaluation_emitter: EvaluationEmitter | None = None
@@ -271,6 +273,20 @@ class ServiceRuntime:
                 checkpointer=self.checkpointer,
             )
             self._tasks.append(asyncio.create_task(self.recovery.run(), name="dw-recovery"))
+        if (
+            self.settings.runtime.async_invocation_enabled
+            and self.engine is not None
+            and self.async_worker is None
+        ):
+            self.async_worker = AsyncInvocationWorker(
+                settings=self.settings,
+                store=self.store,  # type: ignore[arg-type]
+                engine=self.engine,
+                telemetry=self.telemetry,
+            )
+            self._tasks.append(
+                asyncio.create_task(self.async_worker.run(), name="dw-async-invocation")
+            )
         if self.settings.flowable.enabled and self.engine is not None:
             from dw_sdk.config.schemas import FlowableSettings
 
@@ -298,6 +314,8 @@ class ServiceRuntime:
             self.flowable_worker.request_stop()
         if self.recovery is not None:
             self.recovery.request_stop()
+        if self.async_worker is not None:
+            self.async_worker.request_stop()
         for task in self._tasks:
             task.cancel()
         if self._tasks:
