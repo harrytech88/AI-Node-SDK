@@ -24,6 +24,40 @@ thống nghiệp vụ bên ngoài.
 
 ## 1. Chạy bằng Docker Compose
 
+### 1.0 All-in-one stack
+
+Một lệnh chạy toàn bộ: Postgres, tất cả mock services, external DB, KB, AI Node
+Service, Flowable + worker và debugger.
+
+```bash
+cd DW-AI-NODE-SDK
+POSTGRES_PORT=55432 \
+  docker compose -f docker-compose.all.yml up -d --build
+```
+
+Không cần `--profile`; file này đã gồm mọi service và bật debug tracing.
+
+Kiểm tra:
+
+```bash
+docker compose -f docker-compose.all.yml ps
+curl -s http://localhost:8000/readyz
+curl -s http://localhost:8100/healthz
+```
+
+Mở:
+- Debugger: <http://localhost:8100>
+- Chat/email: <http://localhost:8003>
+- AI service: <http://localhost:8000>
+
+Reset:
+
+```bash
+docker compose -f docker-compose.all.yml down -v
+```
+
+Các mục dưới dùng profile-based `docker-compose.yml` nếu cần chạy từng phần.
+
 ### 1.1 Khởi động
 
 ```bash

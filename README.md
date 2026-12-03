@@ -92,6 +92,40 @@ observable; `order-support` additionally uses the external DB and KB/RAG service
 
 ## 2. Quick start with Docker
 
+### 2.0 All-in-one stack
+
+For a single command that starts **everything** (Postgres, all mocks, external DB,
+knowledge base, AI Node Service, Flowable + worker and the debugger):
+
+```bash
+POSTGRES_PORT=55432 \
+  docker compose -f docker-compose.all.yml up -d --build
+```
+
+This compose file has no profiles: the debugger and Flowable are always included,
+and AI debug tracing is enabled (`capture_io=true`, token `debug-token`).
+
+URLs:
+
+```text
+AI Node Service   http://localhost:8000
+Mock chat/email   http://localhost:8003
+External DB       http://localhost:8004
+Knowledge base    http://localhost:8005
+Flowable REST     http://localhost:8080/flowable-rest/service
+DW Debugger       http://localhost:8100
+```
+
+Stop/reset:
+
+```bash
+docker compose -f docker-compose.all.yml down
+docker compose -f docker-compose.all.yml down -v   # reset DB/artifacts
+```
+
+The profile-based `docker-compose.yml` remains available for lightweight runs
+(DB + mocks only, `app`, `flowable`, `debug` profiles).
+
 ### 2.1 Database + mocks + service
 
 ```bash

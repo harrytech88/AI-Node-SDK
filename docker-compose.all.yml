@@ -1,0 +1,255 @@
+name: dw-ai-node-all
+
+# All-in-one development stack:
+#   postgres + mock LLM/MCP/workspace + external DB + knowledge base +
+#   AI Node Service + Flowable + Flowable worker + DW Debugger
+#
+# Run:
+#   docker compose -f docker-compose.all.yml up -d --build
+#
+# URLs:
+#   AI Node Service  http://localhost:8000
+#   Mock workspace   http://localhost:8003
+#   External DB      http://localhost:8004
+#   Knowledge base   http://localhost:8005
+#   Debugger         http://localhost:8100
+#   Flowable REST    http://localhost:8080/flowable-rest/service
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dw}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dw}
+      POSTGRES_DB: ${POSTGRES_DB:-dw}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./deploy/docker/init-db.sql:/docker-entrypoint-initdb.d/10-init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dw} -d ${POSTGRES_DB:-dw}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mock-llm:
+    build:
+      context: ./mockup-services
+      dockerfile: Dockerfile
+    command: ["uvicorn", "mock_llm.app:app", "--host", "0.0.0.0", "--port", "8001"]
+    ports:
+      - "${MOCK_LLM_PORT:-8001}:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/healthz')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  mock-business-db:
+    build:
+      context: ./mockup-services
+      dockerfile: Dockerfile
+    command: ["uvicorn", "mock_business_db.app:app", "--host", "0.0.0.0", "--port", "8004"]
+    ports:
+      - "${MOCK_DB_PORT:-8004}:8004"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8004/healthz')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  mock-knowledge:
+    build:
+      context: ./mockup-services
+      dockerfile: Dockerfile
+    command: ["uvicorn", "mock_knowledge.app:app", "--host", "0.0.0.0", "--port", "8005"]
+    ports:
+      - "${MOCK_KB_PORT:-8005}:8005"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8005/healthz')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  mock-mcp:
+    build:
+      context: ./mockup-services
+      dockerfile: Dockerfile
+    command: ["uvicorn", "mock_mcp.app:app", "--host", "0.0.0.0", "--port", "8002"]
+    environment:
+      MOCK_WORKSPACE_URL: http://mock-workspace:8003
+      MOCK_DB_URL: http://mock-business-db:8004
+      MOCK_KB_URL: http://mock-knowledge:8005
+    ports:
+      - "${MOCK_MCP_PORT:-8002}:8002"
+    depends_on:
+      mock-business-db:
+        condition: service_healthy
+      mock-knowledge:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/healthz')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  mock-workspace:
+    build:
+      context: ./mockup-services
+      dockerfile: Dockerfile
+    command: ["uvicorn", "mock_workspace.app:app", "--host", "0.0.0.0", "--port", "8003"]
+    environment:
+      AI_NODE_URL: http://ai-node-service:8000
+      DW_EVENT_SECRET: ${DW_EVENT_SECRET:-demo-event-secret}
+      WORKSPACE_EVENT_TIMEOUT_SECONDS: "15"
+    ports:
+      - "${MOCK_WORKSPACE_PORT:-8003}:8003"
+    depends_on:
+      ai-node-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/healthz')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  ai-node-service:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile
+    environment:
+      DW_CONFIG_FILE: /app/example/dw.yaml
+      DW_ENVIRONMENT: local
+      DW_SERVICE__PACKAGE: sample_dw.main:create_package
+      DW_SERVICE__HOST: 0.0.0.0
+      DW_SERVICE__PORT: "8000"
+      DW_DATABASE__DSN: postgresql://${POSTGRES_USER:-dw}:${POSTGRES_PASSWORD:-dw}@postgres:5432/dw
+      DW_CHECKPOINT__BACKEND: postgres
+      DW_CHECKPOINT__DSN: postgresql://${POSTGRES_USER:-dw}:${POSTGRES_PASSWORD:-dw}@postgres:5432/dw
+      DW_LLM__BASE_URL: http://mock-llm:8001/v1
+      DW_MCP__BASE_URL: http://mock-mcp:8002
+      DW_ARTIFACTS__BASE_DIR: /app/example/artifacts
+      DW_EVENTS__SECRET: ${DW_EVENT_SECRET:-demo-event-secret}
+      DW_EVENTS__INSECURE_DEV_MODE: "false"
+      DW_TELEMETRY__ENABLED: "false"
+      DW_EVALUATION__TRANSPORT: log
+      DW_DEBUG__ENABLED: "true"
+      DW_DEBUG__CAPTURE_IO: "true"
+      DW_DEBUG__API_TOKEN: ${DW_DEBUG_API_TOKEN:-debug-token}
+    ports:
+      - "${AI_NODE_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mock-llm:
+        condition: service_healthy
+      mock-mcp:
+        condition: service_healthy
+      mock-business-db:
+        condition: service_healthy
+      mock-knowledge:
+        condition: service_healthy
+    volumes:
+      - artifacts-data:/app/example/artifacts
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+
+  flowable:
+    image: flowable/flowable-rest:7.1.0
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/flowable
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-dw}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-dw}
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+      FLOWABLE_DATABASE_SCHEMA_UPDATE: "true"
+      FLOWABLE_REST_APP_AUTHENTICATION_MODE: verify-privilege
+      SERVER_PORT: "8080"
+    ports:
+      - "${FLOWABLE_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null --header='Authorization: Basic cmVzdC1hZG1pbjp0ZXN0' http://127.0.0.1:8080/flowable-rest/service/management/engine || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  flowable-worker:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile
+    command:
+      - ai-node-service
+      - flowable-worker
+      - --config
+      - /app/example/dw.yaml
+      - --package
+      - sample_dw.main:create_package
+    environment:
+      DW_CONFIG_FILE: /app/example/dw.yaml
+      DW_ENVIRONMENT: local
+      DW_SERVICE__PACKAGE: sample_dw.main:create_package
+      DW_DATABASE__DSN: postgresql://${POSTGRES_USER:-dw}:${POSTGRES_PASSWORD:-dw}@postgres:5432/dw
+      DW_CHECKPOINT__BACKEND: postgres
+      DW_CHECKPOINT__DSN: postgresql://${POSTGRES_USER:-dw}:${POSTGRES_PASSWORD:-dw}@postgres:5432/dw
+      DW_LLM__BASE_URL: http://mock-llm:8001/v1
+      DW_MCP__BASE_URL: http://mock-mcp:8002
+      DW_ARTIFACTS__BASE_DIR: /app/example/artifacts
+      DW_EVENTS__SECRET: ${DW_EVENT_SECRET:-demo-event-secret}
+      DW_EVENTS__INSECURE_DEV_MODE: "false"
+      DW_FLOWABLE__ENABLED: "true"
+      DW_FLOWABLE__BASE_URL: http://flowable:8080/flowable-rest/service
+      DW_FLOWABLE__USERNAME: rest-admin
+      DW_FLOWABLE__PASSWORD: ${FLOWABLE_PASSWORD:-test}
+      DW_DEBUG__ENABLED: "true"
+      DW_DEBUG__CAPTURE_IO: "true"
+      DW_DEBUG__API_TOKEN: ${DW_DEBUG_API_TOKEN:-debug-token}
+    healthcheck:
+      disable: true
+    volumes:
+      - artifacts-data:/app/example/artifacts
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mock-llm:
+        condition: service_healthy
+      mock-mcp:
+        condition: service_healthy
+      mock-business-db:
+        condition: service_healthy
+      mock-knowledge:
+        condition: service_healthy
+      flowable:
+        condition: service_healthy
+
+  dw-debugger:
+    build:
+      context: ./tools/dw-debugger
+      dockerfile: Dockerfile
+    environment:
+      AI_NODE_URL: http://ai-node-service:8000
+      AI_DEBUG_TOKEN: ${DW_DEBUG_API_TOKEN:-debug-token}
+      FLOWABLE_URL: http://flowable:8080/flowable-rest/service
+      FLOWABLE_USERNAME: ${FLOWABLE_USERNAME:-rest-admin}
+      FLOWABLE_PASSWORD: ${FLOWABLE_PASSWORD:-test}
+    ports:
+      - "${DEBUGGER_PORT:-8100}:8100"
+    depends_on:
+      ai-node-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/healthz')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:
+  artifacts-data:

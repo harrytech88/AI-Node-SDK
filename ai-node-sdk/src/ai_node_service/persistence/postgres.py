@@ -270,7 +270,12 @@ class PostgresExecutionStore:
             init=_init_connection,
         )
         async with self.pool.acquire() as connection:
-            await connection.execute(_DDL)
+            # Multiple service replicas and the Flowable worker may initialize at
+            # the same time. Serialize DDL to avoid PostgreSQL catalog races
+            # (CREATE TABLE IF NOT EXISTS is not fully concurrency-safe).
+            async with connection.transaction():
+                await connection.execute("SELECT pg_advisory_xact_lock($1)", 984321)
+                await connection.execute(_DDL)
 
     async def close(self) -> None:
         if self._pool is not None:
