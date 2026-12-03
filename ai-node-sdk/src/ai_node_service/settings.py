@@ -53,6 +53,7 @@ class DebugSettings(_Model):
     api_token: SecretStr | None = None
     max_events: int = Field(default=2000, ge=1, le=10_000)
     max_payload_chars: int = Field(default=20_000, ge=100)
+    retention_days: int = Field(default=30, ge=1)
 
 
 class AppSettings(CoreSettings):

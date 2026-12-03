@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from dw_sdk.config.schemas import LLMSettings
 from dw_sdk.errors.base import TechnicalError, llm_error, normalize_exception, redact_mapping
 from dw_sdk.observability.telemetry import Telemetry
+from dw_sdk.observability.tracing import TraceRecorder
 
 TModel = TypeVar("TModel", bound=BaseModel)
 Message = dict[str, str]
@@ -371,3 +372,80 @@ class LLMService:
     async def close(self) -> None:
         if self._provider is not None:
             await self._provider.close()
+
+
+class TracedLLMService(LLMService):
+    """Per-Node LLM wrapper that emits child trace events."""
+
+    def __init__(self, inner: LLMService, tracer: TraceRecorder, node_id: str) -> None:
+        self._inner = inner
+        self._tracer = tracer
+        self._node_id = node_id
+
+    async def _trace_call(self, name: str, operation):
+        started = time.perf_counter()
+        await self._tracer.emit(
+            f"{name}.start", node_id=self._node_id, metadata={"operation": name}
+        )
+        try:
+            result = await operation()
+        except Exception as exc:
+            error = normalize_exception(exc, operation=name)
+            await self._tracer.emit(
+                f"{name}.end",
+                node_id=self._node_id,
+                status="error",
+                duration_ms=(time.perf_counter() - started) * 1000.0,
+                metadata={"operation": name},
+                error_code=error.code,
+            )
+            raise
+        await self._tracer.emit(
+            f"{name}.end",
+            node_id=self._node_id,
+            status="ok",
+            duration_ms=(time.perf_counter() - started) * 1000.0,
+            metadata={"operation": name},
+        )
+        return result
+
+    async def generate(self, *args, **kwargs) -> LLMResponse:
+        return await self._trace_call(
+            "llm.generate", lambda: self._inner.generate(*args, **kwargs)
+        )
+
+    async def generate_structured(self, *args, **kwargs) -> StructuredResponse:
+        return await self._trace_call(
+            "llm.generate_structured",
+            lambda: self._inner.generate_structured(*args, **kwargs),
+        )
+
+    async def stream(self, *args, **kwargs) -> AsyncIterator[str]:
+        started = time.perf_counter()
+        await self._tracer.emit(
+            "llm.stream.start", node_id=self._node_id, metadata={"operation": "llm.stream"}
+        )
+        try:
+            async for chunk in self._inner.stream(*args, **kwargs):
+                yield chunk
+        except Exception as exc:
+            error = normalize_exception(exc, operation="llm.stream")
+            await self._tracer.emit(
+                "llm.stream.end",
+                node_id=self._node_id,
+                status="error",
+                duration_ms=(time.perf_counter() - started) * 1000.0,
+                metadata={"operation": "llm.stream"},
+                error_code=error.code,
+            )
+            raise
+        await self._tracer.emit(
+            "llm.stream.end",
+            node_id=self._node_id,
+            status="ok",
+            duration_ms=(time.perf_counter() - started) * 1000.0,
+            metadata={"operation": "llm.stream"},
+        )
+
+    async def close(self) -> None:
+        await self._inner.close()

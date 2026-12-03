@@ -538,11 +538,17 @@ class MemoryExecutionStore:
         event_retention_days: int,
         outbox_retention_days: int,
         execution_retention_days: int,
+        trace_retention_days: int | None = None,
     ) -> dict[str, int]:
         now = utcnow()
         event_cutoff = now - timedelta(days=event_retention_days)
         outbox_cutoff = now - timedelta(days=outbox_retention_days)
         execution_cutoff = now - timedelta(days=execution_retention_days)
+        trace_cutoff = (
+            now - timedelta(days=trace_retention_days)
+            if trace_retention_days is not None
+            else None
+        )
         async with self._lock:
             event_ids = [
                 event_id
@@ -563,6 +569,14 @@ class MemoryExecutionStore:
                 for execution_id, execution in self._executions.items()
                 if execution.status.terminal and execution.updated_at < execution_cutoff
             ]
+            trace_ids = [
+                index
+                for index, trace in enumerate(self._traces)
+                if trace_cutoff is not None and trace.timestamp < trace_cutoff
+            ]
+            if trace_ids:
+                for index in reversed(trace_ids):
+                    del self._traces[index]
             queue_ids = [
                 execution_id
                 for execution_id, record in self._pending_invocations.items()
@@ -591,6 +605,7 @@ class MemoryExecutionStore:
             "outbox": len(outbox_ids),
             "executions": len(execution_ids),
             "pending_invocations": len(queue_ids),
+            "traces": len(trace_ids),
         }
 
     async def fail_execution(

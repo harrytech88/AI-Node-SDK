@@ -140,6 +140,7 @@ class RecoveryWorker:
             event_retention_days=self._settings.events.retention_days,
             outbox_retention_days=self._settings.evaluation.retention_days,
             execution_retention_days=self._settings.runtime.execution_retention_days,
+            trace_retention_days=self._settings.debug.retention_days,
         )
         if any(pruned.values()):
             self._telemetry.increment("recovery.retention_pruned")

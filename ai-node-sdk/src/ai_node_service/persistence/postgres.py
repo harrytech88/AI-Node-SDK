@@ -1190,11 +1190,17 @@ class PostgresExecutionStore:
         event_retention_days: int,
         outbox_retention_days: int,
         execution_retention_days: int,
+        trace_retention_days: int | None = None,
     ) -> dict[str, int]:
         now = utcnow()
         event_cutoff = now - timedelta(days=event_retention_days)
         outbox_cutoff = now - timedelta(days=outbox_retention_days)
         execution_cutoff = now - timedelta(days=execution_retention_days)
+        trace_cutoff = (
+            now - timedelta(days=trace_retention_days)
+            if trace_retention_days is not None
+            else None
+        )
         async with self.pool.acquire() as connection:
             async with connection.transaction():
                 event_result = await connection.execute(
@@ -1204,6 +1210,14 @@ class PostgresExecutionStore:
                 outbox_result = await connection.execute(
                     "DELETE FROM dw_outbox WHERE published_at IS NOT NULL AND published_at < $1",
                     outbox_cutoff,
+                )
+                trace_result = (
+                    await connection.execute(
+                        "DELETE FROM dw_trace_events WHERE timestamp < $1",
+                        trace_cutoff,
+                    )
+                    if trace_cutoff is not None
+                    else "DELETE 0"
                 )
                 queue_result = await connection.execute(
                     """
@@ -1230,6 +1244,7 @@ class PostgresExecutionStore:
             "outbox": count(outbox_result),
             "executions": count(execution_result),
             "pending_invocations": count(queue_result),
+            "traces": count(trace_result),
         }
 
     async def fail_execution(

@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import time
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from typing import Any, Generic, TypeVar
 
 from dw_sdk.artifacts.store import ArtifactStore
 from dw_sdk.contracts.envelopes import ArtifactRef, ExecutionMetadata
+from dw_sdk.errors.base import normalize_exception
 from dw_sdk.llm.service import LLMService
 from dw_sdk.mcp.client import ToolInvoker
 from dw_sdk.observability.telemetry import Telemetry
@@ -114,13 +116,37 @@ class NodeContext:
         self.check_active()
         key = idempotency_key or self.side_effect_key(operation or tool)
         remaining = self.deadline.remaining() if timeout is None else timeout
-        result = await self.tools.invoke(
-            tool,
-            arguments,
-            idempotency_key=key,
-            timeout=remaining,
+        started = time.perf_counter()
+        await self.tracer.emit(
+            "mcp.tool.start", node_id=self.node_id, metadata={"tool": tool}
         )
-        self.check_active()
+        try:
+            result = await self.tools.invoke(
+                tool,
+                arguments,
+                idempotency_key=key,
+                timeout=remaining,
+            )
+            self.check_active()
+        except Exception as exc:
+            error = normalize_exception(exc, operation=f"mcp.{tool}")
+            await self.tracer.emit(
+                "mcp.tool.end",
+                node_id=self.node_id,
+                status="error",
+                duration_ms=(time.perf_counter() - started) * 1000.0,
+                metadata={"tool": tool},
+                error_code=error.code,
+            )
+            raise
+        await self.tracer.emit(
+            "mcp.tool.end",
+            node_id=self.node_id,
+            status="ok",
+            duration_ms=(time.perf_counter() - started) * 1000.0,
+            output=result.content,
+            metadata={"tool": tool},
+        )
         return result
 
     @property

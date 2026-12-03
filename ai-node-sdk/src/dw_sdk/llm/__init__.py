@@ -6,6 +6,7 @@ from dw_sdk.llm.service import (
     OpenAIProvider,
     ProviderResponse,
     StructuredResponse,
+    TracedLLMService,
 )
 
 __all__ = [
@@ -16,4 +17,5 @@ __all__ = [
     "OpenAIProvider",
     "ProviderResponse",
     "StructuredResponse",
+    "TracedLLMService",
 ]

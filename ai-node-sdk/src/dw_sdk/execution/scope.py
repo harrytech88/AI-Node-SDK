@@ -9,7 +9,7 @@ from typing import Any
 from dw_sdk.artifacts.store import ArtifactStore
 from dw_sdk.contracts.envelopes import ArtifactRef, ExecutionMetadata
 from dw_sdk.errors.base import concurrency_error
-from dw_sdk.llm.service import LLMService
+from dw_sdk.llm.service import LLMService, TracedLLMService
 from dw_sdk.mcp.client import ToolInvoker
 from dw_sdk.node.base import BaseNode, NodeContext
 from dw_sdk.observability.telemetry import Telemetry, logger_for
@@ -61,11 +61,14 @@ class AttemptScope:
             self._used_nodes.append(node_id)
         self.cancellation.check()
         self.deadline.check()
+        llm: LLMService = self.services.llm
+        if not isinstance(self.tracer, NoopTracer):
+            llm = TracedLLMService(llm, self.tracer, node_id)
         return NodeContext(
             node_id=node_id,
             execution=self.execution,
             resources=self.services.resources,
-            llm=self.services.llm,
+            llm=llm,
             tools=self.services.tools,
             artifacts=self.services.artifacts,
             input_artifacts=self.input_artifacts,

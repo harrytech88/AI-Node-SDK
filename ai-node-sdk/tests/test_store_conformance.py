@@ -348,15 +348,28 @@ async def test_retention_prunes_processed_inbox_outbox_and_terminal_executions(s
     await store.append_outbox("evaluation", {"event": uid()})
     outbox = (await store.pending_outbox())[-1]
     await store.mark_outbox(outbox.id, OutboxStatus.PUBLISHED)
+    await store.append_trace_events(
+        [
+            TraceEvent(
+                execution_id=execution_id,
+                attempt_id=claimed.attempt.attempt_id,
+                graph_id="conformance-graph",
+                event_type="node.end",
+                timestamp=utcnow() - timedelta(days=2),
+            )
+        ]
+    )
 
     pruned = await store.prune_retention(
         event_retention_days=0,
         outbox_retention_days=0,
         execution_retention_days=0,
+        trace_retention_days=0,
     )
     assert pruned["events"] >= 1
     assert pruned["outbox"] >= 1
     assert pruned["executions"] >= 1
+    assert pruned["traces"] >= 1
     assert await store.get_execution(execution_id) is None
     assert await store.get_inbox_event(event.event_id) is None
     assert all(item.id != outbox.id for item in await store.pending_outbox())

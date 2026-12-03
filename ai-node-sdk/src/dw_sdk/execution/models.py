@@ -318,6 +318,7 @@ class ExecutionStore(Protocol):
         event_retention_days: int,
         outbox_retention_days: int,
         execution_retention_days: int,
+        trace_retention_days: int | None = None,
     ) -> dict[str, int]: ...
 
     async def fail_execution(
