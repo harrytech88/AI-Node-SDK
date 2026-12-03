@@ -4,6 +4,7 @@ import json
 from datetime import UTC, datetime, timedelta
 
 from ai_node_service.events.ingress import EventIngress, sign_body
+from cryptography.fernet import Fernet
 from dw_sdk.contracts.envelopes import GraphInvocation, InboundEvent, ResultStatus
 from dw_sdk.execution.models import InboxStatus
 from pydantic import SecretStr
@@ -50,6 +51,22 @@ async def test_signature_authentication_and_rejection(engine_factory):
     assert rejected.reason == "invalid_signature"
     accepted = await ingress.handle(body, sign_body("top-secret", body))
     assert accepted.outcome in {"accepted", "quarantined"}
+
+
+async def test_event_secret_rotation_accepts_previous_secret(engine_factory):
+    def rotate(settings):
+        settings.events.secret = SecretStr("new-secret")
+        settings.events.previous_secrets = [SecretStr("old-secret")]
+        settings.events.insecure_dev_mode = False
+
+    harness = await engine_factory(settings_mutator=rotate)
+    ingress = make_ingress(harness)
+    body = event_body()
+    assert (await ingress.handle(body, sign_body("new-secret", body))).outcome != "rejected"
+    body = event_body(event_id="event-old")
+    assert (await ingress.handle(body, sign_body("old-secret", body))).outcome != "rejected"
+    body = event_body(event_id="event-bad")
+    assert (await ingress.handle(body, sign_body("bad", body))).outcome == "rejected"
 
 
 async def test_stale_event_rejected(engine_factory):
@@ -174,3 +191,26 @@ async def test_unauthorized_event_is_not_persisted(engine_factory):
     outcome = await ingress.handle(event_body(), "sha256=deadbeef")
     assert outcome.outcome == "rejected"
     assert await harness.store.get_inbox_event("event-1") is None
+
+
+async def test_event_payload_is_encrypted_at_rest_and_decrypted_for_resume(engine_factory):
+    key = Fernet.generate_key().decode()
+
+    def encrypt(settings):
+        settings.events.payload_encryption_key = SecretStr(key)
+
+    harness = await engine_factory(settings_mutator=encrypt)
+    ingress = make_ingress(harness)
+    invocation = GraphInvocation(
+        graph_id="employee-followup", input={"employee_id": "e-enc", "message": "Ping"}
+    )
+    suspended = await harness.engine.invoke(invocation)
+    corr = suspended.suspensions[0].correlation_id
+    outcome = await ingress.handle(event_body(correlation_id=corr, text="Secret reply"), None)
+    assert outcome.outcome == "dispatched"
+    stored = await harness.store.get_inbox_event("event-1")
+    assert stored is not None
+    assert "__dw_encrypted__" in stored.payload
+    assert "Secret reply" not in str(stored.payload)
+    record = await harness.store.get_execution(invocation.execution_id)
+    assert record.final_output["reply_text"] == "Secret reply"

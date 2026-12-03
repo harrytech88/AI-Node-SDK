@@ -7,7 +7,7 @@ from typing import TypedDict
 import pytest
 from dw_sdk.contracts.envelopes import GraphInvocation, ResultStatus
 from dw_sdk.errors.base import TechnicalError
-from dw_sdk.execution.models import ExecutionStatus
+from dw_sdk.execution.models import ExecutionRecord, ExecutionStatus
 from dw_sdk.integrations.langgraph import as_langgraph_node
 from dw_sdk.node.base import FunctionNode
 from dw_sdk.package import GraphSpec
@@ -456,3 +456,59 @@ async def test_distributed_cancel_is_observed_by_attempt(engine_factory):
     result = await task
     assert result.status == ResultStatus.CANCELLED, result.error
     assert (await harness.store.get_execution("exec-cancel-active")).status.value == "CANCELLED"
+
+
+async def test_retry_after_partial_failure_requires_explicit_policy(engine_factory):
+    harness = await engine_factory()
+    record = ExecutionRecord(
+        execution_id="exec-retry-fail-fast",
+        graph_id="failure-demo",
+        package_id=harness.package.package_id,
+        package_version=harness.package.version,
+        compatibility_id=harness.package.compute_compatibility_id(),
+        status=ExecutionStatus.FAILED,
+        thread_id="exec-retry-fail-fast",
+        error_code="EXECUTION_ERROR",
+        error_retryable=True,
+    )
+    await harness.store.create_execution(record)
+    with pytest.raises(TechnicalError) as error:
+        await harness.engine.invoke(
+            GraphInvocation(
+                graph_id="failure-demo",
+                execution_id="exec-retry-fail-fast",
+                input={"mode": "success"},
+            ),
+            trigger="flowable",
+        )
+    assert error.value.code == "RETRY_NOT_ALLOWED"
+    assert (await harness.store.get_execution("exec-retry-fail-fast")).status == ExecutionStatus.FAILED
+
+
+async def test_retry_restart_mode_deletes_checkpoint_and_starts_clean(engine_factory):
+    def restart(settings):
+        settings.runtime.retry_mode = "restart"
+
+    harness = await engine_factory(settings_mutator=restart)
+    record = ExecutionRecord(
+        execution_id="exec-retry-restart",
+        graph_id="failure-demo",
+        package_id=harness.package.package_id,
+        package_version=harness.package.version,
+        compatibility_id=harness.package.compute_compatibility_id(),
+        status=ExecutionStatus.FAILED,
+        thread_id="exec-retry-restart",
+        error_code="EXECUTION_ERROR",
+        error_retryable=True,
+    )
+    await harness.store.create_execution(record)
+    result = await harness.engine.invoke(
+        GraphInvocation(
+            graph_id="failure-demo",
+            execution_id="exec-retry-restart",
+            input={"mode": "success"},
+        ),
+        trigger="flowable",
+    )
+    assert result.status == ResultStatus.COMPLETED
+    assert result.output == {"ok": True, "mode": "success"}

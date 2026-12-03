@@ -68,6 +68,7 @@ class ExecutionEngine:
         settings: AppSettings,
         services: GraphServices,
         telemetry: Telemetry,
+        checkpointer: Any | None = None,
         limiter: ConcurrencyLimiter | None = None,
         worker_id: str | None = None,
         evaluation: Any | None = None,
@@ -82,6 +83,7 @@ class ExecutionEngine:
         self._settings = settings
         self._services = services
         self._telemetry = telemetry
+        self._checkpointer = checkpointer
         self._limiter = limiter or ConcurrencyLimiter(
             settings.runtime.global_concurrency, settings.runtime.per_graph_concurrency
         )
@@ -123,6 +125,16 @@ class ExecutionEngine:
             and bool(existing.error_retryable)
             and trigger in {"flowable", "retry"}
         )
+        if retryable_failure:
+            if self._settings.runtime.retry_mode == "fail_fast":
+                raise TechnicalError(
+                    ErrorCategory.EXECUTION,
+                    "This execution failed after a partial run; explicit operator retry is required.",
+                    details={"execution_id": execution_id, "retry_mode": "fail_fast"},
+                    retryable=False,
+                    code="RETRY_NOT_ALLOWED",
+                )
+            await self._reset_checkpoint(execution_id)
         if existing.terminal and not retryable_failure:
             return self._terminal_result(existing)
         if existing.waiting:
@@ -715,6 +727,18 @@ class ExecutionEngine:
         )
 
     # ---- helpers --------------------------------------------------------
+
+    async def _reset_checkpoint(self, execution_id: str) -> None:
+        delete = getattr(self._checkpointer, "adelete_thread", None)
+        if delete is None:
+            raise TechnicalError(
+                ErrorCategory.CHECKPOINT,
+                "Checkpoint restart was requested but the checkpointer cannot delete a thread.",
+                details={"execution_id": execution_id},
+                retryable=False,
+                code="RETRY_NOT_ALLOWED",
+            )
+        await delete(execution_id)
 
     async def _ensure_execution(
         self, *, execution_id: str, graph_id: str, metadata: dict[str, Any]

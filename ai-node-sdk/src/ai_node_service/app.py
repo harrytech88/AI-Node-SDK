@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -17,6 +18,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError as PydanticValidationError
 
+from ai_node_service.metrics import MetricsRegistry
 from ai_node_service.runtime.service import ServiceRuntime
 from ai_node_service.security import APIAuthenticator, RateLimiter
 from ai_node_service.settings import AppSettings, load_app_settings
@@ -80,6 +82,7 @@ def create_app(
     app.state.runtime = runtime
     authenticator = APIAuthenticator(runtime.settings.api)
     rate_limiter = RateLimiter(runtime.settings.api)
+    metrics = MetricsRegistry()
 
     def authorize(request: Request, scope: str) -> None:
         authenticator.check(request, scope)
@@ -108,7 +111,31 @@ def create_app(
                 content={"detail": "rate_limit_exceeded"},
                 headers={"retry-after": str(int(runtime.settings.api.rate_limit_window_seconds))},
             )
-        return await call_next(request)
+        from opentelemetry.propagate import extract
+
+        started = time.perf_counter()
+        with runtime.telemetry.span(
+            "http.request",
+            {"http.method": request.method, "http.target": path},
+            context=extract(dict(request.headers)),
+        ) as span:
+            response = await call_next(request)
+            route = request.scope.get("route")
+            route_path = getattr(route, "path", path)
+            status = response.status_code
+            if span is not None:
+                span.set_attribute("http.status_code", status)
+                span.set_attribute("http.route", route_path)
+            metrics.increment(
+                "http_requests_total",
+                {"method": request.method, "route": route_path, "status": str(status)},
+            )
+            metrics.observe(
+                "http_request_duration_seconds",
+                time.perf_counter() - started,
+                {"method": request.method, "route": route_path},
+            )
+            return response
 
     @app.exception_handler(TechnicalError)
     async def _technical(_: Request, exc: TechnicalError):
@@ -196,6 +223,14 @@ def create_app(
         if snapshot is None:
             raise HTTPException(status_code=404, detail="execution_not_found")
         return snapshot
+
+    @app.get("/metrics")
+    async def prometheus_metrics():
+        from fastapi.responses import PlainTextResponse
+
+        return PlainTextResponse(
+            metrics.render(), media_type="text/plain; version=0.0.4"
+        )
 
     @app.get("/healthz")
     async def healthz():

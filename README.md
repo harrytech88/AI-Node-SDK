@@ -470,6 +470,19 @@ Debugger calls can use `AI_API_TOKEN` when API auth is enabled.
   `DW_RUNTIME__ORPHAN_CHECKPOINT_RETENTION_SECONDS` (default 86400). It only
   deletes checkpoints with no ledger record, past retention; the ledger is
   re-checked immediately before deletion.
+- Retention pruning covers event inbox, evaluation outbox and terminal executions:
+  `DW_EVENTS__RETENTION_DAYS`, `DW_EVALUATION__RETENTION_DAYS`,
+  `DW_RUNTIME__EXECUTION_RETENTION_DAYS`.
+- Event payloads can be encrypted at rest with a Fernet key:
+  `DW_EVENTS__PAYLOAD_ENCRYPTION_KEY`. Rotation uses
+  `DW_EVENTS__PREVIOUS_SECRETS` (list of previous HMAC secrets).
+- Retry after a partial Graph is fail-fast by default. Explicit restart:
+  `DW_RUNTIME__RETRY_MODE=restart` deletes the checkpoint thread and starts the
+  Graph from input; use only with idempotent side effects.
+- `GET /metrics` exposes in-process Prometheus-compatible HTTP metrics. W3C
+  `traceparent` is extracted from incoming HTTP requests.
+- Multi-replica/load/restart/duplicate-event smoke:
+  `uv run python scripts/chaos_all_in_one.py --concurrency 12` (stack must be up).
 
 CLI:
 
@@ -682,7 +695,7 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
 
 ## 9. Verification snapshot
 
-- `134 passed, 11 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
+- `143 passed, 14 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
 - Ruff: pass; mypy: pass.
 - Docker smoke: Postgres checkpointer, mock LLM/MCP/workspace/DB/KB, AI Node Service.
 - E2E verified: document review, HITL, chat resume, email resume, product advisor

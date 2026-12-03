@@ -112,3 +112,14 @@ async def test_postgres_atomic_claim_suspend_and_dedupe(store):
     )
 
     await store.initialize()  # initialize is idempotent
+
+
+async def test_postgres_schema_version_is_recorded(store):
+    from ai_node_service.persistence.postgres import SCHEMA_VERSION
+
+    pool = store.pool
+    async with pool.acquire() as connection:
+        version = await connection.fetchval(
+            "SELECT max(version) FROM dw_schema_migrations"
+        )
+    assert version == SCHEMA_VERSION

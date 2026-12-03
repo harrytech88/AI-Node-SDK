@@ -50,6 +50,9 @@ class RuntimeSettings(_Model):
     event_retry_backoff_max_seconds: float = Field(default=60.0, ge=0)
     cancel_poll_seconds: float = Field(default=1.0, gt=0)
     output_replay_mode: Literal["none", "ledger"] = "none"
+    retry_mode: Literal["fail_fast", "restart"] = "fail_fast"
+    execution_retention_days: int = Field(default=30, ge=1)
+    retention_cleanup_interval_seconds: float = Field(default=3600.0, gt=0)
     orphan_checkpoint_scan_limit: int = Field(default=100, ge=0, le=1000)
     orphan_checkpoint_cleanup_enabled: bool = False
     orphan_checkpoint_retention_seconds: float = Field(default=86400.0, ge=0)
@@ -96,11 +99,13 @@ class ArtifactSettings(_Model):
 
 class EventIngressSettings(_Model):
     secret: SecretStr | None = None
+    previous_secrets: list[SecretStr] = Field(default_factory=list)
     signature_header: str = "x-dw-signature"
     insecure_dev_mode: bool = False
     max_skew_seconds: int = Field(default=300, ge=0)
     max_payload_bytes: int = Field(default=1024 * 1024, ge=1)
     retention_days: int = Field(default=30, ge=1)
+    payload_encryption_key: SecretStr | None = None
 
 
 class TelemetrySettings(_Model):
@@ -117,6 +122,7 @@ class EvaluationSettings(_Model):
     transport: Literal["log", "http", "custom"] = "log"
     endpoint: str | None = None
     timeout_seconds: float = Field(default=10.0, gt=0)
+    retention_days: int = Field(default=30, ge=1)
 
 
 class FlowableSettings(_Model):
@@ -143,6 +149,17 @@ class CheckpointSettings(_Model):
 
 class DatabaseSettings(_Model):
     dsn: SecretStr = SecretStr("")
+    pool_min_size: int = Field(default=1, ge=0, le=100)
+    pool_max_size: int = Field(default=10, ge=1, le=200)
+    command_timeout_seconds: float = Field(default=30.0, gt=0)
+
+    @field_validator("pool_max_size")
+    @classmethod
+    def _pool_max_at_least_min(cls, value: int, info) -> int:
+        minimum = info.data.get("pool_min_size", 0)
+        if value < minimum:
+            raise ValueError("pool_max_size must be >= pool_min_size")
+        return value
 
     @property
     def dsn_value(self) -> str:

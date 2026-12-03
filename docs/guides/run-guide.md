@@ -416,7 +416,27 @@ Lưu ý local service chạy port **8010**; mock workspace phải trỏ
 
 ---
 
-## 3. Test và evaluation
+## 3. Multi-replica / chaos validation
+
+Với all-in-one đang chạy:
+
+```bash
+uv run python scripts/chaos_all_in_one.py --concurrency 12
+```
+
+Script kiểm tra:
+
+- nhiều invocation đồng thời,
+- suspend → restart `ai-node-service` → event resume,
+- duplicate event không resume lần hai.
+
+Xem metrics:
+
+```bash
+curl -s http://localhost:8000/metrics
+```
+
+## 4. Test và evaluation
 
 ```bash
 uv run pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests -q
@@ -444,7 +464,7 @@ verdict = await judge.judge(subject, criteria=criteria)
 
 ---
 
-## 4. API nhanh
+## 5. API nhanh
 
 ```bash
 # package / graph info
@@ -482,7 +502,7 @@ DW_EVENT_SECRET=demo-event-secret \
 
 ---
 
-## 5. Reset / cleanup
+## 6. Reset / cleanup
 
 ```bash
 # Dừng app stack nhưng giữ volume
@@ -494,7 +514,7 @@ docker compose --profile app --profile flowable down -v
 
 ---
 
-## 6. Troubleshooting
+## 7. Troubleshooting
 
 | Triệu chứng | Nguyên nhân thường gặp | Cách xử lý |
 |---|---|---|

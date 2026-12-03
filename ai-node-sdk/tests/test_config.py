@@ -67,3 +67,15 @@ def test_control_env_vars_are_not_parsed_as_config():
         CoreSettings
     )
     assert settings.environment == "local"
+
+
+def test_database_pool_settings_are_validated():
+    with pytest.raises(ConfigError):
+        ConfigLoader(
+            env={"DW_DATABASE__POOL_MIN_SIZE": "10", "DW_DATABASE__POOL_MAX_SIZE": "2"}
+        ).load(CoreSettings)
+    settings = ConfigLoader(
+        env={"DW_DATABASE__POOL_MIN_SIZE": "2", "DW_DATABASE__POOL_MAX_SIZE": "8"}
+    ).load(CoreSettings)
+    assert settings.database.pool_min_size == 2
+    assert settings.database.pool_max_size == 8

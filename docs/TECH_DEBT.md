@@ -27,7 +27,7 @@ Mục đích của file này là theo dõi các khoản nợ kỹ thuật một 
 - **TD-30 (Partial):** xoá `BoundedExecutor`; còn một số state helper/status chưa dùng.
 - **Bug fix:** `DW_TEST_POSTGRES_DSN` không còn bị ConfigLoader hiểu nhầm thành config key.
 
-Test hiện tại: `134 passed, 11 skipped` mặc định; `145 passed` khi chạy với Postgres DSN.
+Test hiện tại: `143 passed, 14 skipped` mặc định; `157 passed` khi chạy với Postgres DSN.
 
 ## Phase 1 — Implementation progress (2026-12-03)
 
@@ -37,8 +37,19 @@ Test hiện tại: `134 passed, 11 skipped` mặc định; `145 passed` khi ch�
 - **TD-07 (Done):** compatibility fingerprint includes graph IDs, resource content, config hash.
 - **TD-08 (Done):** `runtime.output_replay_mode=ledger` replays final output from the ledger.
 - **TD-02 (Done):** cancellation poller observes DB cancellation across replicas; attempt ID/status fences terminal writes; `NodeContext.call_tool` checks cancellation and uses a stable execution/node/operation idempotency key.
-- **Tests:** `134 passed, 11 skipped` mặc định; `145 passed` với Postgres DSN.
+- **Tests:** `143 passed, 14 skipped` mặc định; `157 passed` với Postgres DSN.
 - **All-in-one:** đã chạy lại; 10 service healthy, Flowable suspend/resume `attempt_count=2`, chat/order-support pass sau khi thêm advisory lock cho LangGraph checkpoint setup.
+
+## Phase 2 — Implementation progress (2026-12-03)
+
+- **TD-05 (Done):** `runtime.retry_mode` (`fail_fast` mặc định, `restart` opt-in), checkpoint deletion for explicit restart, stable `NodeContext.call_tool` idempotency key.
+- **TD-06 (Partial):** multi-replica claim/resume tests (memory + Postgres), `scripts/chaos_all_in_one.py`; CI chaos/pod-kill automation remains.
+- **TD-09 (Done):** retention pruning for inbox/outbox/terminal executions, optional Fernet payload encryption, quarantine/backoff state.
+- **TD-16 (Partial):** schema version table, pool size/command timeout settings, retention job; full migration tooling/schema namespace remains.
+- **TD-17 (Partial):** HTTP tracing, W3C `traceparent` extraction, `/metrics`; DB spans/dashboard/alerts remain.
+- **TD-18 (Done):** previous event secrets accepted for rotation; key-id/secret provider remains future.
+- **TD-28 (Done):** readiness + startup cleanup (Phase 0).
+- **Tests:** `143 passed, 14 skipped` mặc định; `157 passed` với Postgres DSN.
 
 ## Tổng quan
 
@@ -48,20 +59,20 @@ Test hiện tại: `134 passed, 11 skipped` mặc định; `145 passed` khi ch�
 | TD-02 | P0 | Runtime | Cancel polling + attempt fencing + stable side-effect key helper đã có; rollback side effect vẫn là giới hạn at-least-once | Done |
 | TD-03 | P0 | Events | Grace window + exponential backoff + quarantine reason đã có | Done |
 | TD-04 | P0 | Persistence | Reconciliation checkpoint thiếu + orphan detection/cleanup an toàn đã có | Done |
-| TD-05 | P0 | Reliability | Chưa chứng minh an toàn khi retry sau khi Graph đã chạy một phần | Open |
-| TD-06 | P0 | Testing | Chưa có multi-replica, pod-kill, event burst, load/chaos test thật | Open |
+| TD-05 | P0 | Reliability | Retry policy fail-fast/restart + idempotency helper; multi-replica retry test còn mở rộng | Done |
+| TD-06 | P0 | Testing | Multi-replica test + chaos script có; CI chaos/pod-kill thật còn thiếu | Partial |
 | TD-07 | P0 | Compatibility | Fingerprint gồm graph ids + resource content + config hash | Done |
 | TD-08 | P0 | Flowable | `output_replay_mode=ledger` + terminal replay đã có; artifact replay còn future | Done |
-| TD-09 | P1 | Persistence | Inbox/outbox chưa có retention, backoff, dead-letter, mã hoá payload | Open |
+| TD-09 | P1 | Persistence | Retention + payload encryption + event quarantine/backoff; outbox dead-letter table còn future | Done |
 | TD-10 | P1 | Flowable | Chưa có ma trận test protocol; chưa unlock job khi shutdown/drain timeout | Open |
 | TD-11 | P1 | Artifacts | Chỉ có local file store; thiếu S3/HTTP adapter và authorization service | Open |
 | TD-12 | P1 | MCP | Adapter là HTTP contract nội bộ, chưa phải MCP transport chuẩn; `mcp.enabled` bị bỏ qua | Open |
 | TD-13 | P1 | LLM | Structured output dựa trên prompt + `json_object`, chưa enforce JSON Schema; retry/cancel chưa tối ưu | Open |
 | TD-14 | P1 | Config | Đã đối chiếu package identity và honor MCP/artifact flags; cross-field validators còn thiếu | Partial |
 | TD-15 | P1 | Execution | State machine có định nghĩa nhưng store không enforce; `RESUME_PENDING`/`CLAIMED` gần như không dùng | Open |
-| TD-16 | P1 | Database | Chưa có migration framework, retention job, pool tuning, schema namespace | Open |
-| TD-17 | P1 | Observability | Thiếu FastAPI/DB instrumentation, W3C propagation đầy đủ, metrics endpoint | Open |
-| TD-18 | P1 | Security | Event secret chỉ có một key, chưa rotate/key-id; chưa tích hợp secret provider | Open |
+| TD-16 | P1 | Database | Schema version/pool settings/retention job có; full migration framework/schema namespace còn thiếu | Partial |
+| TD-17 | P1 | Observability | HTTP tracing/W3C/metrics endpoint có; DB spans/dashboard/alert còn thiếu | Partial |
+| TD-18 | P1 | Security | Previous-secret rotation có; key-id/secret provider còn future | Done |
 | TD-19 | P1 | API | Invocation là HTTP đồng bộ; chưa có async start + status/webhook cho Graph dài | Open |
 | TD-20 | P1 | Errors | Normalize lỗi còn heuristic; ValueError/TypeError/KeyError bị xếp vào validation | Open |
 | TD-21 | P2 | CI/CD | CI/coverage/pre-commit đã có; còn testcontainers/nightly chaos | Partial |
@@ -692,7 +703,7 @@ Các mục sau là quyết định phạm vi MVP, không cần “trả nợ” 
 
 ## Snapshot kiểm chứng hiện tại
 
-- Unit/integration: `134 passed, 11 skipped` mặc định; `145 passed` khi có `DW_TEST_POSTGRES_DSN`.
+- Unit/integration: `143 passed, 14 skipped` mặc định; `157 passed` khi có `DW_TEST_POSTGRES_DSN`.
 - Postgres store integration: pass khi chạy với Postgres thật.
 - Ruff: pass.
 - Mypy (`ai-node-sdk/src`): pass với `--ignore-missing-imports`.

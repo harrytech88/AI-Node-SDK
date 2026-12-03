@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from datetime import UTC, datetime
 from typing import Any
 
@@ -37,6 +38,7 @@ class RecoveryWorker:
         self._checkpointer = checkpointer
         self.last_orphan_count = 0
         self.last_orphan_deleted = 0
+        self._last_retention_cleanup = 0.0
         self._stop = GracefulStop()
 
     def request_stop(self) -> None:
@@ -52,6 +54,7 @@ class RecoveryWorker:
                 reconciled = await self.reconcile_once()
                 deleted = await self.cleanup_orphan_checkpoints()
                 orphaned = self.last_orphan_count
+                pruned = await self.retention_once()
                 published = (
                     await self._evaluation_publisher.publish_pending()
                     if self._evaluation_publisher
@@ -67,6 +70,7 @@ class RecoveryWorker:
                             "reconciled": reconciled,
                             "orphaned_checkpoints": orphaned,
                             "orphaned_checkpoints_deleted": deleted,
+                            "pruned": pruned,
                             "published": published,
                         },
                     )
@@ -125,6 +129,22 @@ class RecoveryWorker:
         except Exception:
             logger.warning("orphan checkpoint scan failed", exc_info=True)
         return list(latest.items())
+
+    async def retention_once(self) -> dict[str, int]:
+        interval = self._settings.runtime.retention_cleanup_interval_seconds
+        now = time.monotonic()
+        if self._last_retention_cleanup and now - self._last_retention_cleanup < interval:
+            return {}
+        self._last_retention_cleanup = now
+        pruned = await self._store.prune_retention(
+            event_retention_days=self._settings.events.retention_days,
+            outbox_retention_days=self._settings.evaluation.retention_days,
+            execution_retention_days=self._settings.runtime.execution_retention_days,
+        )
+        if any(pruned.values()):
+            self._telemetry.increment("recovery.retention_pruned")
+            logger.info("retention cleanup", extra=pruned)
+        return pruned
 
     async def scan_orphan_checkpoints(self) -> int:
         """Detect checkpoint threads that have no ledger record (read-only)."""

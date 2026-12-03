@@ -458,6 +458,57 @@ class MemoryExecutionStore:
             ]
         return events[-limit:]
 
+    async def prune_retention(
+        self,
+        *,
+        event_retention_days: int,
+        outbox_retention_days: int,
+        execution_retention_days: int,
+    ) -> dict[str, int]:
+        now = utcnow()
+        event_cutoff = now - timedelta(days=event_retention_days)
+        outbox_cutoff = now - timedelta(days=outbox_retention_days)
+        execution_cutoff = now - timedelta(days=execution_retention_days)
+        async with self._lock:
+            event_ids = [
+                event_id
+                for event_id, event in self._inbox.items()
+                if event.processed_at is not None and event.processed_at < event_cutoff
+            ]
+            for event_id in event_ids:
+                del self._inbox[event_id]
+            outbox_ids = [
+                outbox_id
+                for outbox_id, outbox in self._outbox.items()
+                if outbox.published_at is not None and outbox.published_at < outbox_cutoff
+            ]
+            for outbox_id in outbox_ids:
+                del self._outbox[outbox_id]
+            execution_ids = [
+                execution_id
+                for execution_id, execution in self._executions.items()
+                if execution.status.terminal and execution.updated_at < execution_cutoff
+            ]
+            for execution_id in execution_ids:
+                del self._executions[execution_id]
+                for attempt_id in [
+                    attempt_id
+                    for attempt_id, attempt in self._attempts.items()
+                    if attempt.execution_id == execution_id
+                ]:
+                    del self._attempts[attempt_id]
+                self._correlations = [
+                    item for item in self._correlations if item.execution_id != execution_id
+                ]
+                self._traces = [
+                    item for item in self._traces if item.execution_id != execution_id
+                ]
+        return {
+            "events": len(event_ids),
+            "outbox": len(outbox_ids),
+            "executions": len(execution_ids),
+        }
+
     async def fail_execution(
         self,
         execution_id: str,

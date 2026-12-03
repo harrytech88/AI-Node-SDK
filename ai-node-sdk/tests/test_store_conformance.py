@@ -15,6 +15,7 @@ import pytest
 from dw_sdk.contracts.envelopes import InboundEvent, new_id, utcnow
 from dw_sdk.execution.memory import MemoryExecutionStore
 from dw_sdk.execution.models import (
+    AttemptStatus,
     CorrelationRecord,
     ExecutionRecord,
     ExecutionStatus,
@@ -319,3 +320,40 @@ async def test_event_retry_backoff_is_respected(store):
         retry_after_seconds=0,
     )
     assert any(item.event_id == event.event_id for item in await store.pending_events())
+
+
+async def test_retention_prunes_processed_inbox_outbox_and_terminal_executions(store):
+    execution_id = uid()
+    await store.create_execution(execution_record(execution_id))
+    claimed = await claim(store, execution_id)
+    assert claimed is not None
+    await store.finish_attempt(
+        execution_id,
+        claimed.attempt.attempt_id,
+        attempt_status=AttemptStatus.COMPLETED,
+        execution_status=ExecutionStatus.COMPLETED,
+        final_output={"ok": True},
+    )
+    event = InboundEvent(
+        event_id=uid(),
+        correlation_id=uid(),
+        event_type="reply",
+        payload={},
+    )
+    assert await store.accept_event(event)
+    await store.mark_event(event.event_id, InboxStatus.DISPATCHED)
+    await store.append_outbox("evaluation", {"event": uid()})
+    outbox = (await store.pending_outbox())[-1]
+    await store.mark_outbox(outbox.id, OutboxStatus.PUBLISHED)
+
+    pruned = await store.prune_retention(
+        event_retention_days=0,
+        outbox_retention_days=0,
+        execution_retention_days=0,
+    )
+    assert pruned["events"] >= 1
+    assert pruned["outbox"] >= 1
+    assert pruned["executions"] >= 1
+    assert await store.get_execution(execution_id) is None
+    assert await store.get_inbox_event(event.event_id) is None
+    assert all(item.id != outbox.id for item in await store.pending_outbox())

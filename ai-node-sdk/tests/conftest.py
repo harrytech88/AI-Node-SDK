@@ -164,6 +164,7 @@ def engine_factory(tmp_path):
             settings=settings,
             services=services,
             telemetry=Telemetry(enabled=False),
+            checkpointer=saver,
             worker_id="test-worker",
         )
         return EngineHarness(

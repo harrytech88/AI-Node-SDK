@@ -25,6 +25,11 @@ from dw_sdk.execution.models import (
 from dw_sdk.observability.tracing import TraceEvent
 
 _DDL = """
+CREATE TABLE IF NOT EXISTS dw_schema_migrations (
+  version integer PRIMARY KEY,
+  applied_at timestamptz NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS dw_executions (
   execution_id text PRIMARY KEY,
   graph_id text NOT NULL,
@@ -256,13 +261,24 @@ def _outbox(row: asyncpg.Record) -> OutboxRecord:
     )
 
 
+SCHEMA_VERSION = 1
+
+
 class PostgresExecutionStore:
-    def __init__(self, dsn: str, *, min_size: int = 1, max_size: int = 10) -> None:
+    def __init__(
+        self,
+        dsn: str,
+        *,
+        min_size: int = 1,
+        max_size: int = 10,
+        command_timeout: float | None = None,
+    ) -> None:
         if not dsn:
             raise ValueError("PostgreSQL DSN is required")
         self._dsn = _dsn(dsn)
         self._min_size = min_size
         self._max_size = max_size
+        self._command_timeout = command_timeout
         self._pool: asyncpg.Pool | None = None
 
     @property
@@ -276,6 +292,7 @@ class PostgresExecutionStore:
             self._dsn,
             min_size=self._min_size,
             max_size=self._max_size,
+            command_timeout=self._command_timeout,
             init=_init_connection,
         )
         async with self.pool.acquire() as connection:
@@ -285,6 +302,12 @@ class PostgresExecutionStore:
             async with connection.transaction():
                 await connection.execute("SELECT pg_advisory_xact_lock($1)", 984321)
                 await connection.execute(_DDL)
+                await connection.execute(
+                    "INSERT INTO dw_schema_migrations(version, applied_at) "
+                    "VALUES ($1, $2) ON CONFLICT (version) DO NOTHING",
+                    SCHEMA_VERSION,
+                    utcnow(),
+                )
 
     async def close(self) -> None:
         if self._pool is not None:
@@ -918,6 +941,46 @@ class PostgresExecutionStore:
                     limit,
                 )
         return [_trace(row) for row in rows]
+
+    async def prune_retention(
+        self,
+        *,
+        event_retention_days: int,
+        outbox_retention_days: int,
+        execution_retention_days: int,
+    ) -> dict[str, int]:
+        now = utcnow()
+        event_cutoff = now - timedelta(days=event_retention_days)
+        outbox_cutoff = now - timedelta(days=outbox_retention_days)
+        execution_cutoff = now - timedelta(days=execution_retention_days)
+        async with self.pool.acquire() as connection:
+            async with connection.transaction():
+                event_result = await connection.execute(
+                    "DELETE FROM dw_event_inbox WHERE processed_at IS NOT NULL AND processed_at < $1",
+                    event_cutoff,
+                )
+                outbox_result = await connection.execute(
+                    "DELETE FROM dw_outbox WHERE published_at IS NOT NULL AND published_at < $1",
+                    outbox_cutoff,
+                )
+                execution_result = await connection.execute(
+                    """
+                    DELETE FROM dw_executions
+                    WHERE status IN ('COMPLETED','FAILED','BUSINESS_ERROR','CANCELLED','EXPIRED')
+                      AND updated_at < $1
+                    """,
+                    execution_cutoff,
+                )
+        def count(result: str) -> int:
+            try:
+                return int(result.split()[-1])
+            except (ValueError, IndexError):
+                return 0
+        return {
+            "events": count(event_result),
+            "outbox": count(outbox_result),
+            "executions": count(execution_result),
+        }
 
     async def fail_execution(
         self,

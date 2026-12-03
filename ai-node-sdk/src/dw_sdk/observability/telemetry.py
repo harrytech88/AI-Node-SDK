@@ -96,11 +96,19 @@ class Telemetry:
         self._counters: dict[str, Any] = {}
 
     @contextlib.contextmanager
-    def span(self, name: str, attributes: Mapping[str, Any] | None = None) -> Iterator[Any]:
+    def span(
+        self,
+        name: str,
+        attributes: Mapping[str, Any] | None = None,
+        *,
+        context: Any | None = None,
+    ) -> Iterator[Any]:
         if not self.enabled:
             yield None
             return
         try:
+            span_manager = self._tracer.start_as_current_span(name, context=context)
+        except TypeError:
             span_manager = self._tracer.start_as_current_span(name)
         except Exception:  # telemetry must never break business execution
             logging.getLogger(__name__).debug("telemetry span failed", exc_info=True)

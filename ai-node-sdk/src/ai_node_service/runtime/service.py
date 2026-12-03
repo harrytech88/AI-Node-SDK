@@ -174,6 +174,7 @@ class ServiceRuntime:
             settings=settings,
             services=self.services,
             telemetry=self.telemetry,
+            checkpointer=self.checkpointer,
             limiter=ConcurrencyLimiter(
                 settings.runtime.global_concurrency, settings.runtime.per_graph_concurrency
             ),
@@ -223,7 +224,12 @@ class ServiceRuntime:
     def _create_store(self) -> ExecutionStore:
         dsn = self.settings.database.dsn_value
         if dsn:
-            return PostgresExecutionStore(dsn)
+            return PostgresExecutionStore(
+                dsn,
+                min_size=self.settings.database.pool_min_size,
+                max_size=self.settings.database.pool_max_size,
+                command_timeout=self.settings.database.command_timeout_seconds,
+            )
         environment = self.settings.environment.lower()
         if environment not in {"local", "test", "dev", "development"}:
             raise checkpoint_error(

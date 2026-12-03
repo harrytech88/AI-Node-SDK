@@ -272,6 +272,14 @@ class ExecutionStore(Protocol):
 
     async def cancel_execution(self, execution_id: str, *, reason: str | None = None) -> bool: ...
 
+    async def prune_retention(
+        self,
+        *,
+        event_retention_days: int,
+        outbox_retention_days: int,
+        execution_retention_days: int,
+    ) -> dict[str, int]: ...
+
     async def fail_execution(
         self,
         execution_id: str,

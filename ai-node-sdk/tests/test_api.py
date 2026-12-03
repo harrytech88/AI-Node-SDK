@@ -253,3 +253,12 @@ async def test_api_body_limit_and_rate_limit(api_client):
     second = await client.get("/v1/executions")
     assert first.status_code == 200
     assert second.status_code == 429
+
+
+async def test_metrics_endpoint_reports_http_requests(api_client):
+    client, _ = api_client
+    await client.get("/v1/executions")
+    response = await client.get("/metrics")
+    assert response.status_code == 200
+    assert "http_requests_total" in response.text
+    assert "http_request_duration_seconds_count" in response.text

@@ -25,6 +25,7 @@ from dw_sdk.observability.telemetry import Telemetry
 from pydantic import BaseModel, Field
 from pydantic import ValidationError as PydanticValidationError
 
+from ai_node_service.events.crypto import PayloadCipher
 from ai_node_service.runtime.engine import ExecutionEngine
 from ai_node_service.settings import AppSettings
 
@@ -68,16 +69,31 @@ class EventIngress:
         self._store = store
         self._engine = engine
         self._telemetry = telemetry
+        key = (
+            settings.events.payload_encryption_key.get_secret_value()
+            if settings.events.payload_encryption_key
+            else None
+        )
+        self._cipher = PayloadCipher(key)
+
+    @property
+    def secrets(self) -> list[str]:
+        configured = []
+        if self._settings.events.secret:
+            configured.append(self._settings.events.secret.get_secret_value())
+        configured.extend(
+            secret.get_secret_value() for secret in self._settings.events.previous_secrets
+        )
+        return configured
 
     @property
     def secret(self) -> str | None:
-        secret = self._settings.events.secret
-        return secret.get_secret_value() if secret else None
+        return self.secrets[0] if self.secrets else None
 
     def authenticate(self, body: bytes, signature: str | None) -> bool:
-        secret = self.secret
-        if secret:
-            return verify_signature(secret, body, signature)
+        secrets = self.secrets
+        if secrets:
+            return any(verify_signature(secret, body, signature) for secret in secrets)
         return self._settings.events.insecure_dev_mode
 
     async def handle(self, body: bytes, signature: str | None) -> EventOutcome:
@@ -103,7 +119,10 @@ class EventIngress:
                     outcome="rejected", event_id=event.event_id, reason="event_timestamp_outside_window"
                 )
 
-        accepted = await self._store.accept_event(event)
+        stored_event = event.model_copy(
+            update={"payload": self._cipher.encrypt(event.payload)}
+        )
+        accepted = await self._store.accept_event(stored_event)
         if not accepted:
             self._telemetry.increment("events.duplicate")
             return EventOutcome(outcome="duplicate", event_id=event.event_id, reason="duplicate_event_id")
@@ -255,7 +274,10 @@ class EventIngress:
                 execution.graph_id,
                 trigger="event",
                 resume_mode="event",
-                payload={"type": record.event_type, "payload": record.payload},
+                payload={
+                    "type": record.event_type,
+                    "payload": self._cipher.decrypt(record.payload),
+                },
                 event_type=record.event_type,
                 metadata=record.metadata,
             )
