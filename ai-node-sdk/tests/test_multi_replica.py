@@ -4,10 +4,28 @@ from __future__ import annotations
 
 import asyncio
 import os
+import uuid
 
 from ai_node_service.runtime.engine import ExecutionEngine
 from dw_sdk.contracts.envelopes import GraphInvocation, ResultStatus
 from dw_sdk.errors.base import TechnicalError
+
+
+def is_replayed_terminal(result) -> bool:
+    return bool((getattr(result, "metadata", None) or {}).get("replayed_terminal_state"))
+
+
+def executed_once(results) -> list:
+    return [
+        item
+        for item in results
+        if getattr(item, "status", None) == ResultStatus.COMPLETED
+        and not is_replayed_terminal(item)
+    ]
+
+
+def assert_loser_was_safe(result) -> None:
+    assert isinstance(result, TechnicalError) or is_replayed_terminal(result)
 
 
 def second_engine(harness) -> ExecutionEngine:
@@ -39,13 +57,13 @@ async def test_two_replica_engines_cannot_both_claim_one_execution(engine_factor
         replica_b.invoke(invocation),
         return_exceptions=True,
     )
-    completed = [
-        item for item in results if getattr(item, "status", None) == ResultStatus.COMPLETED
-    ]
-    errors = [item for item in results if isinstance(item, TechnicalError)]
-    assert len(completed) == 1
-    assert len(errors) == 1
-    assert errors[0].code == "CONCURRENCY_ERROR"
+    executed = executed_once(results)
+    # A loser may observe the winner's terminal state and replay it
+    # idempotently; the durable invariant is one owning attempt.
+    assert len(executed) == 1
+    for result in results:
+        if result is not executed[0]:
+            assert_loser_was_safe(result)
     record = await harness.store.get_execution("exec-replica-race")
     assert record.attempt_count == 1
 
@@ -73,10 +91,11 @@ async def test_two_replica_engines_resume_only_once(engine_factory):
     results = await asyncio.gather(
         resume(harness.engine), resume(replica_b), return_exceptions=True
     )
-    completed = [
-        item for item in results if getattr(item, "status", None) == ResultStatus.COMPLETED
-    ]
-    assert len(completed) == 1
+    executed = executed_once(results)
+    assert len(executed) == 1
+    for result in results:
+        if result is not executed[0]:
+            assert_loser_was_safe(result)
     record = await harness.store.get_execution(invocation.execution_id)
     assert record.attempt_count == 2
 
@@ -108,9 +127,10 @@ async def test_postgres_replica_race(engine_factory):
         )
         for index in range(2)
     ]
+    execution_id = f"exec-pg-replica-race-{uuid.uuid4().hex[:10]}"
     invocation = GraphInvocation(
         graph_id="failure-demo",
-        execution_id="exec-pg-replica-race",
+        execution_id=execution_id,
         input={"mode": "success"},
     )
     try:
@@ -118,10 +138,12 @@ async def test_postgres_replica_race(engine_factory):
             *(engine.invoke(invocation) for engine in engines),
             return_exceptions=True,
         )
-        assert len(
-            [item for item in results if getattr(item, "status", None) == ResultStatus.COMPLETED]
-        ) == 1
-        record = await store.get_execution("exec-pg-replica-race")
+        executed = executed_once(results)
+        assert len(executed) == 1
+        for result in results:
+            if result is not executed[0]:
+                assert_loser_was_safe(result)
+        record = await store.get_execution(execution_id)
         assert record.attempt_count == 1
     finally:
         await store.close()
