@@ -534,6 +534,10 @@ outbox with timeout and bounded retries. Delivery is at-least-once; use
   responses and only calls declared tools.
 - Debug traces now include LLM (`llm.generate.*`) and MCP (`mcp.tool.*`) child
   spans; `DW_DEBUG__RETENTION_DAYS` prunes old trace events.
+- Nodes can opt into `NodeRetryPolicy` for transient technical errors and attach
+  `NodeHooks` (before/after/error) through `GraphServices.node_hooks`.
+- The mock knowledge base uses deterministic hash-vector + lexical hybrid
+  retrieval; it is still a demo, not a production embedding database.
 - `ai-node-service eval-compare --baseline old.json --candidate new.json` fails
   on regressions and reports pass-rate deltas.
 - `GET /metrics` exposes in-process Prometheus-compatible HTTP and PostgreSQL
@@ -780,7 +784,7 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
 
 ## 9. Verification snapshot
 
-- `176 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
+- `178 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
 - Ruff: pass; mypy: pass.
 - Docker smoke: Postgres checkpointer, mock LLM/MCP/workspace/DB/KB, AI Node Service.
 - E2E verified: document review, HITL, chat resume, email resume, product advisor

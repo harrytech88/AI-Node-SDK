@@ -360,6 +360,22 @@ A fresh context per Node execution.
 
 Methods: `call_tool(self, tool: 'str', arguments: 'dict[str, Any]', *, operation: 'str | None' = None, idempotency_key: 'str | None' = None, timeout: 'float | None' = None)`, `check_active(self) -> 'None'`, `scoped_correlation_id(self, external_id: 'str') -> 'str'`, `side_effect_key(self, operation: 'str') -> 'str'`
 
+### `NodeHooks`
+
+_class_
+
+Base class for protocol classes.
+
+Methods: `after_node(self, node: 'BaseNode', output: 'dict[str, Any]', context: 'NodeContext') -> 'None'`, `before_node(self, node: 'BaseNode', input: 'Any', context: 'NodeContext') -> 'None'`, `on_error(self, node: 'BaseNode', error: 'TechnicalError', context: 'NodeContext') -> 'None'`
+
+### `NodeRetryPolicy`
+
+_class_
+
+Opt-in per-Node retry policy for transient technical failures.
+
+Methods: `should_retry(self, error: 'TechnicalError', attempt: 'int') -> 'bool'`
+
 
 ## `dw_sdk.package`
 
