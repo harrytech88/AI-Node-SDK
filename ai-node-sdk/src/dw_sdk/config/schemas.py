@@ -145,13 +145,31 @@ class CheckpointSettings(_Model):
     backend: Literal["memory", "postgres"] = "memory"
     dsn: SecretStr = SecretStr("")
     setup: bool = True
+    pool_min_size: int = Field(default=1, ge=0, le=100)
+    pool_max_size: int = Field(default=10, ge=1, le=200)
+
+    @field_validator("pool_max_size")
+    @classmethod
+    def _checkpoint_pool_max_at_least_min(cls, value: int, info) -> int:
+        minimum = info.data.get("pool_min_size", 0)
+        if value < minimum:
+            raise ValueError("checkpoint.pool_max_size must be >= pool_min_size")
+        return value
 
 
 class DatabaseSettings(_Model):
     dsn: SecretStr = SecretStr("")
+    schema_name: str = "public"
     pool_min_size: int = Field(default=1, ge=0, le=100)
     pool_max_size: int = Field(default=10, ge=1, le=200)
     command_timeout_seconds: float = Field(default=30.0, gt=0)
+
+    @field_validator("schema_name")
+    @classmethod
+    def _simple_identifier(cls, value: str) -> str:
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", value):
+            raise ValueError("schema_name must be a simple PostgreSQL identifier")
+        return value
 
     @field_validator("pool_max_size")
     @classmethod

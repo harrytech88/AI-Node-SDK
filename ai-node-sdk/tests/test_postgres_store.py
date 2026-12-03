@@ -123,3 +123,39 @@ async def test_postgres_schema_version_is_recorded(store):
             "SELECT max(version) FROM dw_schema_migrations"
         )
     assert version == SCHEMA_VERSION
+
+
+async def test_postgres_custom_schema_is_isolated():
+    import asyncpg
+    from ai_node_service.persistence.postgres import PostgresExecutionStore
+
+    schema = f"dw_test_{uuid.uuid4().hex[:10]}"
+    store = PostgresExecutionStore(DSN, schema_name=schema)
+    await store.initialize()
+    execution_id = f"exec-schema-{uuid.uuid4()}"
+    try:
+        await store.create_execution(record(execution_id))
+        assert (await store.get_execution(execution_id)).execution_id == execution_id
+    finally:
+        await store.close()
+        connection = await asyncpg.connect(DSN)
+        try:
+            await connection.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
+        finally:
+            await connection.close()
+
+
+async def test_postgres_query_metrics_are_recorded():
+    from ai_node_service.metrics import MetricsRegistry
+    from ai_node_service.persistence.postgres import PostgresExecutionStore
+
+    metrics = MetricsRegistry()
+    store = PostgresExecutionStore(DSN, metrics=metrics)
+    await store.initialize()
+    try:
+        assert await store.ping()
+    finally:
+        await store.close()
+    rendered = metrics.render()
+    assert 'db_queries_total{db.operation=' in rendered
+    assert 'db_query_duration_seconds_count' in rendered

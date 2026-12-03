@@ -79,3 +79,10 @@ def test_database_pool_settings_are_validated():
     ).load(CoreSettings)
     assert settings.database.pool_min_size == 2
     assert settings.database.pool_max_size == 8
+
+
+def test_database_schema_name_is_validated():
+    settings = ConfigLoader(env={"DW_DATABASE__SCHEMA_NAME": "dw_test"}).load(CoreSettings)
+    assert settings.database.schema_name == "dw_test"
+    with pytest.raises(ConfigError):
+        ConfigLoader(env={"DW_DATABASE__SCHEMA_NAME": "bad-name;"}).load(CoreSettings)

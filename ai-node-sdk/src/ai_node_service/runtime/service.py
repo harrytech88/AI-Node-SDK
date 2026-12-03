@@ -26,6 +26,7 @@ from dw_sdk.package import DWPackage
 from dw_sdk.runtime.concurrency import ConcurrencyLimiter, GracefulStop
 
 from ai_node_service.events.ingress import EventIngress
+from ai_node_service.metrics import MetricsRegistry
 from ai_node_service.package import load_package
 from ai_node_service.persistence.checkpoint import create_checkpointer
 from ai_node_service.persistence.postgres import PostgresExecutionStore
@@ -48,6 +49,7 @@ class ServiceRuntime:
         tools: ToolInvoker | None = None,
         artifacts: ArtifactStore | None = None,
         telemetry: Telemetry | None = None,
+        metrics: MetricsRegistry | None = None,
         start_workers: bool = True,
     ) -> None:
         self.settings = settings
@@ -58,6 +60,7 @@ class ServiceRuntime:
         self._tools_override = tools
         self._artifacts_override = artifacts
         self._telemetry_override = telemetry
+        self.metrics = metrics or MetricsRegistry()
         self._start_workers = start_workers
 
         self.package: DWPackage | None = None
@@ -229,6 +232,9 @@ class ServiceRuntime:
                 min_size=self.settings.database.pool_min_size,
                 max_size=self.settings.database.pool_max_size,
                 command_timeout=self.settings.database.command_timeout_seconds,
+                schema_name=self.settings.database.schema_name,
+                metrics=self.metrics,
+                telemetry=self.telemetry,
             )
         environment = self.settings.environment.lower()
         if environment not in {"local", "test", "dev", "development"}:

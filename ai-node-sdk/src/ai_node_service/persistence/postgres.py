@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 
@@ -22,14 +23,19 @@ from dw_sdk.execution.models import (
     OutboxRecord,
     OutboxStatus,
 )
+from dw_sdk.observability.telemetry import Telemetry
 from dw_sdk.observability.tracing import TraceEvent
 
-_DDL = """
+from ai_node_service.metrics import MetricsRegistry
+
+_BOOTSTRAP = """
 CREATE TABLE IF NOT EXISTS dw_schema_migrations (
   version integer PRIMARY KEY,
   applied_at timestamptz NOT NULL
 );
+"""
 
+_BASE_SCHEMA = """
 CREATE TABLE IF NOT EXISTS dw_executions (
   execution_id text PRIMARY KEY,
   graph_id text NOT NULL,
@@ -142,15 +148,100 @@ CREATE INDEX IF NOT EXISTS dw_trace_events_execution_idx
   ON dw_trace_events(execution_id, id);
 """
 
+_ADDITIVE_MIGRATIONS = """
+CREATE INDEX IF NOT EXISTS dw_executions_updated_idx ON dw_executions(updated_at);
+CREATE INDEX IF NOT EXISTS dw_event_inbox_received_idx ON dw_event_inbox(received_at);
+CREATE INDEX IF NOT EXISTS dw_outbox_created_idx ON dw_outbox(created_at);
+"""
+
+# Ordered, additive schema migrations. Never edit an already-released entry;
+# append a new tuple instead. Every migration runs once inside the bootstrap
+# advisory lock and is recorded in dw_schema_migrations.
+MIGRATIONS: tuple[tuple[int, str], ...] = (
+    (1, _BASE_SCHEMA),
+    (2, _ADDITIVE_MIGRATIONS),
+)
+SCHEMA_VERSION = MIGRATIONS[-1][0]
+
 
 def _dsn(value: str) -> str:
     return value.replace("postgresql+asyncpg://", "postgresql://")
 
 
-async def _init_connection(connection: asyncpg.Connection) -> None:
-    await connection.set_type_codec(
-        "jsonb", encoder=json.dumps, decoder=json.loads, schema="pg_catalog"
-    )
+_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def _schema_name(value: str) -> str:
+    if not _IDENTIFIER.fullmatch(value):
+        raise ValueError(
+            "database.schema_name must be a simple PostgreSQL identifier "
+            "(letters, digits, underscore; must not start with a digit)"
+        )
+    return value
+
+
+def _quote_identifier(value: str) -> str:
+    return f'"{value}"'
+
+
+def _query_operation(query: str) -> str:
+    tokens = query.lstrip().split(None, 1)
+    return tokens[0].upper() if tokens and tokens[0].isalpha() else "OTHER"
+
+
+def _query_logger(
+    metrics: MetricsRegistry | None, telemetry: Telemetry | None
+):
+    def record(logged: asyncpg.LoggedQuery) -> None:
+        operation = _query_operation(logged.query)
+        status = "error" if logged.exception is not None else "ok"
+        labels = {"db.system": "postgresql", "db.operation": operation, "db.status": status}
+        try:
+            if metrics is not None:
+                metrics.increment("db_queries_total", labels)
+                metrics.observe(
+                    "db_query_duration_seconds",
+                    logged.elapsed,
+                    {"db.operation": operation},
+                )
+            if telemetry is not None:
+                telemetry.increment("db.queries", attributes=labels)
+                telemetry.record_histogram(
+                    "db.query.duration_ms", logged.elapsed * 1000.0, attributes=labels
+                )
+                telemetry.record_completed_span(
+                    "db.query",
+                    logged.elapsed * 1000.0,
+                    {
+                        "db.system": "postgresql",
+                        "db.operation": operation,
+                        "db.status": status,
+                    },
+                    error=logged.exception is not None,
+                )
+        except Exception:  # instrumentation must never break the request
+            pass
+
+    return record
+
+
+def _connection_init(
+    schema_name: str,
+    metrics: MetricsRegistry | None = None,
+    telemetry: Telemetry | None = None,
+):
+    async def init(connection: asyncpg.Connection) -> None:
+        if schema_name != "public":
+            await connection.execute(
+                f"SET search_path TO {_quote_identifier(schema_name)}, public"
+            )
+        await connection.set_type_codec(
+            "jsonb", encoder=json.dumps, decoder=json.loads, schema="pg_catalog"
+        )
+        if metrics is not None or telemetry is not None:
+            connection.add_query_logger(_query_logger(metrics, telemetry))
+
+    return init
 
 
 def _execution(row: asyncpg.Record) -> ExecutionRecord:
@@ -261,9 +352,6 @@ def _outbox(row: asyncpg.Record) -> OutboxRecord:
     )
 
 
-SCHEMA_VERSION = 1
-
-
 class PostgresExecutionStore:
     def __init__(
         self,
@@ -272,6 +360,9 @@ class PostgresExecutionStore:
         min_size: int = 1,
         max_size: int = 10,
         command_timeout: float | None = None,
+        schema_name: str = "public",
+        metrics: MetricsRegistry | None = None,
+        telemetry: Telemetry | None = None,
     ) -> None:
         if not dsn:
             raise ValueError("PostgreSQL DSN is required")
@@ -279,6 +370,9 @@ class PostgresExecutionStore:
         self._min_size = min_size
         self._max_size = max_size
         self._command_timeout = command_timeout
+        self._schema_name = _schema_name(schema_name)
+        self._metrics = metrics
+        self._telemetry = telemetry
         self._pool: asyncpg.Pool | None = None
 
     @property
@@ -288,12 +382,20 @@ class PostgresExecutionStore:
         return self._pool
 
     async def initialize(self) -> None:
+        if self._schema_name != "public":
+            bootstrap = await asyncpg.connect(self._dsn)
+            try:
+                await bootstrap.execute(
+                    f"CREATE SCHEMA IF NOT EXISTS {_quote_identifier(self._schema_name)}"
+                )
+            finally:
+                await bootstrap.close()
         self._pool = await asyncpg.create_pool(
             self._dsn,
             min_size=self._min_size,
             max_size=self._max_size,
             command_timeout=self._command_timeout,
-            init=_init_connection,
+            init=_connection_init(self._schema_name, self._metrics, self._telemetry),
         )
         async with self.pool.acquire() as connection:
             # Multiple service replicas and the Flowable worker may initialize at
@@ -301,13 +403,19 @@ class PostgresExecutionStore:
             # (CREATE TABLE IF NOT EXISTS is not fully concurrency-safe).
             async with connection.transaction():
                 await connection.execute("SELECT pg_advisory_xact_lock($1)", 984321)
-                await connection.execute(_DDL)
-                await connection.execute(
-                    "INSERT INTO dw_schema_migrations(version, applied_at) "
-                    "VALUES ($1, $2) ON CONFLICT (version) DO NOTHING",
-                    SCHEMA_VERSION,
-                    utcnow(),
-                )
+                await connection.execute(_BOOTSTRAP)
+                rows = await connection.fetch("SELECT version FROM dw_schema_migrations")
+                applied = {row["version"] for row in rows}
+                for version, migration in MIGRATIONS:
+                    if version in applied:
+                        continue
+                    await connection.execute(migration)
+                    await connection.execute(
+                        "INSERT INTO dw_schema_migrations(version, applied_at) "
+                        "VALUES ($1, $2) ON CONFLICT (version) DO NOTHING",
+                        version,
+                        utcnow(),
+                    )
 
     async def close(self) -> None:
         if self._pool is not None:

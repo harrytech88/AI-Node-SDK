@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, cast
 
 from dw_sdk.config.schemas import CheckpointSettings
 from dw_sdk.errors.base import checkpoint_error
@@ -31,9 +31,26 @@ async def create_checkpointer(
         if not dsn:
             raise checkpoint_error("PostgreSQL checkpoint DSN is required")
         from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+        from psycopg.rows import dict_row
+        from psycopg_pool import AsyncConnectionPool
 
-        manager = AsyncPostgresSaver.from_conn_string(dsn)
-        saver = await manager.__aenter__()
+        # Use a pool rather than a single connection so a PostgreSQL restart or
+        # transient network failure is healed by psycopg_pool's connection check
+        # instead of permanently breaking LangGraph checkpoint operations.
+        pool = AsyncConnectionPool(
+            conninfo=dsn,
+            min_size=settings.pool_min_size,
+            max_size=settings.pool_max_size,
+            open=False,
+            kwargs={
+                "autocommit": True,
+                "prepare_threshold": 0,
+                "row_factory": dict_row,
+            },
+            check=AsyncConnectionPool.check_connection,
+        )
+        await pool.open(wait=True, timeout=30.0)
+        saver = AsyncPostgresSaver(conn=cast(Any, pool))
         try:
             if settings.setup:
                 # Multiple replicas may run setup concurrently. LangGraph's
@@ -77,6 +94,6 @@ async def create_checkpointer(
                         await lock_connection.close()
             yield saver
         finally:
-            await manager.__aexit__(None, None, None)
+            await pool.close()
         return
     raise checkpoint_error("Unsupported checkpoint backend", backend=backend)

@@ -122,6 +122,29 @@ class Telemetry:
                 logging.getLogger(__name__).debug("telemetry attributes failed", exc_info=True)
             yield span
 
+    def record_completed_span(
+        self,
+        name: str,
+        duration_ms: float,
+        attributes: Mapping[str, Any] | None = None,
+        *,
+        error: bool = False,
+    ) -> None:
+        """Record an already-finished operation as a span (e.g. a query log)."""
+
+        if not self.enabled:
+            return
+        try:
+            span = self._tracer.start_span(name)
+            for key, value in _sanitize_attributes(attributes).items():
+                span.set_attribute(key, value)
+            span.set_attribute("duration_ms", duration_ms)
+            if error:
+                span.set_attribute("error", True)
+            span.end()
+        except Exception:
+            logging.getLogger(__name__).debug("telemetry span record failed", exc_info=True)
+
     def record_histogram(self, name: str, value: float, attributes: Mapping[str, Any] | None = None) -> None:
         if not self.enabled:
             return
