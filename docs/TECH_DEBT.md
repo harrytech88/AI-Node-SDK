@@ -27,7 +27,7 @@ Mục đích của file này là theo dõi các khoản nợ kỹ thuật một 
 - **TD-30 (Partial):** xoá `BoundedExecutor`; còn một số state helper/status chưa dùng.
 - **Bug fix:** `DW_TEST_POSTGRES_DSN` không còn bị ConfigLoader hiểu nhầm thành config key.
 
-Test hiện tại: `143 passed, 14 skipped` mặc định; `157 passed` khi chạy với Postgres DSN.
+Test hiện tại: `144 passed, 18 skipped` mặc định; `162 passed` khi chạy với Postgres DSN.
 
 ## Phase 1 — Implementation progress (2026-12-03)
 
@@ -37,19 +37,19 @@ Test hiện tại: `143 passed, 14 skipped` mặc định; `157 passed` khi ch�
 - **TD-07 (Done):** compatibility fingerprint includes graph IDs, resource content, config hash.
 - **TD-08 (Done):** `runtime.output_replay_mode=ledger` replays final output from the ledger.
 - **TD-02 (Done):** cancellation poller observes DB cancellation across replicas; attempt ID/status fences terminal writes; `NodeContext.call_tool` checks cancellation and uses a stable execution/node/operation idempotency key.
-- **Tests:** `143 passed, 14 skipped` mặc định; `157 passed` với Postgres DSN.
+- **Tests:** `144 passed, 18 skipped` mặc định; `162 passed` với Postgres DSN.
 - **All-in-one:** đã chạy lại; 10 service healthy, Flowable suspend/resume `attempt_count=2`, chat/order-support pass sau khi thêm advisory lock cho LangGraph checkpoint setup.
 
 ## Phase 2 — Implementation progress (2026-12-03)
 
 - **TD-05 (Done):** `runtime.retry_mode` (`fail_fast` mặc định, `restart` opt-in), checkpoint deletion for explicit restart, stable `NodeContext.call_tool` idempotency key.
-- **TD-06 (Partial):** multi-replica claim/resume tests (memory + Postgres), `scripts/chaos_all_in_one.py`; CI chaos/pod-kill automation remains.
+- **TD-06 (Done):** multi-replica claim/resume tests (memory + Postgres), `docker-compose.ha.yml`, `scripts/ha_smoke.py` (concurrent claim, cross-replica resume, pod kill, DB restart) and a push-only CI `ha-smoke` job.
 - **TD-09 (Done):** retention pruning for inbox/outbox/terminal executions, optional Fernet payload encryption, quarantine/backoff state.
-- **TD-16 (Partial):** schema version table, pool size/command timeout settings, retention job; full migration tooling/schema namespace remains.
-- **TD-17 (Partial):** HTTP tracing, W3C `traceparent` extraction, `/metrics`; DB spans/dashboard/alerts remain.
+- **TD-16 (Done):** ordered additive migration runner with `dw_schema_migrations`, configurable pool/timeouts, configurable PostgreSQL schema, and retention indexes/job.
+- **TD-17 (Done):** HTTP + DB query tracing, W3C `traceparent` extraction, `/metrics`, Prometheus alert rules and a Grafana dashboard under `deploy/observability/`.
 - **TD-18 (Done):** previous event secrets accepted for rotation; key-id/secret provider remains future.
 - **TD-28 (Done):** readiness + startup cleanup (Phase 0).
-- **Tests:** `143 passed, 14 skipped` mặc định; `157 passed` với Postgres DSN.
+- **Tests:** `144 passed, 18 skipped` mặc định; `162 passed` với Postgres DSN.
 
 ## Tổng quan
 
@@ -60,7 +60,7 @@ Test hiện tại: `143 passed, 14 skipped` mặc định; `157 passed` khi ch�
 | TD-03 | P0 | Events | Grace window + exponential backoff + quarantine reason đã có | Done |
 | TD-04 | P0 | Persistence | Reconciliation checkpoint thiếu + orphan detection/cleanup an toàn đã có | Done |
 | TD-05 | P0 | Reliability | Retry policy fail-fast/restart + idempotency helper; multi-replica retry test còn mở rộng | Done |
-| TD-06 | P0 | Testing | Multi-replica test + chaos script có; CI chaos/pod-kill thật còn thiếu | Partial |
+| TD-06 | P0 | Testing | Multi-replica HA compose + pod-kill/DB-restart smoke + CI job | Done |
 | TD-07 | P0 | Compatibility | Fingerprint gồm graph ids + resource content + config hash | Done |
 | TD-08 | P0 | Flowable | `output_replay_mode=ledger` + terminal replay đã có; artifact replay còn future | Done |
 | TD-09 | P1 | Persistence | Retention + payload encryption + event quarantine/backoff; outbox dead-letter table còn future | Done |
@@ -70,8 +70,8 @@ Test hiện tại: `143 passed, 14 skipped` mặc định; `157 passed` khi ch�
 | TD-13 | P1 | LLM | Structured output dựa trên prompt + `json_object`, chưa enforce JSON Schema; retry/cancel chưa tối ưu | Open |
 | TD-14 | P1 | Config | Đã đối chiếu package identity và honor MCP/artifact flags; cross-field validators còn thiếu | Partial |
 | TD-15 | P1 | Execution | State machine có định nghĩa nhưng store không enforce; `RESUME_PENDING`/`CLAIMED` gần như không dùng | Open |
-| TD-16 | P1 | Database | Schema version/pool settings/retention job có; full migration framework/schema namespace còn thiếu | Partial |
-| TD-17 | P1 | Observability | HTTP tracing/W3C/metrics endpoint có; DB spans/dashboard/alert còn thiếu | Partial |
+| TD-16 | P1 | Database | Migration runner + schema version + pool/timeout + schema namespace + retention job | Done |
+| TD-17 | P1 | Observability | HTTP/DB tracing + W3C/metrics + alert rules + Grafana dashboard | Done |
 | TD-18 | P1 | Security | Previous-secret rotation có; key-id/secret provider còn future | Done |
 | TD-19 | P1 | API | Invocation là HTTP đồng bộ; chưa có async start + status/webhook cho Graph dài | Open |
 | TD-20 | P1 | Errors | Normalize lỗi còn heuristic; ValueError/TypeError/KeyError bị xếp vào validation | Open |
@@ -208,6 +208,10 @@ Test hiện tại: `143 passed, 14 skipped` mặc định; `157 passed` khi ch�
 ---
 
 ### TD-06 — Thiếu test multi-replica/pod-kill/load/chaos thật
+
+**Đã xử lý:** `docker-compose.ha.yml` + `scripts/ha_smoke.py` kiểm tra concurrent claim,
+cross-replica resume, duplicate event, pod kill và DB restart; CI job `ha-smoke` chạy
+trên push.
 
 **Hiện trạng**
 - Unit/integration tests dùng in-memory store/checkpointer và mock; Postgres test chỉ 1 test, skip mặc định.
@@ -379,6 +383,9 @@ Test hiện tại: `143 passed, 14 skipped` mặc định; `157 passed` khi ch�
 
 ### TD-16 — Database migration/retention/tuning
 
+**Đã xử lý:** migration runner additive có version, `DW_DATABASE__SCHEMA_NAME`,
+pool/timeout cấu hình được, retention indexes/job.
+
 **Hiện trạng**
 - DDL `CREATE TABLE IF NOT EXISTS` chạy mỗi startup, không có version table/migration.
 - Không có index/retention job, archival, partition cho inbox/outbox.
@@ -393,6 +400,9 @@ Test hiện tại: `143 passed, 14 skipped` mặc định; `157 passed` khi ch�
 ---
 
 ### TD-17 — Observability chưa đầy đủ
+
+**Đã xử lý:** HTTP/DB query tracing, W3C propagation, `/metrics`, alert rules và
+Grafana dashboard mẫu.
 
 **Hiện trạng**
 - Có span cho Graph/Node/LLM/MCP/Flowable; chưa instrument FastAPI request, DB/checkpoint operations, event inbox dispatch.
@@ -703,13 +713,13 @@ Các mục sau là quyết định phạm vi MVP, không cần “trả nợ” 
 
 ## Snapshot kiểm chứng hiện tại
 
-- Unit/integration: `143 passed, 14 skipped` mặc định; `157 passed` khi có `DW_TEST_POSTGRES_DSN`.
+- Unit/integration: `144 passed, 18 skipped` mặc định; `162 passed` khi có `DW_TEST_POSTGRES_DSN`.
 - Postgres store integration: pass khi chạy với Postgres thật.
 - Ruff: pass.
 - Mypy (`ai-node-sdk/src`): pass với `--ignore-missing-imports`.
 - Docker Compose: build + service ready với Postgres checkpointer.
 - Flowable 7.1: BPMN demo chạy được `suspend → human task → Flowable-triggered resume`, `attempt_count=2`, cùng `execution_id`.
-- Chưa có: CI tự động, multi-replica chaos test, load test, coverage gate.
+- Còn lại: K8s-specific pod-kill/load tests; CI HA smoke dùng Docker Compose.
 
 ---
 

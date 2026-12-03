@@ -635,6 +635,43 @@ COMPLETED 2
 
 ---
 
+## 14.1 Test 11 — HA multi-replica / pod kill / DB restart
+
+Mục đích: chứng minh hai replica API dùng chung ledger/checkpoint vẫn đúng khi
+tranh chấp, resume chéo replica, pod bị kill và PostgreSQL restart.
+
+Khởi động HA overlay:
+
+```bash
+docker compose -f docker-compose.all.yml -f docker-compose.ha.yml up -d --build
+```
+
+Chạy smoke:
+
+```bash
+uv run python scripts/ha_smoke.py
+```
+
+Kỳ vọng:
+
+```text
+concurrent claim: completed once, attempt_count=1
+cross-replica resume: completed, duplicate event rejected
+pod kill: execution survived and completed on replica A
+db restart: both replicas reconnected, execution completed
+HA smoke: PASS
+```
+
+Các điểm cần kiểm tra:
+
+- replica A `:8000` và replica B `:8010` cùng `readyz` 200;
+- một execution chỉ có `attempt_count=1` khi invoke đồng thời;
+- event gửi qua replica A resume được execution treo ở replica B;
+- kill replica B sau suspend không làm mất execution;
+- stop/start Postgres thì cả hai replica tự reconnect (checkpoint pool).
+
+---
+
 ## 15. Test matrix
 
 | # | Test | Graph / Service | Expected |
@@ -651,6 +688,7 @@ COMPLETED 2
 | 10 | Debugger | `dw-debugger` | AI trace + state + Flowable |
 | 11 | Restart | service restart | suspended execution survives |
 | 12 | Duplicate event | event ingress | duplicate, no second resume |
+| 13 | HA multi-replica | API A/B + Postgres | single claim, cross-replica resume, pod kill, DB restart |
 
 ---
 
@@ -761,5 +799,5 @@ uv run pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-deb
 Kỳ vọng hiện tại:
 
 ```text
-143 passed, 14 skipped
+144 passed, 18 skipped
 ```

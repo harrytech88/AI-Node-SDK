@@ -479,10 +479,19 @@ Debugger calls can use `AI_API_TOKEN` when API auth is enabled.
 - Retry after a partial Graph is fail-fast by default. Explicit restart:
   `DW_RUNTIME__RETRY_MODE=restart` deletes the checkpoint thread and starts the
   Graph from input; use only with idempotent side effects.
-- `GET /metrics` exposes in-process Prometheus-compatible HTTP metrics. W3C
-  `traceparent` is extracted from incoming HTTP requests.
+- `GET /metrics` exposes in-process Prometheus-compatible HTTP and PostgreSQL
+  query metrics. W3C `traceparent` is extracted from incoming HTTP requests.
+  Alert rules and a Grafana dashboard are in `deploy/observability/`.
+- Database migrations are ordered and additive (`dw_schema_migrations`).
+  Set `DW_DATABASE__SCHEMA_NAME` to isolate all service tables in a non-public
+  schema; pool sizes/timeouts are configurable under `DW_DATABASE__*`.
+- LangGraph checkpoints use a reconnecting psycopg pool, so a short PostgreSQL
+  restart does not permanently break readiness.
 - Multi-replica/load/restart/duplicate-event smoke:
   `uv run python scripts/chaos_all_in_one.py --concurrency 12` (stack must be up).
+- Two-replica HA, pod-kill and DB-restart smoke:
+  `docker compose -f docker-compose.all.yml -f docker-compose.ha.yml up -d --build`
+  then `uv run python scripts/ha_smoke.py`. The `ha-smoke` CI job runs this on push.
 
 CLI:
 
@@ -695,7 +704,7 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
 
 ## 9. Verification snapshot
 
-- `143 passed, 14 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
+- `144 passed, 18 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
 - Ruff: pass; mypy: pass.
 - Docker smoke: Postgres checkpointer, mock LLM/MCP/workspace/DB/KB, AI Node Service.
 - E2E verified: document review, HITL, chat resume, email resume, product advisor

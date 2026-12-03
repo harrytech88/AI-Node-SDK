@@ -4,6 +4,7 @@ on:
   push:
     branches: ["**"]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -60,3 +61,44 @@ jobs:
         run: |
           docker compose -f docker-compose.all.yml build \
             ai-node-service mock-llm mock-mcp mock-business-db mock-knowledge mock-workspace dw-debugger
+
+
+  ha-smoke:
+    # Full multi-replica/pod-kill validation is intentionally push-only to keep
+    # pull-request feedback fast. Run it manually with workflow_dispatch.
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install workspace
+        run: uv sync --all-packages --frozen
+      - name: Start HA stack
+        run: |
+          docker compose -f docker-compose.all.yml -f docker-compose.ha.yml up -d --build
+      - name: Wait for both replicas
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/readyz >/dev/null \
+              && curl -fsS http://127.0.0.1:8010/readyz >/dev/null; then
+              exit 0
+            fi
+            sleep 5
+          done
+          docker compose -f docker-compose.all.yml -f docker-compose.ha.yml ps
+          exit 1
+      - name: HA smoke
+        run: uv run python scripts/ha_smoke.py
+      - name: Dump compose logs on failure
+        if: failure()
+        run: |
+          docker compose -f docker-compose.all.yml -f docker-compose.ha.yml ps
+          docker compose -f docker-compose.all.yml -f docker-compose.ha.yml logs --tail=250
+      - name: Stop HA stack
+        if: always()
+        run: |
+          docker compose -f docker-compose.all.yml -f docker-compose.ha.yml down -v

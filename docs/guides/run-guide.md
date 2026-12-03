@@ -430,17 +430,34 @@ Script kiểm tra:
 - suspend → restart `ai-node-service` → event resume,
 - duplicate event không resume lần hai.
 
+HA overlay (2 API replicas + 2 Flowable workers):
+
+```bash
+docker compose -f docker-compose.all.yml -f docker-compose.ha.yml up -d --build
+uv run python scripts/ha_smoke.py
+```
+
+Script HA kiểm tra concurrent claim, resume chéo replica, duplicate event,
+pod kill và PostgreSQL restart. Replica B ở `http://localhost:8010`.
+
 Xem metrics:
 
 ```bash
 curl -s http://localhost:8000/metrics
 ```
 
+Alert rules/dashboard mẫu:
+
+```text
+deploy/observability/prometheus-rules.yml
+deploy/observability/grafana-dashboard.json
+```
+
 ## 4. Test và evaluation
 
 ```bash
 uv run pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests -q
-uv run ruff check ai-node-sdk example mockup-services scripts
+uv run ruff check ai-node-sdk example mockup-services scripts tools
 uv run mypy ai-node-sdk/src --ignore-missing-imports
 
 # Postgres integration test
