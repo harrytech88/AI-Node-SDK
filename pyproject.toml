@@ -20,10 +20,10 @@ dev = [
 ]
 
 [tool.uv.workspace]
-members = ["ai-node-sdk", "example", "mockup-services", "tools/dw-debugger"]
+members = ["ai-node-sdk", "example", "mockup-services", "tools/dw-debugger", "tools/create-dw"]
 
 [tool.coverage.run]
-source = ["dw_sdk", "ai_node_service", "dw_debugger"]
+source = ["dw_sdk", "ai_node_service", "dw_debugger", "create_dw"]
 branch = true
 
 [tool.coverage.report]
@@ -31,7 +31,7 @@ show_missing = true
 skip_covered = true
 
 [tool.pytest.ini_options]
-testpaths = ["ai-node-sdk/tests", "example/tests", "mockup-services/tests", "tools/dw-debugger/tests"]
+testpaths = ["ai-node-sdk/tests", "example/tests", "mockup-services/tests", "tools/dw-debugger/tests", "tools/create-dw/tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 filterwarnings = [

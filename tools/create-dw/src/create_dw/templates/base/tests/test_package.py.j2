@@ -1,0 +1,9 @@
+from {{ package_name }}.main import create_package
+
+
+def test_package_is_valid() -> None:
+    package = create_package()
+    package.validate()
+    assert package.api_version == "dw-sdk/v1"
+    assert package.requires_sdk == "{{ sdk_range }}"
+    assert package.package_id == "{{ dw_id }}"

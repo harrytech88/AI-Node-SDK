@@ -1,0 +1,49 @@
+# Local development stack. Replace registry.example with your platform registry.
+services:
+  ai-node-service:
+    image: registry.example/dw/dw-ai-node-service:1.0.0
+    ports:
+      - "8000:8000"
+    environment:
+      DW_CONFIG_FILE: /app/dw.yaml
+      DW_SERVICE__PACKAGE: {{ package_name }}.main:create_package
+      DW_DATABASE__DSN: postgresql://dw:dw@postgres:5432/dw
+      DW_CHECKPOINT__BACKEND: postgres
+      DW_CHECKPOINT__DSN: postgresql://dw:dw@postgres:5432/dw
+      DW_EVENTS__SECRET: ${DW_EVENT_SECRET:-demo-event-secret}
+      DW_LLM__BASE_URL: http://mock-llm:8001/v1
+      DW_MCP__BASE_URL: http://mock-mcp:8002
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mock-llm:
+        condition: service_healthy
+      mock-mcp:
+        condition: service_healthy
+    volumes:
+      - ./{{ package_name }}:/app/{{ package_name }}:ro
+      - ./dw.yaml:/app/dw.yaml:ro
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: dw
+      POSTGRES_PASSWORD: dw
+      POSTGRES_DB: dw
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dw -d dw"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mock-llm:
+    image: registry.example/dw/dw-mock-llm:1.0.0
+    ports:
+      - "8001:8001"
+
+  mock-mcp:
+    image: registry.example/dw/dw-mock-mcp:1.0.0
+    ports:
+      - "8002:8002"

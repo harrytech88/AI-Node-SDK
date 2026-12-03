@@ -1,0 +1,21 @@
+from __future__ import annotations
+
+from typing import Any, TypedDict
+
+from dw_sdk.integrations.langgraph import as_langgraph_node
+from langgraph.graph import END, START, StateGraph
+
+from {{ package_name }}.nodes.hello import HelloNode
+
+
+class HelloState(TypedDict, total=False):
+    name: str
+    message: str
+
+
+def build_hello(services: Any, checkpointer: Any):
+    graph = StateGraph(HelloState)
+    graph.add_node("hello", as_langgraph_node(HelloNode()))
+    graph.add_edge(START, "hello")
+    graph.add_edge("hello", END)
+    return graph.compile(checkpointer=checkpointer)

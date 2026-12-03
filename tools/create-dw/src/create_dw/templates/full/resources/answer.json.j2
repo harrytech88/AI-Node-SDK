@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "required": ["answer", "citations", "artifact_uri"],
+  "properties": {
+    "answer": {"type": "string"},
+    "citations": {"type": "array", "items": {"type": "string"}},
+    "artifact_uri": {"type": ["string", "null"]}
+  }
+}

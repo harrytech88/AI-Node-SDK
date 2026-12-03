@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "{{ project_name }}"
+version = "0.1.0"
+description = "Digital Worker package"
+requires-python = ">=3.11"
+dependencies = ["dw-sdk{{ sdk_range }}"]
+
+[dependency-groups]
+dev = [
+{% if 'tests' in components %}  "pytest>=8", "pytest-asyncio>=0.24",
+{% endif %}{% if 'lint' in components %}  "ruff>=0.6", "mypy>=1.11", "types-PyYAML>=6.0",
+{% endif %}]
+
+{% if 'lint' in components %}[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501", "B008", "UP042"]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+{% endif %}
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["{{ package_name }}"]

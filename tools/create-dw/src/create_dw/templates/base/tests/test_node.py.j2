@@ -1,0 +1,11 @@
+from {{ package_name }}.nodes.hello import HelloInput, HelloNode
+
+
+class DummyContext:
+    def check_active(self) -> None:
+        return None
+
+
+async def test_hello_node() -> None:
+    result = await HelloNode().execute(HelloInput(name="Ada"), DummyContext())
+    assert result.message == "Hello Ada"

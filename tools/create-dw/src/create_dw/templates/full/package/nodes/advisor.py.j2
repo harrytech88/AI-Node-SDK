@@ -1,0 +1,68 @@
+from __future__ import annotations
+
+import json
+
+from dw_sdk import BaseNode, NodeContext
+from pydantic import BaseModel, Field
+
+
+class AdvisorAnswer(BaseModel):
+    answer: str
+    citations: list[str] = Field(default_factory=list)
+
+
+class AdvisorInput(BaseModel):
+    question: str
+
+
+class AdvisorOutput(BaseModel):
+    answer: str
+    citations: list[str] = Field(default_factory=list)
+    artifact_uri: str | None = None
+
+
+class AdvisorNode(BaseNode[AdvisorInput, AdvisorOutput]):
+    node_id = "advisor"
+    input_schema = AdvisorInput
+    output_schema = AdvisorOutput
+
+    async def execute(
+        self, input: AdvisorInput, context: NodeContext
+    ) -> AdvisorOutput:
+        context.check_active()
+        structured = await context.llm.generate_structured(
+            [
+                {
+                    "role": "system",
+                    "content": context.resources.get_text(
+                        "{{ dw_id }}", "prompts/system", "1.0"
+                    ),
+                },
+                {"role": "user", "content": input.question},
+            ],
+            AdvisorAnswer,
+            timeout=context.deadline.remaining(),
+        )
+        tool = await context.call_tool(
+            "catalog.search",
+            {"query": input.question},
+            operation="catalog-search",
+        )
+        payload = json.dumps(
+            {
+                "answer": structured.value.answer,
+                "citations": structured.value.citations,
+                "tool": tool.content,
+            },
+            ensure_ascii=False,
+        ).encode("utf-8")
+        artifact = await context.artifacts.write(
+            payload,
+            filename="advisor-result.json",
+            content_type="application/json",
+        )
+        return AdvisorOutput(
+            answer=structured.value.answer,
+            citations=structured.value.citations,
+            artifact_uri=artifact.uri,
+        )

@@ -1,0 +1,8 @@
+FROM registry.example/dw/dw-ai-node-service:1.0.0
+
+COPY {{ package_name }} /app/{{ package_name }}
+COPY dw.yaml /app/dw.yaml
+
+CMD ["ai-node-service", "serve", \
+     "--config", "/app/dw.yaml", \
+     "--package", "{{ package_name }}.main:create_package"]

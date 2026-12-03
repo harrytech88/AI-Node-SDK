@@ -1,0 +1,27 @@
+from __future__ import annotations
+
+from dw_sdk import BaseNode, NodeContext
+from pydantic import BaseModel
+
+
+class FollowupInput(BaseModel):
+    name: str
+    message: str = "Please reply"
+
+
+class FollowupOutput(BaseModel):
+    name: str
+    reply: str = ""
+    replied: bool = False
+
+
+class FollowupNode(BaseNode[FollowupInput, FollowupOutput]):
+    node_id = "followup"
+    input_schema = FollowupInput
+    output_schema = FollowupOutput
+
+    async def execute(
+        self, input: FollowupInput, context: NodeContext
+    ) -> FollowupOutput:
+        context.check_active()
+        return FollowupOutput(name=input.name, replied=bool(input.message))

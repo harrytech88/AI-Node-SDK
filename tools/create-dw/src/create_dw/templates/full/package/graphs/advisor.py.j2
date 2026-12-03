@@ -1,0 +1,23 @@
+from __future__ import annotations
+
+from typing import Any, TypedDict
+
+from dw_sdk.integrations.langgraph import as_langgraph_node
+from langgraph.graph import END, START, StateGraph
+
+from {{ package_name }}.nodes.advisor import AdvisorNode
+
+
+class AdvisorState(TypedDict, total=False):
+    question: str
+    answer: str
+    citations: list[str]
+    artifact_uri: str
+
+
+def build_advisor(services: Any, checkpointer: Any):
+    graph = StateGraph(AdvisorState)
+    graph.add_node("advisor", as_langgraph_node(AdvisorNode()))
+    graph.add_edge(START, "advisor")
+    graph.add_edge("advisor", END)
+    return graph.compile(checkpointer=checkpointer)

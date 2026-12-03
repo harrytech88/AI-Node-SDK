@@ -40,7 +40,7 @@ jobs:
       - name: Lint
         run: uv run ruff check ai-node-sdk example mockup-services scripts tools
       - name: Type check
-        run: uv run mypy ai-node-sdk/src --ignore-missing-imports
+        run: uv run mypy ai-node-sdk/src tools/create-dw/src --ignore-missing-imports
       - name: Generated docs are current
         run: |
           uv run python scripts/generate_api_reference.py --check
@@ -49,8 +49,8 @@ jobs:
         run: uv run pytest example/tests/test_sdk_compatibility.py -q
       - name: Unit / integration tests
         run: |
-          uv run pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests \
-            --cov=dw_sdk --cov=ai_node_service --cov=dw_debugger \
+          uv run pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests tools/create-dw/tests \
+            --cov=dw_sdk --cov=ai_node_service --cov=dw_debugger --cov=create_dw \
             --cov-report=term-missing --cov-report=xml --cov-fail-under=65
       - name: Upload coverage
         uses: actions/upload-artifact@v4

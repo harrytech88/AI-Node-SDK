@@ -1,0 +1,48 @@
+from __future__ import annotations
+
+from typing import Any, TypedDict
+
+from dw_sdk.execution.scope import scope_from_config
+from dw_sdk.integrations.langgraph import SuspensionRequest, suspend, unwrap_resume
+from langchain_core.runnables import RunnableConfig
+from langgraph.graph import END, START, StateGraph
+from pydantic import BaseModel
+
+
+class ApprovalInput(BaseModel):
+    request_id: str
+    reason: str = "Waiting for approval"
+
+
+class ApprovalOutput(BaseModel):
+    request_id: str
+    decision: str = "approved"
+
+
+class ApprovalState(TypedDict, total=False):
+    request_id: str
+    reason: str
+    decision: str
+
+
+def build_approval(services: Any, checkpointer: Any):
+    async def wait_for_decision(
+        state: ApprovalState, config: RunnableConfig
+    ) -> dict[str, Any]:
+        scope = scope_from_config(config)
+        context = scope.context_for("wait-for-decision")
+        resumed = suspend(
+            SuspensionRequest(
+                correlation_id=context.scoped_correlation_id(state["request_id"]),
+                event_type="human.decision",
+                reason=state.get("reason", "Waiting for approval"),
+            )
+        )
+        payload = unwrap_resume(resumed)
+        return {"decision": str(payload.get("decision") or "approved")}
+
+    graph = StateGraph(ApprovalState)
+    graph.add_node("wait_for_decision", wait_for_decision)
+    graph.add_edge(START, "wait_for_decision")
+    graph.add_edge("wait_for_decision", END)
+    return graph.compile(checkpointer=checkpointer)

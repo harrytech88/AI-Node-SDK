@@ -1,0 +1,63 @@
+from __future__ import annotations
+
+from typing import Any, TypedDict
+
+from dw_sdk.execution.scope import scope_from_config
+from dw_sdk.integrations.langgraph import (
+    SuspensionRequest,
+    as_langgraph_node,
+    suspend,
+    unwrap_resume,
+)
+from langchain_core.runnables import RunnableConfig
+from langgraph.graph import END, START, StateGraph
+from pydantic import BaseModel
+
+from {{ package_name }}.nodes.followup import FollowupNode
+
+
+class FollowupInput(BaseModel):
+    name: str
+    message: str = "Please reply"
+
+
+class FollowupOutput(BaseModel):
+    name: str
+    reply: str = ""
+    replied: bool = False
+
+
+class FollowupState(TypedDict, total=False):
+    name: str
+    message: str
+    reply: str
+    replied: bool
+
+
+def build_followup(services: Any, checkpointer: Any):
+    async def start(state: FollowupState, config: RunnableConfig) -> dict[str, Any]:
+        return await as_langgraph_node(FollowupNode())(state, config)
+
+    async def wait_for_reply(
+        state: FollowupState, config: RunnableConfig
+    ) -> dict[str, Any]:
+        scope = scope_from_config(config)
+        context = scope.context_for("wait-for-reply")
+        resumed = suspend(
+            SuspensionRequest(
+                correlation_id=context.scoped_correlation_id(state["name"]),
+                event_type="teams.message.received",
+                reason="Waiting for a reply",
+            )
+        )
+        payload = unwrap_resume(resumed)
+        reply = str(payload.get("text") or payload.get("reply") or "")
+        return {"reply": reply, "replied": bool(reply)}
+
+    graph = StateGraph(FollowupState)
+    graph.add_node("start", start)
+    graph.add_node("wait_for_reply", wait_for_reply)
+    graph.add_edge(START, "start")
+    graph.add_edge("start", "wait_for_reply")
+    graph.add_edge("wait_for_reply", END)
+    return graph.compile(checkpointer=checkpointer)

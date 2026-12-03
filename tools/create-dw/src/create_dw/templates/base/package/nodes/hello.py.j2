@@ -1,0 +1,22 @@
+from __future__ import annotations
+
+from dw_sdk import BaseNode, NodeContext
+from pydantic import BaseModel
+
+
+class HelloInput(BaseModel):
+    name: str
+
+
+class HelloOutput(BaseModel):
+    message: str
+
+
+class HelloNode(BaseNode[HelloInput, HelloOutput]):
+    node_id = "hello"
+    input_schema = HelloInput
+    output_schema = HelloOutput
+
+    async def execute(self, input: HelloInput, context: NodeContext) -> HelloOutput:
+        context.check_active()
+        return HelloOutput(message=f"Hello {input.name}")

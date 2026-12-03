@@ -1,0 +1,6 @@
+from {{ package_name }}.main import create_package
+
+
+def test_event_graph_is_registered() -> None:
+    package = create_package()
+    assert "followup" in package.graphs

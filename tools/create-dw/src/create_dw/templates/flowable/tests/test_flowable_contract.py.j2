@@ -1,0 +1,6 @@
+from {{ package_name }}.main import create_package
+
+
+def test_flowable_graph_is_registered() -> None:
+    package = create_package()
+    assert "approval" in package.graphs

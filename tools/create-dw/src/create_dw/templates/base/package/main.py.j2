@@ -1,0 +1,84 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from dw_sdk import (
+{% if template == 'full' %}    ArtifactRef,
+{% endif %}    DWPackage,
+    GraphSpec,
+    PackageResourceResolver,
+{% if template == 'full' %}    ResourceRef,
+{% endif %}    ResumeMode,
+)
+
+{% if template == 'full' %}from {{ package_name }}.graphs.advisor import build_advisor
+{% endif %}{% if template in ['flowable', 'full'] %}from {{ package_name }}.graphs.approval import ApprovalInput, ApprovalOutput, build_approval
+{% endif %}{% if template in ['event', 'full'] %}from {{ package_name }}.graphs.followup import FollowupInput, FollowupOutput, build_followup
+{% endif %}from {{ package_name }}.graphs.hello import build_hello
+{% if template == 'full' %}from {{ package_name }}.nodes.advisor import AdvisorInput, AdvisorOutput
+{% endif %}from {{ package_name }}.nodes.hello import HelloInput, HelloOutput
+
+
+def create_package() -> DWPackage:
+    root = Path(__file__).parent
+    resolver = PackageResourceResolver(root / "resources")
+    resolver.load_all()
+    graphs = {
+        "hello": GraphSpec(
+            graph_id="hello",
+            builder=build_hello,
+            input_model=HelloInput,
+            output_model=HelloOutput,
+            description="Minimal hello graph",
+            allowed_resume_modes=frozenset(
+                {ResumeMode.EVENT, ResumeMode.FLOWABLE}
+            ),
+        ),
+    }
+{% if template in ['event', 'full'] %}
+    graphs["followup"] = GraphSpec(
+        graph_id="followup",
+        builder=build_followup,
+        input_model=FollowupInput,
+        output_model=FollowupOutput,
+        description="Event/HITL follow-up graph",
+        allowed_resume_modes=frozenset(
+            {ResumeMode.EVENT, ResumeMode.FLOWABLE}
+        ),
+    )
+{% endif %}
+{% if template in ['flowable', 'full'] %}
+    graphs["approval"] = GraphSpec(
+        graph_id="approval",
+        builder=build_approval,
+        input_model=ApprovalInput,
+        output_model=ApprovalOutput,
+        description="Flowable-compatible approval graph",
+        allowed_resume_modes=frozenset({ResumeMode.FLOWABLE}),
+    )
+{% endif %}
+{% if template == 'full' %}
+    graphs["advisor"] = GraphSpec(
+        graph_id="advisor",
+        builder=build_advisor,
+        input_model=AdvisorInput,
+        output_model=AdvisorOutput,
+        description="LLM + MCP + artifact advisor graph",
+        allowed_resume_modes=frozenset({ResumeMode.EVENT, ResumeMode.FLOWABLE}),
+        output_schema_resource=ResourceRef("{{ dw_id }}", "schemas/answer", "1.0"),
+        artifact_extractor=lambda output: [
+            ArtifactRef(uri=output["artifact_uri"])
+        ]
+        if output.get("artifact_uri")
+        else [],
+    )
+{% endif %}
+    return DWPackage(
+        package_id="{{ dw_id }}",
+        version="0.1.0",
+        api_version="dw-sdk/v1",
+        requires_sdk="{{ sdk_range }}",
+        graphs=graphs,
+        resources=resolver,
+        description="{{ project_name }} Digital Worker",
+    )

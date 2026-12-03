@@ -1,0 +1,8 @@
+from {{ package_name }}.main import create_package
+
+
+def test_advisor_graph_has_schema_and_artifact_extractor() -> None:
+    package = create_package()
+    spec = package.graphs["advisor"]
+    assert spec.output_schema_resource is not None
+    assert spec.output_schema_resource.resource_id == "schemas/answer"

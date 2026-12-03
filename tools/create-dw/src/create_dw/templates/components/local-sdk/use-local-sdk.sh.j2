@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SDK_PATH="$(cat .dw-local-sdk)"
+if [ ! -d .venv ]; then
+  uv venv
+fi
+uv pip install --python .venv/bin/python --editable "$SDK_PATH"
+uv pip install --python .venv/bin/python --editable . --no-deps

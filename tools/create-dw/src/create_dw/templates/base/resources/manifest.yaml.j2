@@ -1,0 +1,13 @@
+apiVersion: dw-sdk/v1
+kind: Capability
+metadata:
+  id: {{ dw_id }}
+  description: {{ project_name }} Digital Worker
+resources:
+{% for resource in resources %}
+  {{ resource.id }}:
+    path: {{ resource.path }}
+    version: "{{ resource.version }}"
+    sha256: {{ resource.sha256 }}
+    media_type: {{ resource.media_type }}
+{% endfor %}

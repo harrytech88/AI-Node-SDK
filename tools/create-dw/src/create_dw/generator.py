@@ -1,0 +1,235 @@
+"""Project generation for create-dw."""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import shutil
+import subprocess
+import tempfile
+from dataclasses import dataclass, field
+from importlib.resources import files
+from pathlib import Path
+
+from jinja2 import Environment, FileSystemLoader, StrictUndefined
+
+from create_dw.validation import DEFAULT_COMPONENTS
+
+TEMPLATE_ROOT = Path(str(files("create_dw") / "templates"))
+ENV = Environment(
+    loader=FileSystemLoader(str(TEMPLATE_ROOT)),
+    undefined=StrictUndefined,
+    keep_trailing_newline=True,
+    autoescape=False,
+)
+
+
+@dataclass(frozen=True)
+class GenerateOptions:
+    target: Path
+    project_name: str
+    package_name: str
+    dw_id: str
+    template: str = "minimal"
+    components: frozenset[str] = DEFAULT_COMPONENTS
+    sdk_range: str = ">=1.0,<2.0"
+    readme_language: str = "en"
+    sdk_path: Path | None = None
+    force: bool = False
+    dry_run: bool = False
+    install: bool = True
+    git: bool = True
+    extra: dict[str, str] = field(default_factory=dict)
+
+
+def _render(template: str, context: dict) -> str:
+    return ENV.get_template(template).render(**context)
+
+
+class ProjectGenerator:
+    def __init__(self, options: GenerateOptions) -> None:
+        self.options = options
+        self.context = {
+            "project_name": options.project_name,
+            "package_name": options.package_name,
+            "dw_id": options.dw_id,
+            "template": options.template,
+            "components": options.components,
+            "sdk_range": options.sdk_range,
+            "readme_language": options.readme_language,
+            "sdk_path": str(options.sdk_path) if options.sdk_path else None,
+            **options.extra,
+        }
+
+    def render_files(self) -> dict[str, str]:
+        opt = self.options
+        package = opt.package_name
+        files_map: dict[str, str] = {}
+
+        def add(template: str, destination: str) -> None:
+            files_map[destination] = _render(template, self.context)
+
+        add("base/pyproject.toml.j2", "pyproject.toml")
+        add("base/dw.yaml.j2", "dw.yaml")
+        add("base/README.md.j2", "README.md")
+        add("base/gitignore.j2", ".gitignore")
+        add("base/package/__init__.py.j2", f"{package}/__init__.py")
+        add("base/package/main.py.j2", f"{package}/main.py")
+        add("base/package/nodes/hello.py.j2", f"{package}/nodes/hello.py")
+        add("base/package/graphs/hello.py.j2", f"{package}/graphs/hello.py")
+
+        resources = [
+            {
+                "id": "prompts/system",
+                "path": "prompts/system.md",
+                "version": "1.0",
+                "media_type": "text/markdown",
+                "content": _render("base/resources/system.md.j2", self.context),
+            }
+        ]
+        if opt.template == "full":
+            resources.append(
+                {
+                    "id": "schemas/answer",
+                    "path": "schemas/answer.json",
+                    "version": "1.0",
+                    "media_type": "application/schema+json",
+                    "content": _render(
+                        "full/resources/answer.json.j2", self.context
+                    ),
+                }
+            )
+        for resource in resources:
+            digest = hashlib.sha256(resource["content"].encode("utf-8")).hexdigest()
+            resource["sha256"] = digest
+            files_map[
+                f"{package}/resources/{opt.dw_id}/{resource['path']}"
+            ] = resource["content"]
+        files_map[f"{package}/resources/{opt.dw_id}/manifest.yaml"] = _render(
+            "base/resources/manifest.yaml.j2",
+            {**self.context, "resources": resources},
+        )
+
+        if opt.template in {"event", "full"}:
+            add("event/package/nodes/followup.py.j2", f"{package}/nodes/followup.py")
+            add("event/package/graphs/followup.py.j2", f"{package}/graphs/followup.py")
+        if opt.template in {"flowable", "full"}:
+            add("flowable/package/graphs/approval.py.j2", f"{package}/graphs/approval.py")
+        if opt.template == "full":
+            add("full/package/nodes/advisor.py.j2", f"{package}/nodes/advisor.py")
+            add("full/package/graphs/advisor.py.j2", f"{package}/graphs/advisor.py")
+
+        if "tests" in opt.components:
+            add("base/tests/test_package.py.j2", "tests/test_package.py")
+            add("base/tests/test_node.py.j2", "tests/test_node.py")
+            if opt.template in {"event", "full"}:
+                add("event/tests/test_event_contract.py.j2", "tests/test_event_contract.py")
+            if opt.template in {"flowable", "full"}:
+                add(
+                    "flowable/tests/test_flowable_contract.py.j2",
+                    "tests/test_flowable_contract.py",
+                )
+            if opt.template == "full":
+                add("full/tests/test_advisor_contract.py.j2", "tests/test_advisor_contract.py")
+
+        if "docker" in opt.components:
+            add("components/docker/Dockerfile.j2", "Dockerfile")
+            add("components/docker/dockerignore.j2", ".dockerignore")
+        if "compose" in opt.components:
+            add("components/compose/docker-compose.dev.yml.j2", "docker-compose.dev.yml")
+        if "ci" in opt.components:
+            add("components/ci/github-ci.yml.j2", ".github/workflows/ci.yml")
+        if "precommit" in opt.components:
+            add("components/precommit/pre-commit-config.yaml.j2", ".pre-commit-config.yaml")
+        if "vscode" in opt.components:
+            add("components/vscode/settings.json.j2", ".vscode/settings.json")
+            add("components/vscode/extensions.json.j2", ".vscode/extensions.json")
+        if "devcontainer" in opt.components:
+            add(
+                "components/devcontainer/devcontainer.json.j2",
+                ".devcontainer/devcontainer.json",
+            )
+        if opt.sdk_path is not None:
+            files_map[".dw-local-sdk"] = f"{opt.sdk_path.resolve()}\n"
+            files_map["scripts/use-local-sdk.sh"] = _render(
+                "components/local-sdk/use-local-sdk.sh.j2", self.context
+            )
+        return files_map
+
+    def write(self) -> list[Path]:
+        opt = self.options
+        files_map = self.render_files()
+        if opt.dry_run:
+            return [opt.target / path for path in sorted(files_map)]
+
+        target = opt.target
+        if target.exists() and not target.is_dir():
+            raise FileExistsError(f"target is not a directory: {target}")
+        if target.exists() and any(target.iterdir()) and not opt.force:
+            raise FileExistsError(
+                f"target directory is not empty: {target}; use --force to overwrite"
+            )
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary = Path(tempfile.mkdtemp(prefix=".create-dw-", dir=target.parent))
+        try:
+            for relative, content in files_map.items():
+                destination = temporary / relative
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.write_text(content, encoding="utf-8")
+                if destination.suffix == ".sh":
+                    destination.chmod(0o755)
+            if target.exists():
+                shutil.rmtree(target)
+            os.replace(temporary, target)
+        except Exception:
+            shutil.rmtree(temporary, ignore_errors=True)
+            raise
+        return [target / path for path in sorted(files_map)]
+
+    def post_actions(self) -> list[str]:
+        opt = self.options
+        messages: list[str] = []
+        if opt.dry_run:
+            return messages
+        if "git" in opt.components and opt.git and shutil.which("git"):
+            subprocess.run(["git", "init"], cwd=opt.target, check=False, capture_output=True)
+            messages.append("initialized git repository")
+        if "install" in opt.components and opt.install and shutil.which("uv"):
+            if opt.sdk_path is not None:
+                result = subprocess.run(
+                    ["bash", "scripts/use-local-sdk.sh"],
+                    cwd=opt.target,
+                    capture_output=True,
+                    text=True,
+                )
+                if result.returncode != 0:
+                    raise RuntimeError(
+                        f"local SDK setup failed: {result.stderr.strip() or result.stdout.strip()}"
+                    )
+                messages.append("installed local SDK into .venv")
+            else:
+                for command in (["uv", "lock"], ["uv", "sync"]):
+                    result = subprocess.run(
+                        command, cwd=opt.target, capture_output=True, text=True
+                    )
+                    if result.returncode != 0:
+                        raise RuntimeError(
+                            f"{' '.join(command)} failed: {result.stderr.strip() or result.stdout.strip()}"
+                        )
+                messages.append("installed dependencies with uv")
+        return messages
+
+    def tree(self, paths: list[Path]) -> str:
+        root = self.options.target
+        lines: list[str] = [f"{root.name}/"]
+        for path in sorted(paths, key=lambda item: item.as_posix()):
+            relative = path.relative_to(root)
+            lines.append(f"  {relative.as_posix()}")
+        return "\n".join(lines)
+
+
+def generate(options: GenerateOptions) -> tuple[list[Path], list[str]]:
+    generator = ProjectGenerator(options)
+    paths = generator.write()
+    messages = generator.post_actions()
+    return paths, messages
