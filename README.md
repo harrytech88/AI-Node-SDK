@@ -25,7 +25,9 @@ Flowable owns business orchestration. LangGraph owns Graph state, interrupts and
 checkpoints. The SDK/service never implements a second workflow or Graph engine.
 
 > **Contributing:** see [`CONTRIBUTING.md`](CONTRIBUTING.md). API docs are generated
-> in [`docs/api/`](docs/api/); license terms are in [`LICENSE`](LICENSE).
+> in [`docs/api/`](docs/api/); release steps are in [`docs/RELEASE.md`](docs/RELEASE.md);
+> changes are tracked in [`CHANGELOG.md`](CHANGELOG.md); license terms are in
+> [`LICENSE`](LICENSE).
 >
 > **Run guide:** step-by-step Docker/local commands, all scenario commands and
 > troubleshooting live in [`docs/guides/run-guide.md`](docs/guides/run-guide.md).
@@ -538,6 +540,8 @@ outbox with timeout and bounded retries. Delivery is at-least-once; use
   `NodeHooks` (before/after/error) through `GraphServices.node_hooks`.
 - The mock knowledge base uses deterministic hash-vector + lexical hybrid
   retrieval; it is still a demo, not a production embedding database.
+- Current release: `0.2.0`. SBOM and Trivy SARIF scans run in the supply-chain
+  workflow; see `docs/RELEASE.md` for the release checklist.
 - `ai-node-service eval-compare --baseline old.json --candidate new.json` fails
   on regressions and reports pass-rate deltas.
 - `GET /metrics` exposes in-process Prometheus-compatible HTTP and PostgreSQL
@@ -784,7 +788,7 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
 
 ## 9. Verification snapshot
 
-- `178 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
+- `180 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
 - Ruff: pass; mypy: pass.
 - Docker smoke: Postgres checkpointer, mock LLM/MCP/workspace/DB/KB, AI Node Service.
 - E2E verified: document review, HITL, chat resume, email resume, product advisor

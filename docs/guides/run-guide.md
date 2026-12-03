@@ -499,12 +499,20 @@ uv run ai-node-service eval \
   --graph failure-demo \
   --dataset example/tests/datasets/failure_demo.jsonl > baseline.json
 
+# Per-node golden dataset
+uv run ai-node-service eval-node \
+  --node-target sample_dw.nodes.failure:FailureNode \
+  --dataset /tmp/node_cases.jsonl \
+  --config example/dw.yaml
+
 # Regression comparison (exit 1 on regression)
 uv run ai-node-service eval-compare \
   --baseline baseline.json \
   --candidate candidate.json \
   --max-regressions 0
 ```
+
+Quy trình release: xem `docs/RELEASE.md`.
 
 `AIJudge` dùng cho offline hoặc explicit Graph node:
 
