@@ -10,6 +10,7 @@ import typer
 from dw_sdk.artifacts.store import create_artifact_store
 from dw_sdk.config.schemas import ConfigError
 from dw_sdk.errors.base import safe_error_info
+from dw_sdk.evaluation.regression import compare_reports, load_report
 from dw_sdk.evaluation.runner import load_dataset, run_graph_cases
 from dw_sdk.execution.memory import MemoryExecutionStore
 from dw_sdk.execution.scope import GraphServices
@@ -196,6 +197,26 @@ def eval_command(
         info = safe_error_info(exc)
         typer.echo(json.dumps(info.model_dump(mode="json"), indent=2), err=True)
         raise typer.Exit(code=1) from exc
+
+
+@app.command("eval-compare")
+def eval_compare_command(
+    baseline: Path = typer.Option(..., exists=True, dir_okay=False, help="Baseline report JSON"),
+    candidate: Path = typer.Option(..., exists=True, dir_okay=False, help="Candidate report JSON"),
+    max_regressions: int = typer.Option(0, min=0, help="Allowed number of regressed cases"),
+    output: Path | None = typer.Option(None, help="Optional comparison JSON output path"),
+) -> None:
+    """Compare two offline evaluation reports and fail on regressions."""
+
+    comparison = compare_reports(
+        load_report(baseline), load_report(candidate), max_regressions=max_regressions
+    )
+    rendered = comparison.to_json()
+    if output is not None:
+        output.write_text(rendered, encoding="utf-8")
+    typer.echo(rendered)
+    if not comparison.passed:
+        raise typer.Exit(code=1)
 
 
 if __name__ == "__main__":

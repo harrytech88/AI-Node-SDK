@@ -5,6 +5,7 @@ import json
 from dw_sdk.config.schemas import EvaluationSettings
 from dw_sdk.contracts.envelopes import ExecutionMetadata, GraphResult, ResultStatus
 from dw_sdk.evaluation.judge import AIJudge
+from dw_sdk.evaluation.regression import compare_reports
 from dw_sdk.evaluation.runner import (
     EvaluationEmitter,
     EvaluationPublisher,
@@ -115,3 +116,31 @@ async def test_ai_judge_scores_structured_subject(engine_factory):
     assert verdict.score == 8
     assert verdict.passed is True
     assert verdict.rationale == "Fits the need."
+
+
+def test_evaluation_regression_comparison_detects_regressions():
+    from dw_sdk.evaluation.runner import CaseResult, EvaluationReport
+
+    baseline = EvaluationReport(
+        total=2,
+        passed=2,
+        failed=0,
+        results=[
+            CaseResult(case_id="stable", passed=True),
+            CaseResult(case_id="changed", passed=True),
+        ],
+    )
+    candidate = EvaluationReport(
+        total=2,
+        passed=1,
+        failed=1,
+        results=[
+            CaseResult(case_id="stable", passed=True),
+            CaseResult(case_id="changed", passed=False, error="EXECUTION_ERROR"),
+        ],
+    )
+    comparison = compare_reports(baseline, candidate)
+    assert comparison.regressions == ["changed"]
+    assert comparison.pass_rate_delta == -0.5
+    assert comparison.passed is False
+    assert compare_reports(baseline, candidate, max_regressions=1).passed is True

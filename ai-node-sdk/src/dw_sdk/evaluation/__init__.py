@@ -1,4 +1,10 @@
 from dw_sdk.evaluation.judge import AIJudge, JudgeVerdict
+from dw_sdk.evaluation.regression import (
+    CaseDelta,
+    EvaluationComparison,
+    compare_reports,
+    load_report,
+)
 from dw_sdk.evaluation.runner import (
     CaseResult,
     EvaluationCase,
@@ -12,13 +18,17 @@ from dw_sdk.evaluation.runner import (
 
 __all__ = [
     "AIJudge",
+    "CaseDelta",
     "CaseResult",
     "EvaluationCase",
+    "EvaluationComparison",
     "EvaluationEmitter",
     "EvaluationPublisher",
     "EvaluationReport",
     "JudgeVerdict",
+    "compare_reports",
     "load_dataset",
+    "load_report",
     "run_graph_cases",
     "run_node_case",
 ]
