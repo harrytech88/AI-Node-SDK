@@ -118,12 +118,50 @@ async def test_event_before_suspension_commit_is_not_lost(engine_factory):
 async def test_unknown_correlation_quarantined_after_attempts(engine_factory):
     def one_attempt(settings):
         settings.runtime.event_max_attempts = 1
+        settings.runtime.event_grace_seconds = 0
 
     harness = await engine_factory(settings_mutator=one_attempt)
     ingress = make_ingress(harness)
     outcome = await ingress.handle(event_body(correlation_id="unknown"), None)
     assert outcome.outcome == "quarantined"
     assert outcome.reason == "unknown_correlation"
+
+
+async def test_unknown_correlation_retries_with_backoff_before_quarantine(engine_factory):
+    def retry_policy(settings):
+        settings.runtime.event_max_attempts = 3
+        settings.runtime.event_grace_seconds = 300
+        settings.runtime.event_retry_backoff_seconds = 5
+
+    harness = await engine_factory(settings_mutator=retry_policy)
+    ingress = make_ingress(harness)
+    outcome = await ingress.handle(event_body(correlation_id="not-yet"), None)
+    assert outcome.outcome == "accepted"
+    assert outcome.reason == "retry_scheduled"
+    stored = await harness.store.get_inbox_event("event-1")
+    assert stored.status == InboxStatus.FAILED
+    assert stored.next_attempt_at is not None
+    assert stored.next_attempt_at > stored.last_attempt_at
+    # Not due yet, so the recovery scan must not process it.
+    assert await ingress.process_pending() == 0
+
+
+async def test_unknown_correlation_quarantines_after_grace(engine_factory):
+    def retry_policy(settings):
+        settings.runtime.event_max_attempts = 2
+        settings.runtime.event_grace_seconds = 0
+        settings.runtime.event_retry_backoff_seconds = 0
+
+    harness = await engine_factory(settings_mutator=retry_policy)
+    ingress = make_ingress(harness)
+    first = await ingress.handle(event_body(correlation_id="still-unknown"), None)
+    assert first.outcome == "accepted"
+    assert first.reason == "retry_scheduled"
+    second = await ingress.process_pending()
+    assert second == 1
+    stored = await harness.store.get_inbox_event("event-1")
+    assert stored.status == InboxStatus.QUARANTINED
+    assert stored.quarantine_reason == "UNKNOWN_CORRELATION"
 
 
 async def test_unauthorized_event_is_not_persisted(engine_factory):

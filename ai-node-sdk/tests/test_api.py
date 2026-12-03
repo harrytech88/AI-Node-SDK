@@ -13,6 +13,7 @@ from dw_sdk.llm.service import LLMService
 from dw_sdk.observability.telemetry import Telemetry
 from dw_sdk.testing.fakes import FakeToolInvoker, ScriptedLLMProvider
 from langgraph.checkpoint.memory import InMemorySaver
+from pydantic import SecretStr
 
 EXAMPLE = Path(__file__).parents[2] / "example"
 LOW_RISK_ANALYSIS = {
@@ -206,3 +207,49 @@ async def test_debug_endpoints_are_disabled_by_default(api_client):
     client, _ = api_client
     response = await client.get("/v1/debug/executions/anything/trace")
     assert response.status_code == 404
+
+
+async def test_api_token_auth_and_scope_enforcement(api_client):
+    client, runtime = api_client
+    runtime.settings.api.auth_mode = "token"
+    runtime.settings.api.token = SecretStr("api-secret")
+    runtime.settings.api.scopes = ["read"]
+
+    missing = await client.get("/v1/executions")
+    assert missing.status_code == 401
+
+    forbidden = await client.post(
+        "/v1/invocations",
+        headers={"x-api-token": "api-secret"},
+        json={"graph_id": "failure-demo", "input": {"mode": "success"}},
+    )
+    assert forbidden.status_code == 403
+    assert "invoke" in forbidden.json()["detail"]
+
+    allowed = await client.get(
+        "/v1/executions", headers={"x-api-token": "api-secret"}
+    )
+    assert allowed.status_code == 200
+    wrong = await client.get(
+        "/v1/executions", headers={"x-api-token": "wrong"}
+    )
+    assert wrong.status_code == 401
+
+
+async def test_api_body_limit_and_rate_limit(api_client):
+    client, runtime = api_client
+    runtime.settings.api.auth_mode = "none"
+    runtime.settings.api.max_body_bytes = 64
+    too_large = await client.post(
+        "/v1/invocations",
+        content=b'{"graph_id":"' + b"x" * 200 + b'","input":{}}',
+        headers={"content-type": "application/json"},
+    )
+    assert too_large.status_code == 413
+
+    runtime.settings.api.max_body_bytes = 1024 * 1024
+    runtime.settings.api.rate_limit_per_minute = 1
+    first = await client.get("/v1/executions")
+    second = await client.get("/v1/executions")
+    assert first.status_code == 200
+    assert second.status_code == 429

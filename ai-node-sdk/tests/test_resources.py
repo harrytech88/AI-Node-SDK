@@ -101,3 +101,24 @@ resources: {}
     )
     with pytest.raises(TechnicalError):
         PackageResourceResolver(tmp_path / "resources").load_all()
+
+
+def test_resource_fingerprint_tracks_content_and_overrides(resolver):
+    baseline = resolver.fingerprint()
+    same = PackageResourceResolver(EXAMPLE_RESOURCES)
+    same.load_all()
+    assert same.fingerprint() == baseline
+
+    overridden = resolver.with_overrides(
+        {"document-review/prompts/system": "Different prompt content"}
+    )
+    assert overridden.fingerprint() != baseline
+
+
+def test_package_compatibility_changes_with_resources(sample_package):
+    baseline = sample_package.compute_compatibility_id()
+    overridden = sample_package.resources.with_overrides(
+        {"document-review/prompts/system": "Different prompt content"}
+    )
+    sample_package.resources = overridden
+    assert sample_package.compute_compatibility_id() != baseline

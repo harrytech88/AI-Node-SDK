@@ -88,7 +88,7 @@ async def test_postgres_atomic_claim_suspend_and_dedupe(store):
     assert await store.accept_event(event) is True
     assert await store.accept_event(event) is False
     await store.mark_event(event.event_id, InboxStatus.DISPATCHED)
-    assert await store.pending_events() == []
+    assert all(item.event_id != event.event_id for item in await store.pending_events())
 
     async def resume(index: int):
         return await store.claim_attempt(

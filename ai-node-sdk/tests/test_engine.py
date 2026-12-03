@@ -2,11 +2,16 @@ from __future__ import annotations
 
 import asyncio
 import json
+from typing import TypedDict
 
 import pytest
 from dw_sdk.contracts.envelopes import GraphInvocation, ResultStatus
 from dw_sdk.errors.base import TechnicalError
 from dw_sdk.execution.models import ExecutionStatus
+from dw_sdk.integrations.langgraph import as_langgraph_node
+from dw_sdk.node.base import FunctionNode
+from dw_sdk.package import GraphSpec
+from langgraph.graph import END, START, StateGraph
 
 
 async def test_document_review_completes_with_artifact(engine_factory):
@@ -393,3 +398,61 @@ async def test_disabled_trace_does_not_persist_events(engine_factory):
         GraphInvocation(graph_id="failure-demo", input={"mode": "success"})
     )
     assert await harness.store.list_trace_events("exec-any") == []
+
+
+async def test_terminal_output_replay_mode(engine_factory):
+    def replay(settings):
+        settings.runtime.persist_final_output = False
+        settings.runtime.output_replay_mode = "ledger"
+
+    harness = await engine_factory(settings_mutator=replay)
+    invocation = GraphInvocation(
+        graph_id="failure-demo",
+        execution_id="exec-replay-1",
+        input={"mode": "success"},
+    )
+    first = await harness.engine.invoke(invocation)
+    assert first.output == {"ok": True, "mode": "success"}
+    second = await harness.engine.invoke(invocation)
+    assert second.status == ResultStatus.COMPLETED
+    assert second.metadata["replayed_terminal_state"] is True
+    assert second.output == {"ok": True, "mode": "success"}
+
+
+class _SlowState(TypedDict, total=False):
+    done: bool
+
+
+async def test_distributed_cancel_is_observed_by_attempt(engine_factory):
+    def fast_poll(settings):
+        settings.runtime.cancel_poll_seconds = 0.05
+
+    harness = await engine_factory(settings_mutator=fast_poll)
+
+    async def slow(state, context):
+        await asyncio.sleep(0.5)
+        return {"done": True}
+
+    node = FunctionNode(slow, node_id="slow")
+
+    def build_slow(services, checkpointer):
+        graph = StateGraph(_SlowState)
+        graph.add_node("slow", as_langgraph_node(node))
+        graph.add_edge(START, "slow")
+        graph.add_edge("slow", END)
+        return graph.compile(checkpointer=checkpointer)
+
+    spec = GraphSpec(graph_id="slow-graph", builder=build_slow)
+    harness.engine._specs["slow-graph"] = spec
+    harness.engine._graphs["slow-graph"] = build_slow(harness.services, harness.saver)
+
+    invocation = GraphInvocation(
+        graph_id="slow-graph", execution_id="exec-cancel-active", input={}
+    )
+    task = asyncio.create_task(harness.engine.invoke(invocation))
+    await asyncio.sleep(0.15)
+    # Cancel through the store only, simulating another replica's API call.
+    assert await harness.store.cancel_execution("exec-cancel-active", reason="operator") is True
+    result = await task
+    assert result.status == ResultStatus.CANCELLED, result.error
+    assert (await harness.store.get_execution("exec-cancel-active")).status.value == "CANCELLED"

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from dw_sdk.contracts.envelopes import InboundEvent, utcnow
 from dw_sdk.errors.base import concurrency_error
@@ -166,14 +166,17 @@ class MemoryExecutionStore:
                 return False
             if attempt.status != AttemptStatus.RUNNING:
                 return attempt.status == attempt_status
+            if (
+                execution.status != ExecutionStatus.RUNNING
+                or execution.current_attempt_id != attempt_id
+            ):
+                return False
             now = utcnow()
             attempt.status = attempt_status
             attempt.finished_at = now
             attempt.error_code = error_code
             attempt.error_retryable = error_retryable
             attempt.lease_until = None
-            if execution.current_attempt_id != attempt_id:
-                return False
             execution.status = execution_status
             execution.error_code = error_code
             execution.error_retryable = error_retryable
@@ -295,7 +298,9 @@ class MemoryExecutionStore:
         async with self._lock:
             if event.event_id in self._inbox:
                 return False
-            self._inbox[event.event_id] = InboxEventRecord.from_event(event)
+            record = InboxEventRecord.from_event(event)
+            record.next_attempt_at = utcnow()
+            self._inbox[event.event_id] = record
             return True
 
     async def get_inbox_event(self, event_id: str) -> InboxEventRecord | None:
@@ -307,11 +312,17 @@ class MemoryExecutionStore:
         self, *, limit: int = 50, max_attempts: int = 5
     ) -> list[InboxEventRecord]:
         async with self._lock:
+            now = utcnow()
             records = [
                 record.model_copy(deep=True)
                 for record in self._inbox.values()
-                if record.status == InboxStatus.RECEIVED
-                or (record.status == InboxStatus.FAILED and record.attempts < max_attempts)
+                if (
+                    (
+                        record.status == InboxStatus.RECEIVED
+                        or (record.status == InboxStatus.FAILED and record.attempts < max_attempts)
+                    )
+                    and (record.next_attempt_at is None or record.next_attempt_at <= now)
+                )
             ]
         return sorted(records, key=lambda item: item.received_at)[:limit]
 
@@ -322,21 +333,34 @@ class MemoryExecutionStore:
         *,
         error: str | None = None,
         increment_attempt: bool = False,
+        retry_after_seconds: float | None = None,
+        quarantine_reason: str | None = None,
     ) -> None:
         async with self._lock:
             record = self._inbox.get(event_id)
             if record is None:
                 return
+            now = utcnow()
             record.status = status
             record.last_error = error
+            record.last_attempt_at = now
+            record.quarantine_reason = quarantine_reason
             if increment_attempt:
                 record.attempts += 1
+            if retry_after_seconds is not None:
+                record.next_attempt_at = now + timedelta(seconds=max(0.0, retry_after_seconds))
+            elif status in {
+                InboxStatus.DISPATCHED,
+                InboxStatus.DUPLICATE,
+                InboxStatus.QUARANTINED,
+            }:
+                record.next_attempt_at = None
             if status in {
                 InboxStatus.DISPATCHED,
                 InboxStatus.DUPLICATE,
                 InboxStatus.QUARANTINED,
             }:
-                record.processed_at = utcnow()
+                record.processed_at = now
 
     async def expire_due(self, now: datetime | None = None) -> int:
         async with self._lock:
@@ -433,6 +457,42 @@ class MemoryExecutionStore:
                 and (attempt_id is None or event.attempt_id == attempt_id)
             ]
         return events[-limit:]
+
+    async def fail_execution(
+        self,
+        execution_id: str,
+        *,
+        error_code: str,
+        error_retryable: bool = False,
+        reason: str | None = None,
+    ) -> bool:
+        async with self._lock:
+            execution = self._executions.get(execution_id)
+            if execution is None or execution.status.terminal:
+                return False
+            now = utcnow()
+            execution.status = ExecutionStatus.FAILED
+            execution.error_code = error_code
+            execution.error_retryable = error_retryable
+            execution.updated_at = now
+            execution.lease_until = None
+            execution.claimed_by = None
+            if execution.current_attempt_id:
+                attempt = self._attempts.get(execution.current_attempt_id)
+                if attempt and attempt.status == AttemptStatus.RUNNING:
+                    attempt.status = AttemptStatus.TECHNICAL_ERROR
+                    attempt.finished_at = now
+                    attempt.error_code = error_code
+                    attempt.error_retryable = error_retryable
+                    attempt.lease_until = None
+            for correlation in self._correlations:
+                if (
+                    correlation.execution_id == execution_id
+                    and correlation.status == CorrelationStatus.WAITING
+                ):
+                    correlation.status = CorrelationStatus.CANCELLED
+                    correlation.updated_at = now
+            return True
 
     async def append_outbox(self, topic: str, payload: dict) -> None:
         async with self._lock:

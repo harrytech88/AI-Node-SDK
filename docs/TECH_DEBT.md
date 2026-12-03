@@ -27,20 +27,31 @@ Mục đích của file này là theo dõi các khoản nợ kỹ thuật một 
 - **TD-30 (Partial):** xoá `BoundedExecutor`; còn một số state helper/status chưa dùng.
 - **Bug fix:** `DW_TEST_POSTGRES_DSN` không còn bị ConfigLoader hiểu nhầm thành config key.
 
-Test hiện tại: `116 passed, 9 skipped` mặc định; `125 passed` khi chạy với Postgres DSN.
+Test hiện tại: `129 passed, 11 skipped` mặc định; `140 passed` khi chạy với Postgres DSN.
+
+## Phase 1 — Implementation progress (2026-12-03)
+
+- **TD-01 (Done):** API token auth, scopes (`invoke/resume/cancel/read`), body size limit, in-process rate limit; debugger supports `AI_API_TOKEN`.
+- **TD-03 (Done):** event `next_attempt_at`, grace window, exponential backoff, quarantine reason.
+- **TD-04 (Partial):** recovery worker detects waiting executions with missing checkpoints and fails them safely; orphan checkpoint scan/cleanup remains.
+- **TD-07 (Done):** compatibility fingerprint includes graph IDs, resource content, config hash.
+- **TD-08 (Done):** `runtime.output_replay_mode=ledger` replays final output from the ledger.
+- **TD-02 (Partial):** cancellation poller observes DB cancellation across replicas; attempt ID/status fences terminal writes. Side-effect fencing remains TD-05.
+- **Tests:** `129 passed, 11 skipped` mặc định; `140 passed` với Postgres DSN.
+- **All-in-one:** đã chạy lại; 10 service healthy, Flowable suspend/resume `attempt_count=2`, chat/order-support pass sau khi thêm advisory lock cho LangGraph checkpoint setup.
 
 ## Tổng quan
 
 | ID | Priority | Area | Tech debt | Status |
 |---|---|---|---|---|
-| TD-01 | P0 | Security | API invoke/resume chưa có authentication/authorization, rate limit, body size limit | Open |
-| TD-02 | P0 | Runtime | Cancel chỉ có hiệu lực trong process; chưa có distributed cancellation/fencing | Open |
-| TD-03 | P0 | Events | Event retry/quarantine không có backoff; có thể quarantine trước khi suspension commit | Open |
-| TD-04 | P0 | Persistence | Chưa có reconciliation giữa LangGraph checkpoint và execution ledger | Open |
+| TD-01 | P0 | Security | Service token auth + scopes + body/rate limit đã có; OAuth2/mTLS còn ở gateway | Done |
+| TD-02 | P0 | Runtime | Cancel polling + attempt fencing đã có; side-effect fencing vẫn thuộc TD-05 | Partial |
+| TD-03 | P0 | Events | Grace window + exponential backoff + quarantine reason đã có | Done |
+| TD-04 | P0 | Persistence | Reconciliation checkpoint thiếu đã có; orphan checkpoint scan còn thiếu | Partial |
 | TD-05 | P0 | Reliability | Chưa chứng minh an toàn khi retry sau khi Graph đã chạy một phần | Open |
 | TD-06 | P0 | Testing | Chưa có multi-replica, pod-kill, event burst, load/chaos test thật | Open |
-| TD-07 | P0 | Compatibility | Compatibility fingerprint quá yếu (chỉ package version + graph ids) | Open |
-| TD-08 | P0 | Flowable | Terminal replay/ambiguous ACK có thể mất output nếu `persist_final_output=false` | Open |
+| TD-07 | P0 | Compatibility | Fingerprint gồm graph ids + resource content + config hash | Done |
+| TD-08 | P0 | Flowable | `output_replay_mode=ledger` + terminal replay đã có; artifact replay còn future | Done |
 | TD-09 | P1 | Persistence | Inbox/outbox chưa có retention, backoff, dead-letter, mã hoá payload | Open |
 | TD-10 | P1 | Flowable | Chưa có ma trận test protocol; chưa unlock job khi shutdown/drain timeout | Open |
 | TD-11 | P1 | Artifacts | Chỉ có local file store; thiếu S3/HTTP adapter và authorization service | Open |
@@ -681,7 +692,7 @@ Các mục sau là quyết định phạm vi MVP, không cần “trả nợ” 
 
 ## Snapshot kiểm chứng hiện tại
 
-- Unit/integration: `116 passed, 9 skipped` mặc định; `125 passed` khi có `DW_TEST_POSTGRES_DSN`.
+- Unit/integration: `129 passed, 11 skipped` mặc định; `140 passed` khi có `DW_TEST_POSTGRES_DSN`.
 - Postgres store integration: pass khi chạy với Postgres thật.
 - Ruff: pass.
 - Mypy (`ai-node-sdk/src`): pass với `--ignore-missing-imports`.

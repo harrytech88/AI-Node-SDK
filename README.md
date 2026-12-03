@@ -434,6 +434,39 @@ Event signature: HMAC-SHA256 of the raw body, header `x-dw-signature` with eithe
 `sha256=<hex>` or bare hex. Configure `DW_EVENTS__SECRET`. Insecure mode exists
 only for local development (`DW_EVENTS__INSECURE_DEV_MODE=true`).
 
+### API authentication and limits
+
+API auth is disabled by default for local development. Enable service-token auth:
+
+```yaml
+api:
+  auth_mode: token
+  token: ${DW_API_TOKEN}
+  scopes: [invoke, resume, cancel, read]
+  max_body_bytes: 1048576
+  rate_limit_per_minute: 60
+```
+
+Requests use `x-api-token`. Scopes are enforced per action:
+`invoke`, `resume`, `cancel`, `read`. `POST /v1/events` continues to use HMAC and
+does not use the API token. For production, put OAuth2/mTLS at the platform
+gateway and forward a service token to the service.
+
+Debugger calls can use `AI_API_TOKEN` when API auth is enabled.
+
+### Event retry and replay
+
+- Events use `next_attempt_at`, exponential backoff, a grace window and a
+  quarantine reason. Configure:
+  `DW_RUNTIME__EVENT_GRACE_SECONDS`,
+  `DW_RUNTIME__EVENT_RETRY_BACKOFF_SECONDS`,
+  `DW_RUNTIME__EVENT_RETRY_BACKOFF_MAX_SECONDS`.
+- Set `DW_RUNTIME__OUTPUT_REPLAY_MODE=ledger` to retain final output for safe
+  terminal replay after an ambiguous Flowable ACK. This is business data; use
+  only where retention policy permits.
+- Recovery reconciliation fails waiting executions whose checkpoint is missing
+  (`CHECKPOINT_MISSING`); orphan checkpoint cleanup remains a future task.
+
 CLI:
 
 ```bash
@@ -645,7 +678,7 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
 
 ## 9. Verification snapshot
 
-- `116 passed, 9 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
+- `129 passed, 11 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
 - Ruff: pass; mypy: pass.
 - Docker smoke: Postgres checkpointer, mock LLM/MCP/workspace/DB/KB, AI Node Service.
 - E2E verified: document review, HITL, chat resume, email resume, product advisor

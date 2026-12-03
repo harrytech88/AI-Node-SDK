@@ -15,6 +15,7 @@ runtime:
   lease_seconds: 60
   heartbeat_seconds: 15
   persist_final_output: true
+  output_replay_mode: ledger
   recovery_interval_seconds: 2
   event_max_attempts: 5
 
@@ -102,3 +103,8 @@ debug:
   capture_io: false
   max_events: 2000
   max_payload_chars: 20000
+
+api:
+  auth_mode: none
+  max_body_bytes: 1048576
+  rate_limit_per_minute: 0

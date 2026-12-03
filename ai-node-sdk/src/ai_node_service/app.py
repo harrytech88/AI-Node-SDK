@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError as PydanticValidationError
 
 from ai_node_service.runtime.service import ServiceRuntime
+from ai_node_service.security import APIAuthenticator, RateLimiter
 from ai_node_service.settings import AppSettings, load_app_settings
 
 logger = logging.getLogger(__name__)
@@ -77,6 +78,37 @@ def create_app(
         openapi_url="/openapi.json" if settings.service.expose_docs else None,
     )
     app.state.runtime = runtime
+    authenticator = APIAuthenticator(runtime.settings.api)
+    rate_limiter = RateLimiter(runtime.settings.api)
+
+    def authorize(request: Request, scope: str) -> None:
+        authenticator.check(request, scope)
+
+    @app.middleware("http")
+    async def _limits(request: Request, call_next):
+        path = request.url.path
+        if path in {"/healthz", "/readyz"}:
+            return await call_next(request)
+        content_length = request.headers.get("content-length")
+        if content_length and content_length.isdigit():
+            if int(content_length) > runtime.settings.api.max_body_bytes:
+                return JSONResponse(
+                    status_code=413,
+                    content={"detail": "request_body_too_large"},
+                )
+        body = await request.body()
+        if len(body) > runtime.settings.api.max_body_bytes:
+            return JSONResponse(
+                status_code=413,
+                content={"detail": "request_body_too_large"},
+            )
+        if not await rate_limiter.allow(rate_limiter.key_for(request)):
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "rate_limit_exceeded"},
+                headers={"retry-after": str(int(runtime.settings.api.rate_limit_window_seconds))},
+            )
+        return await call_next(request)
 
     @app.exception_handler(TechnicalError)
     async def _technical(_: Request, exc: TechnicalError):
@@ -195,6 +227,7 @@ def create_app(
 
     @app.post("/v1/invocations")
     async def invoke(invocation: GraphInvocation, request: Request):
+        authorize(request, "invoke")
         metadata = dict(invocation.metadata)
         traceparent = request.headers.get("traceparent")
         if traceparent:
@@ -205,7 +238,8 @@ def create_app(
         return result.model_dump(mode="json")
 
     @app.post("/v1/invocations/{execution_id}/resume")
-    async def resume(execution_id: str, body: ResumeRequest):
+    async def resume(execution_id: str, body: ResumeRequest, request: Request):
+        authorize(request, "resume")
         payload = body.resume_payload()
         result = await runtime.engine.resume(  # type: ignore[union-attr]
             execution_id,
@@ -232,21 +266,25 @@ def create_app(
 
     @app.get("/v1/executions")
     async def list_executions(
+        request: Request,
         status: ExecutionStatus | None = None,
         limit: int = Query(default=100, ge=1, le=500),
     ):
+        authorize(request, "read")
         records = await runtime.store.list_executions(status=status, limit=limit)  # type: ignore[union-attr]
         return {"executions": [item.model_dump(mode="json") for item in records]}
 
     @app.get("/v1/executions/{execution_id}")
-    async def get_execution(execution_id: str):
+    async def get_execution(execution_id: str, request: Request):
+        authorize(request, "read")
         record = await runtime.store.get_execution(execution_id)  # type: ignore[union-attr]
         if record is None:
             return JSONResponse(status_code=404, content={"detail": "execution_not_found"})
         return record.model_dump(mode="json")
 
     @app.post("/v1/executions/{execution_id}/cancel")
-    async def cancel_execution(execution_id: str):
+    async def cancel_execution(execution_id: str, request: Request):
+        authorize(request, "cancel")
         cancelled = await runtime.engine.cancel(execution_id)  # type: ignore[union-attr]
         return {"execution_id": execution_id, "cancelled": cancelled}
 

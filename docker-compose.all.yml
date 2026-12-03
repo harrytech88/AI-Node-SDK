@@ -151,6 +151,8 @@ services:
       DW_DEBUG__ENABLED: "true"
       DW_DEBUG__CAPTURE_IO: "true"
       DW_DEBUG__API_TOKEN: ${DW_DEBUG_API_TOKEN:-debug-token}
+      DW_API__AUTH_MODE: ${DW_API_AUTH_MODE:-none}
+      DW_API__TOKEN: ${DW_API_TOKEN:-}
     ports:
       - "${AI_NODE_PORT:-8000}:8000"
     depends_on:
@@ -261,6 +263,7 @@ services:
       dockerfile: Dockerfile
     environment:
       AI_NODE_URL: http://ai-node-service:8000
+      AI_API_TOKEN: ${DW_API_TOKEN:-}
       AI_DEBUG_TOKEN: ${DW_DEBUG_API_TOKEN:-debug-token}
       FLOWABLE_URL: http://flowable:8080/flowable-rest/service
       FLOWABLE_USERNAME: ${FLOWABLE_USERNAME:-rest-admin}

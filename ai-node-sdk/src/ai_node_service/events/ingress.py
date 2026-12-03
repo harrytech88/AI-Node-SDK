@@ -112,12 +112,75 @@ class EventIngress:
             return EventOutcome(outcome="rejected", event_id=event.event_id, reason="inbox_write_failed")
         return await self.process_event_record(record)
 
+    def _backoff_seconds(self, attempts: int) -> float:
+        base = self._settings.runtime.event_retry_backoff_seconds
+        cap = self._settings.runtime.event_retry_backoff_max_seconds
+        if base <= 0:
+            return 0.0
+        return min(cap, base * (2 ** max(0, attempts - 1)))
+
+    async def _retry_or_quarantine(
+        self,
+        record: InboxEventRecord,
+        *,
+        code: str,
+        reason: str,
+        execution_id: str | None = None,
+    ) -> EventOutcome:
+        attempts = record.attempts + 1
+        now = datetime.now(UTC)
+        received = record.received_at
+        if received.tzinfo is None:
+            received = received.replace(tzinfo=UTC)
+        age = (now - received).total_seconds()
+        grace = self._settings.runtime.event_grace_seconds
+        if attempts >= self._settings.runtime.event_max_attempts and age >= grace:
+            await self._store.mark_event(
+                record.event_id,
+                InboxStatus.QUARANTINED,
+                error=code,
+                increment_attempt=True,
+                quarantine_reason=code,
+            )
+            self._telemetry.increment(
+                "events.quarantined", attributes={"reason": code}
+            )
+            return EventOutcome(
+                outcome="quarantined",
+                event_id=record.event_id,
+                execution_id=execution_id,
+                reason=code.lower(),
+            )
+        delay = self._backoff_seconds(attempts)
+        await self._store.mark_event(
+            record.event_id,
+            InboxStatus.FAILED,
+            error=code,
+            increment_attempt=True,
+            retry_after_seconds=delay,
+        )
+        self._telemetry.increment("events.retry_scheduled", attributes={"reason": code})
+        return EventOutcome(
+            outcome="accepted",
+            event_id=record.event_id,
+            execution_id=execution_id,
+            reason="retry_scheduled",
+            details={"retry_after_seconds": delay},
+        )
+
     async def process_event_record(self, record: InboxEventRecord) -> EventOutcome:
         try:
             correlation = await self._store.get_correlation(record.correlation_id, record.event_type)
         except TechnicalError as exc:
+            if exc.retryable:
+                return await self._retry_or_quarantine(
+                    record, code=exc.code, reason=exc.code
+                )
             await self._store.mark_event(
-                record.event_id, InboxStatus.QUARANTINED, error=exc.code
+                record.event_id,
+                InboxStatus.QUARANTINED,
+                error=exc.code,
+                quarantine_reason=exc.code,
             )
             return EventOutcome(
                 outcome="quarantined",
@@ -126,26 +189,10 @@ class EventIngress:
                 details=exc.details,
             )
         if correlation is None:
-            attempts = record.attempts + 1
-            if attempts >= self._settings.runtime.event_max_attempts:
-                await self._store.mark_event(
-                    record.event_id,
-                    InboxStatus.QUARANTINED,
-                    error="UNKNOWN_CORRELATION",
-                    increment_attempt=True,
-                )
-                self._telemetry.increment("events.quarantined", attributes={"reason": "unknown_correlation"})
-                return EventOutcome(
-                    outcome="quarantined", event_id=record.event_id, reason="unknown_correlation"
-                )
-            await self._store.mark_event(
-                record.event_id,
-                InboxStatus.FAILED,
-                error="UNKNOWN_CORRELATION",
-                increment_attempt=True,
-            )
-            return EventOutcome(
-                outcome="accepted", event_id=record.event_id, reason="correlation_not_committed_yet"
+            return await self._retry_or_quarantine(
+                record,
+                code="UNKNOWN_CORRELATION",
+                reason="correlation_not_committed_yet",
             )
         if correlation.status == CorrelationStatus.CONSUMED:
             await self._store.mark_event(record.event_id, InboxStatus.DUPLICATE)
@@ -173,17 +220,11 @@ class EventIngress:
                 outcome="quarantined", event_id=record.event_id, reason="execution_missing"
             )
         if execution.status == ExecutionStatus.RUNNING:
-            await self._store.mark_event(
-                record.event_id,
-                InboxStatus.FAILED,
-                error="EXECUTION_RUNNING",
-                increment_attempt=True,
-            )
-            return EventOutcome(
-                outcome="accepted",
-                event_id=record.event_id,
-                execution_id=execution.execution_id,
+            return await self._retry_or_quarantine(
+                record,
+                code="EXECUTION_RUNNING",
                 reason="execution_currently_running",
+                execution_id=execution.execution_id,
             )
         if execution.status in {
             ExecutionStatus.EXPIRED,
@@ -228,17 +269,11 @@ class EventIngress:
                     reason="resume_already_claimed",
                 )
             if exc.retryable:
-                await self._store.mark_event(
-                    record.event_id,
-                    InboxStatus.FAILED,
-                    error=exc.code,
-                    increment_attempt=True,
-                )
-                return EventOutcome(
-                    outcome="accepted",
-                    event_id=record.event_id,
-                    execution_id=execution.execution_id,
+                return await self._retry_or_quarantine(
+                    record,
+                    code=exc.code,
                     reason="resume_retry_scheduled",
+                    execution_id=execution.execution_id,
                 )
             await self._store.mark_event(record.event_id, InboxStatus.QUARANTINED, error=exc.code)
             return EventOutcome(
@@ -250,17 +285,11 @@ class EventIngress:
         except Exception as exc:
             error = normalize_exception(exc, operation="event.resume")
             if error.retryable:
-                await self._store.mark_event(
-                    record.event_id,
-                    InboxStatus.FAILED,
-                    error=error.code,
-                    increment_attempt=True,
-                )
-                return EventOutcome(
-                    outcome="accepted",
-                    event_id=record.event_id,
-                    execution_id=execution.execution_id,
+                return await self._retry_or_quarantine(
+                    record,
+                    code=error.code,
                     reason="resume_retry_scheduled",
+                    execution_id=execution.execution_id,
                 )
             await self._store.mark_event(record.event_id, InboxStatus.QUARANTINED, error=error.code)
             return EventOutcome(

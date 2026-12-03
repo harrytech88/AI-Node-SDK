@@ -761,5 +761,5 @@ uv run pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-deb
 Kỳ vọng hiện tại:
 
 ```text
-116 passed, 9 skipped
+129 passed, 11 skipped
 ```

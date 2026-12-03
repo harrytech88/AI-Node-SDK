@@ -95,10 +95,16 @@ CREATE TABLE IF NOT EXISTS dw_event_inbox (
   status text NOT NULL,
   attempts integer NOT NULL DEFAULT 0,
   last_error text,
+  quarantine_reason text,
+  next_attempt_at timestamptz,
+  last_attempt_at timestamptz,
   received_at timestamptz NOT NULL,
   processed_at timestamptz
 );
-CREATE INDEX IF NOT EXISTS dw_event_inbox_status_idx ON dw_event_inbox(status, received_at);
+ALTER TABLE dw_event_inbox ADD COLUMN IF NOT EXISTS quarantine_reason text;
+ALTER TABLE dw_event_inbox ADD COLUMN IF NOT EXISTS next_attempt_at timestamptz;
+ALTER TABLE dw_event_inbox ADD COLUMN IF NOT EXISTS last_attempt_at timestamptz;
+CREATE INDEX IF NOT EXISTS dw_event_inbox_status_idx ON dw_event_inbox(status, next_attempt_at, received_at);
 
 CREATE TABLE IF NOT EXISTS dw_outbox (
   id bigserial PRIMARY KEY,
@@ -211,6 +217,9 @@ def _inbox(row: asyncpg.Record) -> InboxEventRecord:
         status=InboxStatus(row["status"]),
         attempts=row["attempts"],
         last_error=row["last_error"],
+        quarantine_reason=row["quarantine_reason"],
+        next_attempt_at=row["next_attempt_at"],
+        last_attempt_at=row["last_attempt_at"],
         received_at=row["received_at"],
         processed_at=row["processed_at"],
     )
@@ -477,6 +486,10 @@ class PostgresExecutionStore:
         now = utcnow()
         async with self.pool.acquire() as connection:
             async with connection.transaction():
+                execution_row = await connection.fetchrow(
+                    "SELECT * FROM dw_executions WHERE execution_id=$1 FOR UPDATE",
+                    execution_id,
+                )
                 attempt_row = await connection.fetchrow(
                     "SELECT * FROM dw_attempts WHERE attempt_id=$1 FOR UPDATE", attempt_id
                 )
@@ -484,6 +497,12 @@ class PostgresExecutionStore:
                     return False
                 if attempt_row["status"] != AttemptStatus.RUNNING.value:
                     return attempt_row["status"] == attempt_status.value
+                if (
+                    execution_row is None
+                    or execution_row["status"] != ExecutionStatus.RUNNING.value
+                    or execution_row["current_attempt_id"] != attempt_id
+                ):
+                    return False
                 await connection.execute(
                     """
                     UPDATE dw_attempts SET status=$2, finished_at=$3, error_code=$4,
@@ -664,8 +683,8 @@ class PostgresExecutionStore:
                 """
                 INSERT INTO dw_event_inbox (
                   event_id, correlation_id, event_type, occurred_at, payload, source,
-                  metadata, status, received_at
-                ) VALUES ($1,$2,$3,$4,$5,$6,$7,'RECEIVED',$8)
+                  metadata, status, received_at, next_attempt_at
+                ) VALUES ($1,$2,$3,$4,$5,$6,$7,'RECEIVED',$8,$8)
                 ON CONFLICT (event_id) DO NOTHING
                 RETURNING event_id
                 """,
@@ -694,7 +713,8 @@ class PostgresExecutionStore:
             rows = await connection.fetch(
                 """
                 SELECT * FROM dw_event_inbox
-                WHERE status='RECEIVED' OR (status='FAILED' AND attempts < $1)
+                WHERE (status='RECEIVED' OR (status='FAILED' AND attempts < $1))
+                  AND (next_attempt_at IS NULL OR next_attempt_at <= now())
                 ORDER BY received_at ASC LIMIT $2
                 """,
                 max_attempts,
@@ -709,26 +729,45 @@ class PostgresExecutionStore:
         *,
         error: str | None = None,
         increment_attempt: bool = False,
+        retry_after_seconds: float | None = None,
+        quarantine_reason: str | None = None,
     ) -> None:
         processed = status in {
             InboxStatus.DISPATCHED,
             InboxStatus.DUPLICATE,
             InboxStatus.QUARANTINED,
         }
+        now = utcnow()
+        next_attempt = (
+            now + timedelta(seconds=max(0.0, retry_after_seconds))
+            if retry_after_seconds is not None
+            else None
+        )
         async with self.pool.acquire() as connection:
             await connection.execute(
                 """
                 UPDATE dw_event_inbox SET status=$2, last_error=$3,
                   attempts=attempts + $4,
-                  processed_at=CASE WHEN $5 THEN $6 ELSE processed_at END
+                  quarantine_reason=$5,
+                  last_attempt_at=$6,
+                  next_attempt_at=CASE
+                    WHEN $7::double precision IS NOT NULL THEN $8
+                    WHEN $9 THEN NULL
+                    ELSE next_attempt_at
+                  END,
+                  processed_at=CASE WHEN $9 THEN $10 ELSE processed_at END
                 WHERE event_id=$1
                 """,
                 event_id,
                 status.value,
                 error,
                 1 if increment_attempt else 0,
+                quarantine_reason,
+                now,
+                retry_after_seconds,
+                next_attempt,
                 processed,
-                utcnow() if processed else None,
+                now if processed else None,
             )
 
     async def expire_due(self, now: datetime | None = None) -> int:
@@ -879,6 +918,62 @@ class PostgresExecutionStore:
                     limit,
                 )
         return [_trace(row) for row in rows]
+
+    async def fail_execution(
+        self,
+        execution_id: str,
+        *,
+        error_code: str,
+        error_retryable: bool = False,
+        reason: str | None = None,
+    ) -> bool:
+        now = utcnow()
+        async with self.pool.acquire() as connection:
+            async with connection.transaction():
+                row = await connection.fetchrow(
+                    "SELECT * FROM dw_executions WHERE execution_id=$1 FOR UPDATE",
+                    execution_id,
+                )
+                if row is None or row["status"] in {
+                    "COMPLETED",
+                    "FAILED",
+                    "BUSINESS_ERROR",
+                    "CANCELLED",
+                    "EXPIRED",
+                }:
+                    return False
+                await connection.execute(
+                    """
+                    UPDATE dw_executions SET status='FAILED', error_code=$2,
+                      error_retryable=$3, updated_at=$4, lease_until=NULL, claimed_by=NULL
+                    WHERE execution_id=$1
+                    """,
+                    execution_id,
+                    error_code,
+                    error_retryable,
+                    now,
+                )
+                if row["current_attempt_id"]:
+                    await connection.execute(
+                        """
+                        UPDATE dw_attempts SET status='TECHNICAL_ERROR', finished_at=$2,
+                          error_code=$3, error_retryable=$4, lease_until=NULL
+                        WHERE attempt_id=$1 AND status='RUNNING'
+                        """,
+                        row["current_attempt_id"],
+                        now,
+                        error_code,
+                        error_retryable,
+                    )
+                await connection.execute(
+                    """
+                    UPDATE dw_correlations SET status='CANCELLED', updated_at=$2
+                    WHERE execution_id=$1 AND status='WAITING'
+                    """,
+                    execution_id,
+                    now,
+                )
+        return True
 
     async def append_outbox(self, topic: str, payload: dict) -> None:
         async with self.pool.acquire() as connection:

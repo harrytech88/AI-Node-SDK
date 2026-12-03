@@ -200,6 +200,29 @@ async def test_cancellation_marks_records():
     assert await store.cancel_execution("exec-1") is False
 
 
+async def test_finish_attempt_cannot_overwrite_cancellation():
+    store = MemoryExecutionStore()
+    await store.create_execution(record("exec-cancel-race"))
+    await store.claim_attempt(
+        "exec-cancel-race",
+        attempt_id="attempt-cancel",
+        trigger="test",
+        resume_mode=None,
+        from_statuses=[ExecutionStatus.PENDING],
+        lease_seconds=60,
+        worker_id="w",
+    )
+    assert await store.cancel_execution("exec-cancel-race", reason="user") is True
+    completed = await store.finish_attempt(
+        "exec-cancel-race",
+        "attempt-cancel",
+        attempt_status=AttemptStatus.COMPLETED,
+        execution_status=ExecutionStatus.COMPLETED,
+    )
+    assert completed is False
+    assert (await store.get_execution("exec-cancel-race")).status == ExecutionStatus.CANCELLED
+
+
 async def test_finish_attempt_is_idempotent():
     store = MemoryExecutionStore()
     await store.create_execution(record())

@@ -150,6 +150,9 @@ class InboxEventRecord(_Model):
     status: InboxStatus = InboxStatus.RECEIVED
     attempts: int = 0
     last_error: str | None = None
+    quarantine_reason: str | None = None
+    next_attempt_at: datetime | None = None
+    last_attempt_at: datetime | None = None
     received_at: datetime = Field(default_factory=utcnow)
     processed_at: datetime | None = None
 
@@ -259,6 +262,8 @@ class ExecutionStore(Protocol):
         *,
         error: str | None = None,
         increment_attempt: bool = False,
+        retry_after_seconds: float | None = None,
+        quarantine_reason: str | None = None,
     ) -> None: ...
 
     async def expire_due(self, now: datetime | None = None) -> int: ...
@@ -266,6 +271,15 @@ class ExecutionStore(Protocol):
     async def reap_stale(self, now: datetime | None = None) -> int: ...
 
     async def cancel_execution(self, execution_id: str, *, reason: str | None = None) -> bool: ...
+
+    async def fail_execution(
+        self,
+        execution_id: str,
+        *,
+        error_code: str,
+        error_retryable: bool = False,
+        reason: str | None = None,
+    ) -> bool: ...
 
     async def append_outbox(self, topic: str, payload: dict[str, Any]) -> None: ...
 

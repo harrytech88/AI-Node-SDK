@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -171,6 +172,7 @@ class PackageResourceResolver:
         self._manifests: dict[str, CapabilityManifest] = {}
         self._capability_dirs: dict[str, Path] = {}
         self._content_cache: dict[tuple[str, str, str], str] = {}
+        self._fingerprint_cache: str | None = None
         self._loaded = False
 
     def load_all(self) -> dict[str, CapabilityManifest]:
@@ -228,6 +230,7 @@ class PackageResourceResolver:
         clone._manifests = dict(self._manifests)
         clone._capability_dirs = dict(self._capability_dirs)
         clone._content_cache = dict(self._content_cache)
+        clone._fingerprint_cache = None
         clone._loaded = self._loaded
         clone.validate_overrides()
         return clone
@@ -306,6 +309,27 @@ class PackageResourceResolver:
             content=content,
             overridden=overridden,
         )
+
+    def fingerprint(self) -> str:
+        """Deterministic content fingerprint for checkpoint compatibility."""
+
+        self._ensure_loaded()
+        if self._fingerprint_cache is not None:
+            return self._fingerprint_cache
+        digest = hashlib.sha256()
+        for capability_id in sorted(self._manifests):
+            manifest = self._manifests[capability_id]
+            digest.update(f"capability\0{capability_id}\0".encode())
+            for resource_id in sorted(manifest.resources):
+                entry = manifest.resources[resource_id]
+                resource = self.get(capability_id, resource_id, entry.version)
+                digest.update(
+                    f"resource\0{resource_id}\0{entry.version}\0".encode()
+                )
+                digest.update(resource.content.encode("utf-8"))
+                digest.update(b"\0")
+        self._fingerprint_cache = digest.hexdigest()
+        return self._fingerprint_cache
 
     def get_text(
         self, capability_id: str, resource_id: str, version: str | None = None

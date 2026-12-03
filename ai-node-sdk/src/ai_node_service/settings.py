@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Literal
 
 from dw_sdk.config.schemas import ConfigError, CoreSettings
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
@@ -29,6 +30,23 @@ class ServiceSettings(_Model):
         return value
 
 
+class APISettings(_Model):
+    auth_mode: Literal["none", "token"] = "none"
+    token: SecretStr | None = None
+    token_header: str = "x-api-token"
+    scopes: list[str] = Field(default_factory=lambda: ["invoke", "resume", "cancel", "read"])
+    max_body_bytes: int = Field(default=1024 * 1024, ge=1)
+    rate_limit_per_minute: int = Field(default=0, ge=0)
+    rate_limit_window_seconds: float = Field(default=60.0, gt=0)
+
+    @field_validator("token")
+    @classmethod
+    def _token_required_for_token_mode(cls, value, info):
+        if info.data.get("auth_mode") == "token" and value is None:
+            raise ValueError("api.token is required when api.auth_mode=token")
+        return value
+
+
 class DebugSettings(_Model):
     enabled: bool = False
     capture_io: bool = False
@@ -39,6 +57,7 @@ class DebugSettings(_Model):
 
 class AppSettings(CoreSettings):
     service: ServiceSettings = Field(default_factory=ServiceSettings)
+    api: APISettings = Field(default_factory=APISettings)
     debug: DebugSettings = Field(default_factory=DebugSettings)
 
 

@@ -392,6 +392,9 @@ class ExecutionEngine:
             "recursion_limit": 100,
         }
         heartbeat = asyncio.create_task(self._heartbeat(execution_id, attempt_id))
+        cancel_watch = asyncio.create_task(
+            self._watch_cancellation(execution_id, attempt_id, cancellation)
+        )
         try:
             with self._telemetry.span(
                 "graph.attempt",
@@ -464,6 +467,15 @@ class ExecutionEngine:
                         business_result = self._business_result(claim, error, started)
                         await self._emit_evaluation(business_result)
                         return business_result
+                    if error.category == ErrorCategory.CANCELLATION:
+                        cancelled_result = self._cancelled_result(claim, started)
+                        await tracer.emit(
+                            "graph.cancelled",
+                            status="cancelled",
+                            error_code=error.code,
+                        )
+                        await self._emit_evaluation(cancelled_result)
+                        return cancelled_result
                     await tracer.emit(
                         "graph.error",
                         status="error",
@@ -474,6 +486,11 @@ class ExecutionEngine:
                     technical_result = self._technical_result(claim, error, started)
                     await self._emit_evaluation(technical_result)
                     return technical_result
+
+                if cancellation.cancelled:
+                    cancelled_result = self._cancelled_result(claim, started)
+                    await self._emit_evaluation(cancelled_result)
+                    return cancelled_result
 
                 suspensions = parse_suspensions(result)
                 if suspensions:
@@ -499,7 +516,11 @@ class ExecutionEngine:
                         artifacts = list(spec.artifact_extractor(output))
                     except Exception as exc:
                         raise normalize_exception(exc, operation="graph.artifacts") from exc
-                final_output = output if self._settings.runtime.persist_final_output else None
+                replay_output = (
+                    self._settings.runtime.persist_final_output
+                    or self._settings.runtime.output_replay_mode == "ledger"
+                )
+                final_output = output if replay_output else None
                 stored = await self._store.finish_attempt(
                     execution_id,
                     attempt_id,
@@ -533,13 +554,40 @@ class ExecutionEngine:
                 return graph_result
         finally:
             heartbeat.cancel()
-            await asyncio.gather(heartbeat, return_exceptions=True)
+            cancel_watch.cancel()
+            await asyncio.gather(
+                heartbeat, cancel_watch, return_exceptions=True
+            )
             self._active.pop(execution_id, None)
             self._telemetry.record_histogram(
                 "graph.attempt.duration",
                 (time.perf_counter() - started) * 1000.0,
                 {"graph.id": spec.graph_id},
             )
+
+    async def _watch_cancellation(
+        self,
+        execution_id: str,
+        attempt_id: str,
+        cancellation: CancellationHandle,
+    ) -> None:
+        interval = max(0.1, self._settings.runtime.cancel_poll_seconds)
+        while True:
+            await asyncio.sleep(interval)
+            try:
+                record = await self._store.get_execution(execution_id)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.debug("cancellation poll failed", exc_info=True)
+                continue
+            if (
+                record is None
+                or record.status != ExecutionStatus.RUNNING
+                or record.current_attempt_id != attempt_id
+            ):
+                cancellation.cancel()
+                return
 
     async def _heartbeat(self, execution_id: str, attempt_id: str) -> None:
         interval = max(1.0, self._settings.runtime.heartbeat_seconds)
@@ -766,6 +814,21 @@ class ExecutionEngine:
             duration_ms=(time.perf_counter() - started) * 1000.0,
         )
         return result
+
+    def _cancelled_result(self, claim: AttemptClaim, started: float) -> GraphResult:
+        return GraphResult(
+            status=ResultStatus.CANCELLED,
+            execution_id=claim.execution.execution_id,
+            graph_id=claim.execution.graph_id,
+            attempt_id=claim.attempt.attempt_id,
+            error=ErrorInfo(
+                code="CANCELLED",
+                message="Execution was cancelled.",
+                retryable=False,
+                category="cancellation",
+            ),
+            duration_ms=(time.perf_counter() - started) * 1000.0,
+        )
 
     def _technical_result(
         self, claim: AttemptClaim, error: TechnicalError, started: float

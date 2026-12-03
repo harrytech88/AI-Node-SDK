@@ -45,6 +45,11 @@ class RuntimeSettings(_Model):
     persist_final_output: bool = False
     recovery_interval_seconds: float = Field(default=2.0, gt=0)
     event_max_attempts: int = Field(default=5, ge=1)
+    event_grace_seconds: float = Field(default=300.0, ge=0)
+    event_retry_backoff_seconds: float = Field(default=2.0, ge=0)
+    event_retry_backoff_max_seconds: float = Field(default=60.0, ge=0)
+    cancel_poll_seconds: float = Field(default=1.0, gt=0)
+    output_replay_mode: Literal["none", "ledger"] = "none"
     resource_overrides: dict[str, str] = Field(default_factory=dict)
 
     @field_validator("per_graph_concurrency")

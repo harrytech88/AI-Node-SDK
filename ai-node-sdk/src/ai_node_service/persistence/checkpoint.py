@@ -35,7 +35,27 @@ async def create_checkpointer(
         saver = await manager.__aenter__()
         try:
             if settings.setup:
-                await saver.setup()
+                # Multiple replicas may run setup concurrently. LangGraph's
+                # migration table is not safe for concurrent migrations, so
+                # serialize setup with a PostgreSQL advisory lock.
+                import psycopg
+
+                lock_connection = await psycopg.AsyncConnection.connect(
+                    dsn, autocommit=True
+                )
+                await lock_connection.set_autocommit(True)
+                try:
+                    await lock_connection.execute(
+                        "SELECT pg_advisory_lock(%s)", (984322,)
+                    )
+                    await saver.setup()
+                finally:
+                    try:
+                        await lock_connection.execute(
+                            "SELECT pg_advisory_unlock(%s)", (984322,)
+                        )
+                    finally:
+                        await lock_connection.close()
             yield saver
         finally:
             await manager.__aexit__(None, None, None)

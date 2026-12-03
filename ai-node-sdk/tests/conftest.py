@@ -66,6 +66,7 @@ def engine_factory(tmp_path):
         settings.runtime.persist_final_output = True
         settings.llm.max_retries = 0
         settings.events.insecure_dev_mode = True
+        settings.runtime.event_retry_backoff_seconds = 0.0
         if settings_mutator:
             settings_mutator(settings)
         package = create_package()

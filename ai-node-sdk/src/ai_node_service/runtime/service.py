@@ -256,6 +256,7 @@ class ServiceRuntime:
                 ingress=self.ingress,  # type: ignore[arg-type]
                 telemetry=self.telemetry,
                 evaluation_publisher=self.evaluation_publisher,
+                checkpointer=self.checkpointer,
             )
             self._tasks.append(asyncio.create_task(self.recovery.run(), name="dw-recovery"))
         if self.settings.flowable.enabled and self.engine is not None:

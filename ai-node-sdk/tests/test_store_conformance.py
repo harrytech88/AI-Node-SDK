@@ -258,3 +258,64 @@ async def test_outbox_lifecycle(store):
     await store.mark_outbox(record.id, OutboxStatus.PUBLISHED)
     remaining = await store.pending_outbox()
     assert all(item.id != record.id for item in remaining)
+
+
+async def test_fail_execution_cancels_waiting_correlations(store):
+    execution_id = uid()
+    await store.create_execution(execution_record(execution_id))
+    claimed = await claim(store, execution_id)
+    assert claimed is not None
+    correlation_id = f"corr-{execution_id}"
+    await store.suspend_execution(
+        execution_id,
+        claimed.attempt.attempt_id,
+        waiting_status=ExecutionStatus.WAITING_EXTERNAL,
+        correlations=[
+            CorrelationRecord(
+                correlation_id=correlation_id,
+                event_type="reply",
+                execution_id=execution_id,
+            )
+        ],
+        expires_at=None,
+    )
+    assert await store.fail_execution(
+        execution_id, error_code="CHECKPOINT_MISSING", error_retryable=True
+    )
+    record = await store.get_execution(execution_id)
+    assert record.status == ExecutionStatus.FAILED
+    assert record.error_code == "CHECKPOINT_MISSING"
+    correlation = await store.get_correlation(correlation_id, "reply")
+    assert correlation.status.value == "CANCELLED"
+    assert await store.fail_execution(execution_id, error_code="SECOND") is False
+
+
+async def test_event_retry_backoff_is_respected(store):
+    event = InboundEvent(
+        event_id=uid(),
+        correlation_id=uid(),
+        event_type="reply",
+        payload={},
+    )
+    assert await store.accept_event(event)
+    await store.mark_event(
+        event.event_id,
+        InboxStatus.FAILED,
+        error="UNKNOWN_CORRELATION",
+        increment_attempt=True,
+        retry_after_seconds=30,
+    )
+    assert all(item.event_id != event.event_id for item in await store.pending_events())
+    stored = await store.get_inbox_event(event.event_id)
+    assert stored is not None
+    assert stored.next_attempt_at is not None
+    assert stored.quarantine_reason is None
+
+    await store.mark_event(
+        event.event_id,
+        InboxStatus.FAILED,
+        error="UNKNOWN_CORRELATION",
+        increment_attempt=True,
+        retry_after_seconds=0,
+    )
+    assert any(item.event_id == event.event_id for item in await store.pending_events())

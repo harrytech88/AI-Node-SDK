@@ -17,6 +17,7 @@ STATIC_DIR = Path(__file__).parent / "static"
 
 class Settings(BaseModel):
     ai_node_url: str = "http://localhost:8000"
+    ai_api_token: str | None = None
     ai_debug_token: str | None = None
     flowable_url: str = "http://localhost:8080/flowable-rest/service"
     flowable_username: str = "rest-admin"
@@ -27,6 +28,7 @@ class Settings(BaseModel):
     def from_env(cls) -> Settings:
         return cls(
             ai_node_url=os.environ.get("AI_NODE_URL", "http://localhost:8000"),
+            ai_api_token=os.environ.get("AI_API_TOKEN") or None,
             ai_debug_token=os.environ.get("AI_DEBUG_TOKEN") or None,
             flowable_url=os.environ.get(
                 "FLOWABLE_URL", "http://localhost:8080/flowable-rest/service"
@@ -42,6 +44,8 @@ class AIClient:
         self, settings: Settings, *, transport: httpx.AsyncBaseTransport | None = None
     ) -> None:
         headers = {"accept": "application/json"}
+        if settings.ai_api_token:
+            headers["x-api-token"] = settings.ai_api_token
         if settings.ai_debug_token:
             headers["x-debug-token"] = settings.ai_debug_token
         self._client = httpx.AsyncClient(

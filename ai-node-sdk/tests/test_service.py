@@ -3,13 +3,21 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from ai_node_service.runtime.recovery import RecoveryWorker
 from ai_node_service.runtime.service import ServiceRuntime
 from ai_node_service.settings import load_app_settings
 from dw_sdk.artifacts.store import DisabledArtifactStore
 from dw_sdk.config.schemas import ConfigError
 from dw_sdk.errors.base import TechnicalError
 from dw_sdk.execution.memory import MemoryExecutionStore
+from dw_sdk.execution.models import (
+    CorrelationRecord,
+    CorrelationStatus,
+    ExecutionRecord,
+    ExecutionStatus,
+)
 from dw_sdk.mcp.client import DisabledToolInvoker
+from dw_sdk.observability.telemetry import Telemetry
 from sample_dw.main import create_package
 
 EXAMPLE = Path(__file__).parents[2] / "example"
@@ -95,3 +103,85 @@ async def test_readiness_reports_both_store_and_checkpointer():
     ready, details = await runtime.readiness()
     assert ready is False
     assert details["checkpointer"] is False
+
+
+class _MissingCheckpoint:
+    async def aget_tuple(self, config):
+        return None
+
+
+class _BrokenCheckpoint:
+    async def aget_tuple(self, config):
+        raise RuntimeError("checkpoint store unavailable")
+
+
+async def _waiting_execution(store, execution_id: str) -> None:
+    await store.create_execution(
+        ExecutionRecord(
+            execution_id=execution_id,
+            graph_id="g",
+            package_id="p",
+            package_version="1",
+            compatibility_id="c",
+            status=ExecutionStatus.PENDING,
+            thread_id=execution_id,
+        )
+    )
+    claim = await store.claim_attempt(
+        execution_id,
+        attempt_id=f"attempt-{execution_id}",
+        trigger="test",
+        resume_mode=None,
+        from_statuses=[ExecutionStatus.PENDING],
+        lease_seconds=60,
+        worker_id="w",
+    )
+    assert claim is not None
+    await store.suspend_execution(
+        execution_id,
+        claim.attempt.attempt_id,
+        waiting_status=ExecutionStatus.WAITING_EXTERNAL,
+        correlations=[
+            CorrelationRecord(
+                correlation_id=f"corr-{execution_id}",
+                event_type="reply",
+                execution_id=execution_id,
+            )
+        ],
+        expires_at=None,
+    )
+
+
+async def test_reconciliation_fails_waiting_execution_without_checkpoint():
+    store = MemoryExecutionStore()
+    await store.initialize()
+    await _waiting_execution(store, "wait-no-checkpoint")
+    worker = RecoveryWorker(
+        settings=settings(),
+        store=store,
+        ingress=None,  # type: ignore[arg-type]
+        telemetry=Telemetry(enabled=False),
+        checkpointer=_MissingCheckpoint(),
+    )
+    assert await worker.reconcile_once() == 1
+    record = await store.get_execution("wait-no-checkpoint")
+    assert record.status == ExecutionStatus.FAILED
+    assert record.error_code == "CHECKPOINT_MISSING"
+    correlation = await store.get_correlation("corr-wait-no-checkpoint", "reply")
+    assert correlation.status == CorrelationStatus.CANCELLED
+
+
+async def test_reconciliation_does_not_fail_on_transient_probe_error():
+    store = MemoryExecutionStore()
+    await store.initialize()
+    await _waiting_execution(store, "wait-probe-error")
+    worker = RecoveryWorker(
+        settings=settings(),
+        store=store,
+        ingress=None,  # type: ignore[arg-type]
+        telemetry=Telemetry(enabled=False),
+        checkpointer=_BrokenCheckpoint(),
+    )
+    assert await worker.reconcile_once() == 0
+    record = await store.get_execution("wait-probe-error")
+    assert record.status == ExecutionStatus.WAITING_EXTERNAL

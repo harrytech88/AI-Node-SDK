@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -42,7 +43,13 @@ class DWPackage:
         if self.compatibility_id:
             return self.compatibility_id
         graph_ids = ",".join(sorted(self.graphs))
-        raw = f"{self.package_id}:{self.version}:{graph_ids}".encode()
+        config_fingerprint = hashlib.sha256(
+            json.dumps(self.config, sort_keys=True, default=str).encode()
+        ).hexdigest()
+        raw = (
+            f"{self.package_id}:{self.version}:{graph_ids}:"
+            f"{self.resources.fingerprint()}:{config_fingerprint}"
+        ).encode()
         return hashlib.sha256(raw).hexdigest()[:32]
 
     def validate(self) -> None:
