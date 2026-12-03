@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
@@ -17,13 +19,42 @@ def new_id(prefix: str) -> str:
 
 
 class WorkspaceStore:
-    """Development-only in-memory store. Restarting the process resets state."""
+    """Development-only store with optional JSON-file durability."""
 
-    def __init__(self) -> None:
+    def __init__(self, state_file: str | Path | None = None) -> None:
         self._lock = asyncio.Lock()
+        self._state_file = Path(state_file) if state_file else None
         self.chat_threads: dict[str, dict[str, Any]] = {}
         self.email_threads: dict[str, dict[str, Any]] = {}
         self.deliveries: dict[str, dict[str, Any]] = {}
+        self._load()
+
+    def _load(self) -> None:
+        if self._state_file is None or not self._state_file.is_file():
+            return
+        data = json.loads(self._state_file.read_text(encoding="utf-8"))
+        self.chat_threads = dict(data.get("chat_threads") or {})
+        self.email_threads = dict(data.get("email_threads") or {})
+        self.deliveries = dict(data.get("deliveries") or {})
+
+    def _persist(self) -> None:
+        if self._state_file is None:
+            return
+        self._state_file.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self._state_file.with_suffix(self._state_file.suffix + ".tmp")
+        temporary.write_text(
+            json.dumps(
+                {
+                    "chat_threads": self.chat_threads,
+                    "email_threads": self.email_threads,
+                    "deliveries": self.deliveries,
+                },
+                ensure_ascii=False,
+                separators=(",", ":"),
+            ),
+            encoding="utf-8",
+        )
+        temporary.replace(self._state_file)
 
     # ---- seed ----------------------------------------------------------
 
@@ -70,6 +101,7 @@ class WorkspaceStore:
                     }
                 ],
             }
+        self._persist()
 
     # ---- chat ----------------------------------------------------------
 
@@ -119,6 +151,7 @@ class WorkspaceStore:
                 }
             )
             thread["updated_at"] = utcnow_iso()
+            self._persist()
             return self._copy_thread(thread), created
 
     async def add_chat_inbound(
@@ -138,6 +171,7 @@ class WorkspaceStore:
             }
             thread["messages"].append(message)
             thread["updated_at"] = utcnow_iso()
+            self._persist()
             return self._copy_thread(thread), message
 
     async def list_chat_threads(self) -> list[dict[str, Any]]:
@@ -204,6 +238,7 @@ class WorkspaceStore:
                 }
             )
             thread["updated_at"] = utcnow_iso()
+            self._persist()
             return self._copy_email(thread), created
 
     async def add_email_inbound(
@@ -225,6 +260,7 @@ class WorkspaceStore:
             }
             thread["messages"].append(message)
             thread["updated_at"] = utcnow_iso()
+            self._persist()
             return self._copy_email(thread), message
 
     async def list_email_threads(self) -> list[dict[str, Any]]:
@@ -246,6 +282,7 @@ class WorkspaceStore:
     async def add_delivery(self, delivery: dict[str, Any]) -> dict[str, Any]:
         async with self._lock:
             self.deliveries[delivery["delivery_id"]] = dict(delivery)
+            self._persist()
             return dict(delivery)
 
     async def update_delivery(self, delivery_id: str, **fields: Any) -> dict[str, Any] | None:
@@ -255,6 +292,7 @@ class WorkspaceStore:
                 return None
             delivery.update(fields)
             delivery["updated_at"] = utcnow_iso()
+            self._persist()
             return dict(delivery)
 
     async def get_delivery(self, delivery_id: str) -> dict[str, Any] | None:

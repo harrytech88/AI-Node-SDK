@@ -68,7 +68,9 @@ def create_app(
     store: WorkspaceStore | None = None,
     publisher: EventPublisher | None = None,
 ) -> FastAPI:
-    store = store or WorkspaceStore()
+    store = store or WorkspaceStore(
+        state_file=os.environ.get("WORKSPACE_STATE_FILE")
+    )
     store.seed()
     publisher = publisher or EventPublisher(
         ai_node_url=os.environ.get("AI_NODE_URL", "http://localhost:8000"),

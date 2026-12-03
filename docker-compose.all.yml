@@ -103,8 +103,11 @@ services:
       AI_NODE_URL: http://ai-node-service:8000
       DW_EVENT_SECRET: ${DW_EVENT_SECRET:-demo-event-secret}
       WORKSPACE_EVENT_TIMEOUT_SECONDS: "15"
+      WORKSPACE_STATE_FILE: /data/workspace.json
     ports:
       - "${MOCK_WORKSPACE_PORT:-8003}:8003"
+    volumes:
+      - workspace-data:/data
     depends_on:
       ai-node-service:
         condition: service_healthy
@@ -282,3 +285,4 @@ services:
 volumes:
   postgres-data:
   artifacts-data:
+  workspace-data:

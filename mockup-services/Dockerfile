@@ -8,7 +8,9 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
-RUN useradd --create-home --uid 10001 mock
+RUN useradd --create-home --uid 10001 mock \
+    && mkdir -p /data \
+    && chown -R 10001:10001 /data
 USER mock
 
 EXPOSE 8001 8002

@@ -187,3 +187,20 @@ async def test_outbound_scoped_correlation_is_used_for_reply_events():
     finally:
         await client.aclose()
         await publisher.close()
+
+
+async def test_workspace_store_file_durability(tmp_path):
+    state_file = tmp_path / "workspace.json"
+    store = WorkspaceStore(state_file=state_file)
+    store.seed()
+    await store.upsert_chat_outbound(
+        thread_id="thread-persist",
+        correlation_id="exec-persist:thread-persist",
+        message_id="msg-persist",
+        participant="emp-persist",
+        text="Persist me",
+    )
+    reloaded = WorkspaceStore(state_file=state_file)
+    thread = await reloaded.get_chat_thread("thread-persist")
+    assert thread["correlation_id"] == "exec-persist:thread-persist"
+    assert thread["messages"][0]["text"] == "Persist me"
