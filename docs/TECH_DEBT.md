@@ -27,7 +27,7 @@ Mục đích của file này là theo dõi các khoản nợ kỹ thuật một 
 - **TD-30 (Partial):** xoá `BoundedExecutor`; còn một số state helper/status chưa dùng.
 - **Bug fix:** `DW_TEST_POSTGRES_DSN` không còn bị ConfigLoader hiểu nhầm thành config key.
 
-Test hiện tại: `187 passed, 21 skipped` mặc định; `208 passed` khi chạy với Postgres DSN.
+Test hiện tại: `196 passed, 21 skipped` mặc định; `217 passed` khi chạy với Postgres DSN.
 
 ## Phase 1 — Implementation progress (2026-12-03)
 
@@ -37,7 +37,7 @@ Test hiện tại: `187 passed, 21 skipped` mặc định; `208 passed` khi ch�
 - **TD-07 (Done):** compatibility fingerprint includes graph IDs, resource content, config hash.
 - **TD-08 (Done):** `runtime.output_replay_mode=ledger` replays final output from the ledger.
 - **TD-02 (Done):** cancellation poller observes DB cancellation across replicas; attempt ID/status fences terminal writes; `NodeContext.call_tool` checks cancellation and uses a stable execution/node/operation idempotency key.
-- **Tests:** `187 passed, 21 skipped` mặc định; `208 passed` với Postgres DSN.
+- **Tests:** `196 passed, 21 skipped` mặc định; `217 passed` với Postgres DSN.
 - **All-in-one:** đã chạy lại; 10 service healthy, Flowable suspend/resume `attempt_count=2`, chat/order-support pass sau khi thêm advisory lock cho LangGraph checkpoint setup.
 
 ## Phase 2 — Implementation progress (2026-12-03)
@@ -49,7 +49,7 @@ Test hiện tại: `187 passed, 21 skipped` mặc định; `208 passed` khi ch�
 - **TD-17 (Done):** HTTP + DB query tracing, W3C `traceparent` extraction, `/metrics`, Prometheus alert rules and a Grafana dashboard under `deploy/observability/`.
 - **TD-18 (Done):** previous event secrets accepted for rotation; key-id/secret provider remains future.
 - **TD-28 (Done):** readiness + startup cleanup (Phase 0).
-- **Tests:** `187 passed, 21 skipped` mặc định; `208 passed` với Postgres DSN.
+- **Tests:** `196 passed, 21 skipped` mặc định; `217 passed` với Postgres DSN.
 
 ## Phase 3 — API & execution contract hardening (2026-12-03)
 
@@ -60,7 +60,7 @@ Test hiện tại: `187 passed, 21 skipped` mặc định; `208 passed` khi ch�
 - **TD-32 (Partial):** `NodeContext.scoped_correlation_id(external_id)` namespaces by execution; samples keep external ids for demo compatibility.
 - **TD-10 (Done):** Flowable protocol matrix tests + unlock on cancellation/shutdown drain timeout.
 - **TD-13 (Done):** `llm.structured_mode=json_schema` passes JSON Schema to the provider; output still Pydantic-validated.
-- **Tests:** `187 passed, 21 skipped` mặc định; `208 passed` với Postgres DSN.
+- **Tests:** `196 passed, 21 skipped` mặc định; `217 passed` với Postgres DSN.
 
 ## Phase 4 — Real integrations and callback completion (2026-12-03)
 
@@ -68,34 +68,34 @@ Test hiện tại: `187 passed, 21 skipped` mặc định; `208 passed` khi ch�
 - **TD-12 (Done):** `mcp.transport=mcp_streamable_http` JSON-RPC client with initialize/session, JSON/SSE responses, and declared-tool `tools/call`.
 - **TD-19 (Done):** async webhook delivery through the durable outbox with allowlist, timeout and bounded retries.
 - **TD-32 (Partial):** execution-scoped correlation helper remains available; sample/mock adoption still future.
-- **Tests:** `187 passed, 21 skipped` mặc định; `208 passed` với Postgres DSN.
+- **Tests:** `196 passed, 21 skipped` mặc định; `217 passed` với Postgres DSN.
 
 ## Phase 5 — Release readiness (2026-12-03)
 
 - **TD-25 (Done):** Docker base images and Compose external images pinned by digest; runtime image installs from the frozen `uv.lock`.
 - **TD-27 (Done):** resource manifests require `sha256`; GraphSpec can pin input/output JSON Schema resources, validated on every invocation.
 - **TD-32 (Done):** sample Nodes pass `correlation_namespace`; mock MCP/workspace store and reply with execution-scoped correlation IDs.
-- **Tests:** `187 passed, 21 skipped` mặc định; `208 passed` với Postgres DSN.
+- **Tests:** `196 passed, 21 skipped` mặc định; `217 passed` với Postgres DSN.
 
 ## Phase 6 — Developer experience and operations (2026-12-03)
 
 - **TD-24 (Done):** generated Python API reference, OpenAPI snapshot, CI freshness check, `CONTRIBUTING.md` and proprietary `LICENSE`.
 - **TD-21 (Done):** nightly GitHub Actions workflow runs HA, pod-kill/DB-restart, chaos load and Flowable demo.
 - **TD-31 (Partial):** mock workspace can persist chat/email/deliveries to `WORKSPACE_STATE_FILE`; UI auth and automatic event retry remain demo-only.
-- **Tests:** `187 passed, 21 skipped` mặc định; `208 passed` với Postgres DSN.
+- **Tests:** `196 passed, 21 skipped` mặc định; `217 passed` với Postgres DSN.
 
 ## Phase 7 — Quality and debuggability (2026-12-03)
 
 - **TD-23 (Partial):** `eval-compare` compares baseline/candidate reports, lists regressions/improvements and fails CI/CLI on regression.
 - **TD-34 (Partial):** LLM/MCP child trace events and trace retention (`debug.retention_days`); debugger auth UI and Flowable write tools remain future.
-- **Tests:** `187 passed, 21 skipped` mặc định; `208 passed` với Postgres DSN.
+- **Tests:** `196 passed, 21 skipped` mặc định; `217 passed` với Postgres DSN.
 
 ## Phase 8 — SDK ergonomics and mock realism (2026-12-03)
 
 - **TD-22 (Partial):** opt-in `NodeRetryPolicy` and `NodeHooks` around Node execution; typed graph-state helpers remain.
 - **TD-30 (Done):** removed the unused `CorrelationStatus.CLAIMED` path.
 - **TD-33 (Partial):** mock knowledge base uses deterministic hash-vector + lexical hybrid retrieval; real embedding/vector DB remains future.
-- **Tests:** `187 passed, 21 skipped` mặc định; `208 passed` với Postgres DSN.
+- **Tests:** `196 passed, 21 skipped` mặc định; `217 passed` với Postgres DSN.
 
 ## Phase 9 — Release and operational closure (2026-12-03)
 
@@ -104,13 +104,13 @@ Test hiện tại: `187 passed, 21 skipped` mặc định; `208 passed` khi ch�
 - **Supply chain:** `.github/workflows/supply-chain.yml` builds the image, generates SBOM and runs Trivy SARIF scans.
 - **TD-23 (Partial):** `eval-node` CLI added; judge dashboard remains future.
 - **TD-31 (Partial):** automatic retry of failed mock-workspace event deliveries; UI auth remains future.
-- **Tests:** `187 passed, 21 skipped` mặc định; `208 passed` với Postgres DSN.
+- **Tests:** `196 passed, 21 skipped` mặc định; `217 passed` với Postgres DSN.
 
 ## Phase 10 — Security closure for standalone tools (2026-12-03)
 
 - **TD-31 (Done):** mock workspace keeps JSON-file durability, automatically retries failed event deliveries and supports optional `WORKSPACE_API_TOKEN` auth for UI/API.
 - **TD-34 (Partial):** debugger supports optional `DEBUGGER_API_TOKEN` auth for UI/API; Flowable write tools remain intentionally future.
-- **Tests:** `187 passed, 21 skipped` mặc định; `208 passed` với Postgres DSN.
+- **Tests:** `196 passed, 21 skipped` mặc định; `217 passed` với Postgres DSN.
 
 ## Phase 11 — 1.0 developer-release scaffolding (2026-12-03)
 
@@ -119,7 +119,7 @@ Test hiện tại: `187 passed, 21 skipped` mặc định; `208 passed` khi ch�
 - **Golden DW:** `example/tests/test_sdk_compatibility.py` checks public imports, metadata and SDK range in CI.
 - **Developer onboarding:** `docs/guides/dw-starter.md` covers package skeleton, manifest hash, testkit and upgrade rules.
 - **Release gates:** `docs/RELEASE.md` now includes the 1.0.0 developer-release gate.
-- **Tests:** `187 passed, 21 skipped` mặc định; `208 passed` với Postgres DSN.
+- **Tests:** `196 passed, 21 skipped` mặc định; `217 passed` với Postgres DSN.
 
 ## Tổng quan
 
@@ -835,7 +835,7 @@ Các mục sau là quyết định phạm vi MVP, không cần “trả nợ” 
 
 ## Snapshot kiểm chứng hiện tại
 
-- Unit/integration: `187 passed, 21 skipped` mặc định; `208 passed` khi có `DW_TEST_POSTGRES_DSN`.
+- Unit/integration: `196 passed, 21 skipped` mặc định; `217 passed` khi có `DW_TEST_POSTGRES_DSN`.
 - Postgres store integration: pass khi chạy với Postgres thật.
 - Ruff: pass.
 - Mypy (`ai-node-sdk/src`): pass với `--ignore-missing-imports`.

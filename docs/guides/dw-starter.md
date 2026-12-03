@@ -2,6 +2,14 @@
 
 Minimal path for a team building a Digital Worker on `dw-sdk`.
 
+> You can generate this structure with:
+>
+> ```bash
+> uvx create-dw my-dw
+> ```
+>
+> See `tools/create-dw/README.md` for templates and components.
+
 ## 1. Package metadata
 
 ```python

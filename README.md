@@ -622,6 +622,19 @@ See [`docs/guides/debugging-guide.md`](docs/guides/debugging-guide.md),
 
 ## 5. Authoring a DW package
 
+### 5.0 Scaffolding
+
+For a new DW:
+
+```bash
+uvx create-dw my-dw
+```
+
+The scaffold lives in `tools/create-dw`. It creates an independent project that
+depends on published `dw-sdk`, with optional Docker, CI, tests, lint, pre-commit,
+VS Code, devcontainer and local SDK support. See `tools/create-dw/README.md`.
+
+
 ### 5.1 Package entry point
 
 A DW declares its SDK compatibility:
@@ -813,7 +826,7 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
 
 ## 9. Verification snapshot
 
-- `187 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
+- `196 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests tools/create-dw/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
 - Ruff: pass; mypy: pass.
 - Docker smoke: Postgres checkpointer, mock LLM/MCP/workspace/DB/KB, AI Node Service.
 - E2E verified: document review, HITL, chat resume, email resume, product advisor
