@@ -11,7 +11,7 @@ from dw_sdk.contracts.envelopes import ArtifactRef, ExecutionMetadata
 from dw_sdk.errors.base import concurrency_error
 from dw_sdk.llm.service import LLMService, TracedLLMService
 from dw_sdk.mcp.client import ToolInvoker
-from dw_sdk.node.base import BaseNode, NodeContext
+from dw_sdk.node.base import BaseNode, NodeContext, NodeHooks
 from dw_sdk.observability.telemetry import Telemetry, logger_for
 from dw_sdk.observability.tracing import NoopTracer, TraceRecorder
 from dw_sdk.resources.manifest import PackageResourceResolver
@@ -28,6 +28,7 @@ class GraphServices:
     resources: PackageResourceResolver
     telemetry: Telemetry
     config: Mapping[str, Any]
+    node_hooks: NodeHooks | None = None
 
 
 class AttemptScope:
@@ -84,6 +85,7 @@ class AttemptScope:
             tracer=self.tracer,
             deadline=self.deadline,
             cancellation=self.cancellation,
+            hooks=self.services.node_hooks,
         )
 
 

@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 
 import pytest
 from dw_sdk.contracts.envelopes import ExecutionMetadata
-from dw_sdk.errors.base import TechnicalError
+from dw_sdk.errors.base import ErrorCategory, TechnicalError
 from dw_sdk.execution.scope import AttemptScope
-from dw_sdk.node.base import BaseNode, NodeContext
+from dw_sdk.node.base import BaseNode, NodeContext, NodeRetryPolicy
 from dw_sdk.node.runner import run_node
 from pydantic import BaseModel, Field
 
@@ -145,3 +146,63 @@ async def test_scoped_correlation_id_is_execution_scoped(engine_factory):
     assert context.scoped_correlation_id("thread-1") != context.scoped_correlation_id("thread-2")
     with pytest.raises(ValueError):
         context.scoped_correlation_id("")
+
+
+class FlakyNode(BaseNode[Input, Output]):
+    node_id = "flaky"
+    input_schema = Input
+    output_schema = Output
+    retry_policy = NodeRetryPolicy(max_attempts=2, backoff_seconds=0)
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def execute(self, input: Input, context: NodeContext) -> Output:
+        self.calls += 1
+        if self.calls == 1:
+            raise TechnicalError(ErrorCategory.LLM, "temporary", retryable=True)
+        return Output(doubled=input.value * 2)
+
+
+async def test_node_retry_policy_retries_retryable_errors(engine_factory):
+    harness = await engine_factory()
+    node = FlakyNode()
+    result = await run_node(
+        node, {"value": 3}, make_scope(harness, "e1", "a1").context_for(node)
+    )
+    assert result == {"doubled": 6}
+    assert node.calls == 2
+
+
+class RecordingHooks:
+    def __init__(self) -> None:
+        self.events: list[str] = []
+
+    async def before_node(self, node, input, context) -> None:
+        self.events.append("before")
+
+    async def after_node(self, node, output, context) -> None:
+        self.events.append("after")
+
+    async def on_error(self, node, error, context) -> None:
+        self.events.append("error")
+
+
+async def test_node_hooks_run_around_execution(engine_factory):
+    harness = await engine_factory()
+    hooks = RecordingHooks()
+    node = DoublingNode()
+    services = replace(harness.services, node_hooks=hooks)
+    scope = AttemptScope(
+        execution=ExecutionMetadata(
+            package_id="p", graph_id="g", execution_id="e-hook", attempt_id="a-hook"
+        ),
+        services=services,
+        deadline=__import__("dw_sdk.runtime.concurrency", fromlist=["Deadline"]).Deadline.after(10),
+        cancellation=__import__(
+            "dw_sdk.runtime.concurrency", fromlist=["CancellationHandle"]
+        ).CancellationHandle(),
+    )
+    result = await run_node(node, {"value": 2}, scope.context_for(node))
+    assert result == {"doubled": 4}
+    assert hooks.events == ["before", "after"]

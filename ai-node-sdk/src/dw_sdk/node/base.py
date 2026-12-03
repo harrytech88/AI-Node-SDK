@@ -5,11 +5,12 @@ from __future__ import annotations
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
-from typing import Any, Generic, TypeVar
+from dataclasses import dataclass
+from typing import Any, Generic, Protocol, TypeVar
 
 from dw_sdk.artifacts.store import ArtifactStore
 from dw_sdk.contracts.envelopes import ArtifactRef, ExecutionMetadata
-from dw_sdk.errors.base import normalize_exception
+from dw_sdk.errors.base import TechnicalError, normalize_exception
 from dw_sdk.llm.service import LLMService
 from dw_sdk.mcp.client import ToolInvoker
 from dw_sdk.observability.telemetry import Telemetry
@@ -19,6 +20,34 @@ from dw_sdk.runtime.concurrency import CancellationHandle, Deadline
 
 InputT = TypeVar("InputT")
 OutputT = TypeVar("OutputT")
+
+
+@dataclass(frozen=True)
+class NodeRetryPolicy:
+    """Opt-in per-Node retry policy for transient technical failures."""
+
+    max_attempts: int = 1
+    backoff_seconds: float = 0.0
+    retry_codes: frozenset[str] = frozenset()
+
+    def should_retry(self, error: TechnicalError, attempt: int) -> bool:
+        if attempt >= self.max_attempts or not error.retryable:
+            return False
+        return not self.retry_codes or error.code in self.retry_codes
+
+
+class NodeHooks(Protocol):
+    async def before_node(
+        self, node: BaseNode, input: Any, context: NodeContext
+    ) -> None: ...
+
+    async def after_node(
+        self, node: BaseNode, output: dict[str, Any], context: NodeContext
+    ) -> None: ...
+
+    async def on_error(
+        self, node: BaseNode, error: TechnicalError, context: NodeContext
+    ) -> None: ...
 
 
 class NodeContext:
@@ -42,6 +71,7 @@ class NodeContext:
         "tracer",
         "deadline",
         "cancellation",
+        "hooks",
     )
 
     def __init__(
@@ -60,6 +90,7 @@ class NodeContext:
         tracer: TraceRecorder,
         deadline: Deadline,
         cancellation: CancellationHandle,
+        hooks: NodeHooks | None = None,
     ) -> None:
         self.node_id = node_id
         self.execution = execution
@@ -74,6 +105,7 @@ class NodeContext:
         self.tracer = tracer
         self.deadline = deadline
         self.cancellation = cancellation
+        self.hooks = hooks
 
     def check_active(self) -> None:
         self.cancellation.check()
@@ -168,6 +200,7 @@ class BaseNode(ABC, Generic[InputT, OutputT]):
     node_id: str | None = None
     input_schema: type[InputT] | None = None
     output_schema: type[OutputT] | None = None
+    retry_policy: NodeRetryPolicy | None = None
 
     @property
     def id(self) -> str:

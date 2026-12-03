@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
 from typing import Any
 
@@ -46,37 +47,64 @@ async def run_node(node: BaseNode, raw_input: Any, context: NodeContext) -> dict
             )
             raise error from exc
 
-    try:
-        with context.telemetry.span(
-            "node.execute",
-            {
-                "node.id": node.id,
-                "graph.id": context.execution.graph_id,
-                "execution.id": context.execution.execution_id,
-                "attempt.id": context.execution.attempt_id,
-            },
-        ):
-            result = await node.execute(validated_input, context)
-            context.check_active()
-    except Exception as exc:
-        node_error: Any = exc if hasattr(exc, "code") else normalize_exception(exc, operation=f"node.{node.id}")
-        await context.tracer.emit(
-            "node.error",
-            node_id=node.id,
-            status="error",
-            input=_serializable(validated_input),
-            error_code=getattr(node_error, "code", type(exc).__name__),
-            duration_ms=(time.perf_counter() - started) * 1000.0,
-        )
-        if node_error is exc:
-            raise
-        raise node_error from exc
-    finally:
-        context.telemetry.record_histogram(
-            "node.duration",
-            (time.perf_counter() - started) * 1000.0,
-            {"node.id": node.id, "graph.id": context.execution.graph_id},
-        )
+    attempt = 0
+    while True:
+        attempt += 1
+        if context.hooks is not None:
+            await context.hooks.before_node(node, validated_input, context)
+        try:
+            with context.telemetry.span(
+                "node.execute",
+                {
+                    "node.id": node.id,
+                    "graph.id": context.execution.graph_id,
+                    "execution.id": context.execution.execution_id,
+                    "attempt.id": context.execution.attempt_id,
+                    "node.attempt": attempt,
+                },
+            ):
+                result = await node.execute(validated_input, context)
+                context.check_active()
+        except Exception as exc:
+            node_error: Any = (
+                exc
+                if hasattr(exc, "code")
+                else normalize_exception(exc, operation=f"node.{node.id}")
+            )
+            if context.hooks is not None:
+                await context.hooks.on_error(node, node_error, context)
+            policy = node.retry_policy
+            if policy is not None and policy.should_retry(node_error, attempt):
+                await context.tracer.emit(
+                    "node.retry",
+                    node_id=node.id,
+                    status="retry",
+                    input=_serializable(validated_input),
+                    error_code=getattr(node_error, "code", type(exc).__name__),
+                    metadata={"attempt": attempt},
+                )
+                await asyncio.sleep(policy.backoff_seconds * attempt)
+                continue
+            await context.tracer.emit(
+                "node.error",
+                node_id=node.id,
+                status="error",
+                input=_serializable(validated_input),
+                error_code=getattr(node_error, "code", type(exc).__name__),
+                duration_ms=(time.perf_counter() - started) * 1000.0,
+            )
+            if node_error is exc:
+                raise
+            raise node_error from exc
+        finally:
+            context.telemetry.record_histogram(
+                "node.duration",
+                (time.perf_counter() - started) * 1000.0,
+                {"node.id": node.id, "graph.id": context.execution.graph_id},
+            )
+        if context.hooks is not None:
+            await context.hooks.after_node(node, _serializable(result), context)
+        break
 
     if node.output_schema is not None:
         try:

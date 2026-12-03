@@ -35,7 +35,7 @@ from dw_sdk.integrations.langgraph.interrupts import (
 )
 from dw_sdk.llm.service import LLMService, OpenAIProvider
 from dw_sdk.mcp.client import MCPToolClient, ToolResult
-from dw_sdk.node.base import BaseNode, FunctionNode
+from dw_sdk.node.base import BaseNode, FunctionNode, NodeHooks, NodeRetryPolicy
 from dw_sdk.node.runner import run_node
 from dw_sdk.observability.telemetry import Telemetry, setup_telemetry
 from dw_sdk.resources.manifest import PackageResourceResolver
@@ -46,6 +46,8 @@ __all__ = [
     "ArtifactRef",
     "ArtifactStore",
     "BaseNode",
+    "NodeHooks",
+    "NodeRetryPolicy",
     "BusinessError",
     "ConfigLoader",
     "ContextBuilder",
