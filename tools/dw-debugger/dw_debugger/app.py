@@ -213,7 +213,7 @@ def create_app(
     app = FastAPI(
         title="DW Debugger",
         description="Trace AI Node graphs and Flowable processes side by side.",
-        version="0.1.0",
+        version="0.2.0",
         lifespan=lifespan,
     )
     app.state.ai = ai

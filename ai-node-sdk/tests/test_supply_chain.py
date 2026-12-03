@@ -36,3 +36,26 @@ def test_runtime_image_uses_frozen_uv_lock():
     assert "uv sync --frozen" in dockerfile
     assert "uv.lock" in dockerfile
     assert (ROOT / "uv.lock").is_file()
+
+
+def test_workspace_versions_are_release_aligned():
+    import re
+
+    root = ROOT
+    package_versions = []
+    for path in [
+        root / "ai-node-sdk/pyproject.toml",
+        root / "example/pyproject.toml",
+        root / "mockup-services/pyproject.toml",
+        root / "tools/dw-debugger/pyproject.toml",
+    ]:
+        match = re.search(r'^version = "([^"]+)"', path.read_text(encoding="utf-8"), re.M)
+        assert match is not None
+        package_versions.append(match.group(1))
+    assert len(set(package_versions)) == 1
+    assert package_versions[0] == "0.2.0"
+
+    version_file = (root / "ai-node-sdk/src/dw_sdk/__init__.py").read_text(encoding="utf-8")
+    assert '__version__ = "0.2.0"' in version_file
+    sample_version = (root / "example/sample_dw/version.py").read_text(encoding="utf-8")
+    assert 'PACKAGE_VERSION = "0.2.0"' in sample_version
