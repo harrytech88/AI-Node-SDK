@@ -542,6 +542,8 @@ outbox with timeout and bounded retries. Delivery is at-least-once; use
   retrieval; it is still a demo, not a production embedding database.
 - Current release: `0.2.0`. SBOM and Trivy SARIF scans run in the supply-chain
   workflow; see `docs/RELEASE.md` for the release checklist.
+- Standalone tools support optional tokens: `DEBUGGER_API_TOKEN` for the debugger
+  and `WORKSPACE_API_TOKEN` for the mock workspace UI/API.
 - `ai-node-service eval-compare --baseline old.json --candidate new.json` fails
   on regressions and reports pass-rate deltas.
 - `GET /metrics` exposes in-process Prometheus-compatible HTTP and PostgreSQL
@@ -788,7 +790,7 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
 
 ## 9. Verification snapshot
 
-- `180 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
+- `182 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
 - Ruff: pass; mypy: pass.
 - Docker smoke: Postgres checkpointer, mock LLM/MCP/workspace/DB/KB, AI Node Service.
 - E2E verified: document review, HITL, chat resume, email resume, product advisor
