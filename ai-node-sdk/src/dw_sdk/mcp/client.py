@@ -188,7 +188,7 @@ class MCPToolClient:
                 {
                     "protocolVersion": self._settings.protocol_version,
                     "capabilities": {},
-                    "clientInfo": {"name": "dw-ai-node-sdk", "version": "0.2.0"},
+                    "clientInfo": {"name": "dw-ai-node-sdk", "version": "1.0.0rc1"},
                 },
                 deadline,
             )

@@ -2,6 +2,21 @@
 
 All notable changes to this repository are documented here.
 
+## [1.0.0-rc.1] — 2026-12-03
+
+### Added
+
+- API stability contract (`docs/API_STABILITY.md`).
+- `DWPackage.api_version` and `requires_sdk` validation.
+- Golden DW compatibility test in CI.
+- Second internal pilot DW fixture.
+- DW starter guide and 1.0 release checklist.
+
+### Changed
+
+- SDK, sample, mock services and debugger versioned at `1.0.0rc1`.
+- Compatibility fingerprint includes SDK compatibility metadata.
+
 ## [0.2.0] — 2026-12-03
 
 ### Added

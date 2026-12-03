@@ -50,7 +50,7 @@ class DWPackage:
     graphs: dict[str, GraphSpec]
     resources: PackageResourceResolver
     api_version: str = "dw-sdk/v1"
-    requires_sdk: str = ">=0.2,<2.0"
+    requires_sdk: str = ">=1.0.0rc1,<2.0"
     description: str | None = None
     compatibility_id: str | None = None
     config: Mapping[str, Any] = field(default_factory=dict)
