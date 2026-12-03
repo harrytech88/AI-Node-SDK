@@ -6,17 +6,21 @@ metadata:
 resources:
   instruction:
     path: instructions/support.md
+    sha256: 6705d661939034b82c2c831fb5340f36e4e96201b94623f4c7d76e7054d66764
     version: "1.0"
     media_type: text/markdown
   prompts:
     system:
       path: prompts/system.md
+      sha256: 151931c8c40b93d466992a2c046075f7a37a00e1feefd915bbeae192c94b4d43
       version: "1.0"
     answer:
       path: prompts/answer.md
+      sha256: e23e4704aa7386c396ef05603a7e19a7aa7c03fc67f5f818de552d779bc2c776
       version: "1.0"
   templates:
     answer:
       path: templates/answer.md
+      sha256: 631d7ec8bc9648850aafab4f2e34a69e71570dd3749c9b13815201a957eeb083
       version: "1.0"
       media_type: text/markdown

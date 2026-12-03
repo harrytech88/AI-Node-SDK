@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from dw_sdk.contracts.envelopes import ArtifactRef, ResumeMode
-from dw_sdk.package import DWPackage, GraphSpec
+from dw_sdk.package import DWPackage, GraphSpec, ResourceRef
 from dw_sdk.resources.manifest import PackageResourceResolver
 
 from sample_dw.graphs import (
@@ -47,6 +47,9 @@ def create_package() -> DWPackage:
             description="Load a document, analyze it with an LLM and optional MCP policy, "
             "pause for human review, then write a final report artifact.",
             allowed_resume_modes=frozenset({ResumeMode.EVENT, ResumeMode.FLOWABLE}),
+            output_schema_resource=ResourceRef(
+                "document-review", "schemas/review_output", "1.0"
+            ),
             artifact_extractor=lambda output: [
                 ArtifactRef.model_validate(output["report_artifact"])
             ]

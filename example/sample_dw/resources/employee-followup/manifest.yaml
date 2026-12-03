@@ -6,15 +6,18 @@ metadata:
 resources:
   instruction:
     path: instructions/followup.md
+    sha256: 2ea1f497fb024d2adb565ba398fd1341bdf8e88e44e083ef69bba28f576ccdd6
     version: "1.0"
     media_type: text/markdown
   prompts:
     system:
       path: prompts/system.md
+      sha256: 30d9561d4cec3d290870975c64523569964c9df9399e3171a8933e80b46498de
       version: "1.0"
       media_type: text/markdown
   templates:
     message:
       path: templates/message.md
+      sha256: 5ac997406817d70ae1c86f93faf79eda8a2f839b46ec633baa8d7507b8907185
       version: "1.0"
       media_type: text/markdown

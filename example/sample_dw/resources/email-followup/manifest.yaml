@@ -6,14 +6,17 @@ metadata:
 resources:
   instruction:
     path: instructions/followup.md
+    sha256: e2c06f6c3b97c2836c6815cd6ef266562d16b0d142926a329b58c97aadec9c24
     version: "1.0"
     media_type: text/markdown
   prompts:
     system:
       path: prompts/system.md
+      sha256: 159fcb72c2ec063a8aa4641e9e1d7ae720832879411d87bcef00b0bfc2e0db5c
       version: "1.0"
   templates:
     email:
       path: templates/email.md
+      sha256: ea910fd6e6acfd794a087750ecebe0abb1e04359d365d4b7f27704e5fcc99cf5
       version: "1.0"
       media_type: text/markdown

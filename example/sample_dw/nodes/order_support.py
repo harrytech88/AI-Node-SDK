@@ -179,6 +179,7 @@ class SendSupportAnswerInput(BaseModel):
     customer_id: str
     answer: str
     citations: list[str] = Field(default_factory=list)
+    thread_id: str | None = None
 
 
 class SendSupportAnswerOutput(BaseModel):
@@ -205,14 +206,24 @@ class SendSupportAnswerNode(BaseNode[SendSupportAnswerInput, SendSupportAnswerOu
         )
         result = await context.call_tool(
             "teams.send_message",
-            {"employee_id": input.customer_id, "text": text},
+            {
+                "employee_id": input.customer_id,
+                "text": text,
+                "thread_id": input.thread_id,
+                "correlation_namespace": context.execution_id,
+            },
             idempotency_key=f"{context.execution_id}:support-answer",
             timeout=context.deadline.remaining(),
         )
         content = result.content if isinstance(result.content, dict) else {}
         return SendSupportAnswerOutput(
             message_id=str(content.get("message_id") or f"msg-{context.execution_id}"),
-            correlation_id=str(content.get("thread_id") or f"thread-{context.execution_id}"),
+            correlation_id=str(
+                content.get("correlation_id")
+                or context.scoped_correlation_id(
+                    str(content.get("thread_id") or f"thread-{context.execution_id}")
+                )
+            ),
             text=text,
         )
 

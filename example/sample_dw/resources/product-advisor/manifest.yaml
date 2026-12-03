@@ -6,28 +6,35 @@ metadata:
 resources:
   instruction:
     path: instructions/advisor.md
+    sha256: 51d026c8d2fc810215771a0e9d11ab95b34428ea8225c03f6abf15f857183001
     version: "1.0"
     media_type: text/markdown
   prompts:
     system:
       path: prompts/system.md
+      sha256: 0e7389a33a5b8a2c6125db5ccc832cf49879bef49d967db83a8c34885f5123c6
       version: "1.0"
     reasoning:
       path: prompts/reasoning.md
+      sha256: 83ba6f21e296b855c2e2dba4569c15d7512ac074163de169cd2a0d4e9dbe14f1
       version: "1.0"
     judge:
       path: prompts/judge.md
+      sha256: dd81c375839d5b7e70006f8eaca09384f3f5688d017605ab381f0d61e026bfa2
       version: "1.0"
     final_judge:
       path: prompts/final_judge.md
+      sha256: 81bbe3ddfc6c9898fe20f149f1735b6e5d4071838313d6573a9c558e04182d1e
       version: "1.0"
   templates:
     recommendation:
       path: templates/recommendation.md
+      sha256: 77318b1cb248121c91dbea84447d4dd40f3c30b9b9d2d1d6d5ad3564107605d1
       version: "1.0"
       media_type: text/markdown
   samples:
     catalog:
       path: samples/catalog.json
+      sha256: 163541cb294c0562d32c03cb9167a1e40e43ac8be1f7e14a7c6df78eb24a35fc
       version: "1.0"
       media_type: application/json

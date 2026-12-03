@@ -14,6 +14,15 @@ from dw_sdk.contracts.envelopes import ArtifactRef, ResumeMode
 from dw_sdk.resources.manifest import PackageResourceResolver
 
 
+@dataclass(frozen=True)
+class ResourceRef:
+    """Pinned reference to an immutable capability resource."""
+
+    capability_id: str
+    resource_id: str
+    version: str
+
+
 @dataclass
 class GraphSpec:
     """Explicit package-owned mapping from a stable graph_id to a Graph builder."""
@@ -27,6 +36,8 @@ class GraphSpec:
         default_factory=lambda: frozenset({ResumeMode.EVENT, ResumeMode.FLOWABLE})
     )
     artifact_extractor: Callable[[dict[str, Any]], list[ArtifactRef]] | None = None
+    input_schema_resource: ResourceRef | None = None
+    output_schema_resource: ResourceRef | None = None
 
 
 @dataclass
@@ -62,4 +73,10 @@ class DWPackage:
                 raise ValueError(f"Graph mapping key {graph_id!r} does not match spec.graph_id")
             if not callable(spec.builder):
                 raise ValueError(f"Graph {graph_id!r} has no callable builder")
+            for field_name in ("input_schema_resource", "output_schema_resource"):
+                ref = getattr(spec, field_name)
+                if ref is not None:
+                    self.resources.get_schema(
+                        ref.capability_id, ref.resource_id, ref.version
+                    )
         self.resources.load_all()

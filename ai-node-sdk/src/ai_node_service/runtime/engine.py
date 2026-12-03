@@ -10,6 +10,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 from urllib.parse import urlparse
 
+import jsonschema
 from dw_sdk.contracts.envelopes import (
     ArtifactRef,
     ErrorInfo,
@@ -590,7 +591,20 @@ class ExecutionEngine:
                     )
                     return suspended_result
 
-                output = self._validate_output(spec, result)
+                try:
+                    output = self._validate_output(spec, result)
+                except Exception as exc:
+                    error = normalize_exception(exc, operation="graph.output")
+                    await tracer.emit(
+                        "graph.error",
+                        status="error",
+                        error_code=error.code,
+                        metadata={"retryable": error.retryable},
+                    )
+                    await self._record_failure(claim, error, resume_mode=resume_mode)
+                    technical_result = self._technical_result(claim, error, started)
+                    await self._emit_evaluation(technical_result)
+                    return technical_result
                 artifacts: list[ArtifactRef] = []
                 if spec.artifact_extractor is not None:
                     try:
@@ -844,24 +858,46 @@ class ExecutionEngine:
 
     def _validate_input(self, spec: GraphSpec, value: dict[str, Any]) -> dict[str, Any]:
         if spec.input_model is None:
-            return value
-        try:
-            return spec.input_model.model_validate(value).model_dump(mode="json")
-        except PydanticValidationError as exc:
-            raise normalize_exception(exc, operation="graph.input") from exc
+            normalized = value
+        else:
+            try:
+                normalized = spec.input_model.model_validate(value).model_dump(mode="json")
+            except PydanticValidationError as exc:
+                raise normalize_exception(exc, operation="graph.input") from exc
+        self._validate_schema(spec.input_schema_resource, normalized, "input")
+        return normalized
 
     def _validate_output(self, spec: GraphSpec, value: Any) -> dict[str, Any]:
         if spec.output_model is not None:
             try:
                 validated = spec.output_model.model_validate(value)
-                return validated.model_dump(mode="json")
+                normalized = validated.model_dump(mode="json")
             except PydanticValidationError as exc:
                 raise normalize_exception(exc, operation="graph.output") from exc
-        if not isinstance(value, dict):
+        else:
+            if not isinstance(value, dict):
+                raise validation_error(
+                    "Graph output must be a JSON object", output_type=type(value).__name__
+                )
+            normalized = value
+        self._validate_schema(spec.output_schema_resource, normalized, "output")
+        return normalized
+
+    def _validate_schema(self, ref, value: Any, direction: str) -> None:
+        if ref is None:
+            return
+        schema = self._services.resources.get_schema(
+            ref.capability_id, ref.resource_id, ref.version
+        )
+        try:
+            jsonschema.validate(instance=value, schema=schema)
+        except jsonschema.ValidationError as exc:
             raise validation_error(
-                "Graph output must be a JSON object", output_type=type(value).__name__
-            )
-        return value
+                f"Graph {direction} does not match its declared JSON Schema",
+                direction=direction,
+                path=list(exc.absolute_path),
+                validator=exc.validator,
+            ) from exc
 
     def _terminal_result(self, execution: ExecutionRecord) -> GraphResult:
         status = {

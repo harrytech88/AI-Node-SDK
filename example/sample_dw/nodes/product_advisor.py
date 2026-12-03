@@ -185,6 +185,7 @@ class SendRecommendationInput(BaseModel):
     customer_id: str
     need: NeedClassification
     selection: ProductSelection
+    thread_id: str | None = None
 
 
 class SendRecommendationOutput(BaseModel):
@@ -214,14 +215,24 @@ class SendRecommendationNode(BaseNode[SendRecommendationInput, SendRecommendatio
         )
         result = await context.call_tool(
             "teams.send_message",
-            {"employee_id": input.customer_id, "text": text},
+            {
+                "employee_id": input.customer_id,
+                "text": text,
+                "thread_id": input.thread_id,
+                "correlation_namespace": context.execution_id,
+            },
             idempotency_key=f"{context.execution_id}:advisor-chat",
             timeout=context.deadline.remaining(),
         )
         content = result.content if isinstance(result.content, dict) else {}
         return SendRecommendationOutput(
             message_id=str(content.get("message_id") or f"msg-{context.execution_id}"),
-            correlation_id=str(content.get("thread_id") or f"thread-{context.execution_id}"),
+            correlation_id=str(
+                content.get("correlation_id")
+                or context.scoped_correlation_id(
+                    str(content.get("thread_id") or f"thread-{context.execution_id}")
+                )
+            ),
             text=text,
         )
 

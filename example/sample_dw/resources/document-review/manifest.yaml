@@ -6,25 +6,35 @@ metadata:
 resources:
   instruction:
     path: instructions/review.md
+    sha256: 7da26983eb09b62eb3b8bc4cfce46c332d1da4ff337cf7f128f38d06be8530af
     version: "1.2"
     media_type: text/markdown
   prompts:
     system:
       path: prompts/system.md
+      sha256: 597399ad1bd104d9825a8b9297ef826ab6dc67e536b4b7ab2b30e3830fbd8933
       version: "2.0"
       media_type: text/markdown
   templates:
     report:
       path: templates/report.md
+      sha256: d82005aeb5f3aa451e513aa888431c33db048fe3cdf386b296d813cec0cfe0fc
       version: "1.0"
       media_type: text/markdown
   schemas:
     output:
       path: schemas/analysis.json
+      sha256: 6999fe378ee34d3e714a86d13d4fb6c197b9a84e42fa42780127f3fc90c8de19
+      version: "1.0"
+      media_type: application/schema+json
+    review_output:
+      path: schemas/review-output.json
+      sha256: c163f2fccd17c360037b91f58f363e9d9b9fbf24dbe478898f3d45da2ee380f5
       version: "1.0"
       media_type: application/schema+json
   samples:
     analysis:
       path: samples/analysis.json
+      sha256: 64f434646f300fab1b01e2a96155427f4ece88bbbb8b28b1bc49997c47bf77f0
       version: "1.0"
       media_type: application/json

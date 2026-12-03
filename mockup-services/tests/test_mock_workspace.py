@@ -157,3 +157,33 @@ async def test_ui_and_health_are_served():
     finally:
         await client.aclose()
         await publisher.close()
+
+
+async def test_outbound_scoped_correlation_is_used_for_reply_events():
+    calls: list[tuple[httpx.Request, dict]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        calls.append((request, body))
+        return httpx.Response(200, json={"outcome": "dispatched"})
+
+    client, publisher = make_client(handler)
+    try:
+        outbound = {
+            "thread_id": "thread-scoped",
+            "correlation_id": "exec-123:thread-scoped",
+            "message_id": "msg-scoped",
+            "employee_id": "emp-1",
+            "text": "Scoped message",
+        }
+        assert (await client.post("/api/chat/messages", json=outbound)).status_code == 200
+        reply = await client.post(
+            "/api/chat/threads/thread-scoped/reply",
+            json={"text": "Scoped reply", "sender": "emp-1"},
+        )
+        assert reply.status_code == 200
+        assert reply.json()["delivery"]["correlation_id"] == "exec-123:thread-scoped"
+        assert calls[0][1]["correlation_id"] == "exec-123:thread-scoped"
+    finally:
+        await client.aclose()
+        await publisher.close()

@@ -13,7 +13,7 @@ from dw_sdk.errors.base import TechnicalError
 from dw_sdk.execution.models import ExecutionRecord, ExecutionStatus
 from dw_sdk.integrations.langgraph import as_langgraph_node
 from dw_sdk.node.base import FunctionNode
-from dw_sdk.package import GraphSpec
+from dw_sdk.package import GraphSpec, ResourceRef
 from langgraph.graph import END, START, StateGraph
 
 
@@ -76,7 +76,7 @@ async def test_employee_followup_event_suspend_and_resume(engine_factory):
     )
     suspended = await harness.engine.invoke(invocation)
     assert suspended.status == ResultStatus.SUSPENDED
-    assert suspended.suspension.correlation_id == "thread-1"
+    assert suspended.suspension.correlation_id == f"{invocation.execution_id}:thread-1"
     assert suspended.suspension.event_type == "teams.message.received"
 
     resumed = await harness.engine.resume(
@@ -99,7 +99,10 @@ async def test_email_followup_event_suspend_and_resume(engine_factory):
     )
     suspended = await harness.engine.invoke(invocation)
     assert suspended.status == ResultStatus.SUSPENDED
-    assert suspended.suspension.correlation_id == "email-thread-1"
+    assert (
+        suspended.suspension.correlation_id
+        == f"{invocation.execution_id}:email-thread-1"
+    )
     assert suspended.suspension.event_type == "email.reply.received"
 
     resumed = await harness.engine.resume(
@@ -271,7 +274,7 @@ async def test_product_advisor_agentic_chat_and_ai_judge(engine_factory):
     suspended = await harness.engine.invoke(invocation)
     assert suspended.status == ResultStatus.SUSPENDED, suspended.error
     assert suspended.suspension.event_type == "teams.message.received"
-    assert suspended.suspension.correlation_id == "thread-1"
+    assert suspended.suspension.correlation_id == f"{invocation.execution_id}:thread-1"
     sent = [call for call in harness.tools.calls if call[0] == "teams.send_message"]
     assert sent and "What matters most" in sent[-1][1]["text"]
 
@@ -594,3 +597,19 @@ async def test_async_invocation_queues_webhook_after_completion(engine_factory):
     assert calls[0].url == "https://hooks.example.test/finished"
     assert await harness.store.pending_outbox(topic="async_webhook") == []
     await publisher.close()
+
+
+async def test_graph_output_schema_resource_is_enforced(engine_factory):
+    harness = await engine_factory()
+    harness.package.graphs["failure-demo"].output_schema_resource = ResourceRef(
+        "document-review", "schemas/review_output", "1.0"
+    )
+    result = await harness.engine.invoke(
+        GraphInvocation(
+            graph_id="failure-demo",
+            execution_id="exec-schema-output",
+            input={"mode": "success"},
+        )
+    )
+    assert result.status == ResultStatus.TECHNICAL_ERROR
+    assert result.error.code == "VALIDATION_ERROR"

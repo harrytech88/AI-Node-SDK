@@ -10,6 +10,7 @@ from pydantic import BaseModel
 class SendMessageInput(BaseModel):
     employee_id: str
     message: str
+    thread_id: str | None = None
 
 
 class SendMessageOutput(BaseModel):
@@ -32,13 +33,23 @@ class SendMessageNode(BaseNode[SendMessageInput, SendMessageOutput]):
         )
         result = await context.call_tool(
             "teams.send_message",
-            {"employee_id": input.employee_id, "text": text},
+            {
+                "employee_id": input.employee_id,
+                "text": text,
+                "thread_id": input.thread_id,
+                "correlation_namespace": context.execution_id,
+            },
             idempotency_key=f"{context.execution_id}:teams-send",
             timeout=context.deadline.remaining(),
         )
         content = result.content if isinstance(result.content, dict) else {}
         message_id = str(content.get("message_id") or f"msg-{context.execution_id}")
-        correlation_id = str(content.get("thread_id") or f"thread-{context.execution_id}")
+        correlation_id = str(
+            content.get("correlation_id")
+            or context.scoped_correlation_id(
+                str(content.get("thread_id") or f"thread-{context.execution_id}")
+            )
+        )
         return SendMessageOutput(
             message_id=message_id,
             correlation_id=correlation_id,

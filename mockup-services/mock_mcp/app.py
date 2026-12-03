@@ -159,15 +159,23 @@ async def invoke(
         employee_id = str(request.arguments.get("employee_id", "unknown"))
         text = str(request.arguments.get("text", ""))
         correlation_key = request.idempotency_key or (employee_id + text)
+        thread_id = str(
+            request.arguments.get("thread_id")
+            or _stable_id("thread", correlation_key)
+        )
+        namespace = str(request.arguments.get("correlation_namespace") or "")
+        correlation_id = f"{namespace}:{thread_id}" if namespace else thread_id
         content = {
             "message_id": _stable_id("msg", correlation_key),
-            "thread_id": _stable_id("thread", correlation_key),
+            "thread_id": thread_id,
+            "correlation_id": correlation_id,
             "delivered": True,
         }
         await _forward_workspace(
             "/api/chat/messages",
             {
-                "thread_id": content["thread_id"],
+                "thread_id": thread_id,
+                "correlation_id": correlation_id,
                 "message_id": content["message_id"],
                 "employee_id": employee_id,
                 "text": text,
@@ -182,9 +190,16 @@ async def invoke(
         correlation_key = request.idempotency_key or (
             "|".join(recipients) + subject + body
         )
+        thread_id = str(
+            request.arguments.get("thread_id")
+            or _stable_id("email-thread", correlation_key)
+        )
+        namespace = str(request.arguments.get("correlation_namespace") or "")
+        correlation_id = f"{namespace}:{thread_id}" if namespace else thread_id
         content = {
             "email_id": _stable_id("email", correlation_key),
-            "thread_id": _stable_id("email-thread", correlation_key),
+            "thread_id": thread_id,
+            "correlation_id": correlation_id,
             "to": recipients,
             "subject": subject,
             "delivered": True,
@@ -192,7 +207,8 @@ async def invoke(
         await _forward_workspace(
             "/api/email/messages",
             {
-                "thread_id": content["thread_id"],
+                "thread_id": thread_id,
+                "correlation_id": correlation_id,
                 "email_id": content["email_id"],
                 "to": recipients,
                 "subject": subject,

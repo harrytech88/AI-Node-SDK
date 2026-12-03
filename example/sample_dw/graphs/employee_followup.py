@@ -43,10 +43,11 @@ def build_employee_followup(services, checkpointer):
 
     async def send_message(state: FollowupState, config: RunnableConfig) -> dict[str, Any]:
         scope = scope_from_config(config)
-        result = await run_node(send_node, state, scope.context_for(send_node))
-        if state.get("channel_thread_id"):
-            result["correlation_id"] = state["channel_thread_id"]
-        return result
+        return await run_node(
+            send_node,
+            {**state, "thread_id": state.get("channel_thread_id")},
+            scope.context_for(send_node),
+        )
 
     async def wait_for_reply(state: FollowupState, config: RunnableConfig) -> dict[str, Any]:
         scope = scope_from_config(config)

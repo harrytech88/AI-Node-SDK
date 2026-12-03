@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "required": ["approved", "risk_score", "summary", "issues", "decision", "report_artifact"],
+  "properties": {
+    "approved": {"type": "boolean"},
+    "risk_score": {"type": "integer", "minimum": 0, "maximum": 100},
+    "summary": {"type": "string"},
+    "issues": {"type": "array", "items": {"type": "string"}},
+    "decision": {"type": "string"},
+    "report_artifact": {"type": "object"}
+  }
+}

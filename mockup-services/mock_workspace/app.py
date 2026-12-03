@@ -21,6 +21,7 @@ STATIC_DIR = Path(__file__).parent / "static"
 
 class OutboundChat(BaseModel):
     thread_id: str | None = None
+    correlation_id: str | None = None
     message_id: str | None = None
     employee_id: str = "demo-employee"
     text: str = Field(min_length=1)
@@ -34,6 +35,7 @@ class ChatReply(BaseModel):
 
 class OutboundEmail(BaseModel):
     thread_id: str | None = None
+    correlation_id: str | None = None
     email_id: str | None = None
     to: list[str] = Field(default_factory=lambda: ["demo@example.test"])
     subject: str = Field(min_length=1)
@@ -120,6 +122,7 @@ def create_app(
     async def create_chat_message(request: OutboundChat):
         thread, created = await store.upsert_chat_outbound(
             thread_id=request.thread_id,
+            correlation_id=request.correlation_id,
             message_id=request.message_id,
             participant=request.employee_id,
             text=request.text,
@@ -136,7 +139,7 @@ def create_app(
         except KeyError as exc:
             raise HTTPException(status_code=404, detail="chat_thread_not_found") from exc
         event = _event(
-            correlation_id=thread_id,
+            correlation_id=str(thread.get("correlation_id") or thread_id),
             event_type="teams.message.received",
             payload={
                 "text": request.text,
@@ -166,6 +169,7 @@ def create_app(
     async def create_email_message(request: OutboundEmail):
         thread, created = await store.upsert_email_outbound(
             thread_id=request.thread_id,
+            correlation_id=request.correlation_id,
             email_id=request.email_id,
             recipients=request.to,
             subject=request.subject,
@@ -182,7 +186,7 @@ def create_app(
         except KeyError as exc:
             raise HTTPException(status_code=404, detail="email_thread_not_found") from exc
         event = _event(
-            correlation_id=thread_id,
+            correlation_id=str(thread.get("correlation_id") or thread_id),
             event_type="email.reply.received",
             payload={
                 "body": request.body,

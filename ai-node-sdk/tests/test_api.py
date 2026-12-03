@@ -115,7 +115,7 @@ async def test_api_event_endpoint_and_execution_query(api_client):
 
     event = {
         "event_id": "api-event-1",
-        "correlation_id": "thread-1",
+        "correlation_id": "api-followup-1:thread-1",
         "event_type": "teams.message.received",
         "occurred_at": __import__("datetime").datetime.now(
             __import__("datetime").timezone.utc

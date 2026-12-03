@@ -77,6 +77,7 @@ class WorkspaceStore:
         self,
         *,
         thread_id: str | None,
+        correlation_id: str | None = None,
         message_id: str | None,
         participant: str,
         text: str,
@@ -90,6 +91,7 @@ class WorkspaceStore:
             if thread is None:
                 thread = {
                     "thread_id": thread_id,
+                    "correlation_id": correlation_id or thread_id,
                     "title": title or f"Chat with {participant}",
                     "participant": participant,
                     "created_at": utcnow_iso(),
@@ -98,6 +100,8 @@ class WorkspaceStore:
                 }
                 self.chat_threads[thread_id] = thread
                 created = True
+            if correlation_id:
+                thread["correlation_id"] = correlation_id
             existing = next(
                 (item for item in thread["messages"] if item["message_id"] == message_id),
                 None,
@@ -156,6 +160,7 @@ class WorkspaceStore:
         self,
         *,
         thread_id: str | None,
+        correlation_id: str | None = None,
         email_id: str | None,
         recipients: list[str],
         subject: str,
@@ -169,6 +174,7 @@ class WorkspaceStore:
             if thread is None:
                 thread = {
                     "thread_id": thread_id,
+                    "correlation_id": correlation_id or thread_id,
                     "subject": subject,
                     "participants": ["digital-worker@example.test", *recipients],
                     "created_at": utcnow_iso(),
@@ -177,6 +183,8 @@ class WorkspaceStore:
                 }
                 self.email_threads[thread_id] = thread
                 created = True
+            if correlation_id:
+                thread["correlation_id"] = correlation_id
             existing = next(
                 (item for item in thread["messages"] if item["message_id"] == email_id),
                 None,

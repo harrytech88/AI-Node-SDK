@@ -53,6 +53,7 @@ class ResourceEntry(BaseModel):
 
     path: str = Field(min_length=1)
     version: str = Field(min_length=1)
+    sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
     media_type: str | None = None
     description: str | None = None
 
@@ -126,6 +127,16 @@ class CapabilityManifest(BaseModel):
                     capability=self.metadata.id,
                     resource=resource_id,
                     version=entry.version,
+                )
+            actual = hashlib.sha256(path.read_bytes()).hexdigest()
+            if actual != entry.sha256:
+                raise resource_error(
+                    "Resource content hash does not match the manifest",
+                    capability=self.metadata.id,
+                    resource=resource_id,
+                    version=entry.version,
+                    expected=entry.sha256,
+                    actual=actual,
                 )
 
 
@@ -349,6 +360,46 @@ class PackageResourceResolver:
                 resource=resource_id,
                 version=resource.version,
             ) from exc
+
+    def get_schema(
+        self,
+        capability_id: str,
+        resource_id: str,
+        version: str | None = None,
+    ) -> dict[str, Any]:
+        resource = self.get(capability_id, resource_id, version)
+        if resource.kind != ResourceKind.SCHEMA:
+            raise resource_error(
+                "Resource is not a JSON Schema",
+                capability=capability_id,
+                resource=resource_id,
+            )
+        try:
+            schema = json.loads(resource.content)
+        except json.JSONDecodeError as exc:
+            raise resource_error(
+                "Schema resource is not valid JSON",
+                capability=capability_id,
+                resource=resource_id,
+            ) from exc
+        if not isinstance(schema, dict):
+            raise resource_error(
+                "JSON Schema resource must be a JSON object",
+                capability=capability_id,
+                resource=resource_id,
+            )
+        import jsonschema
+
+        try:
+            jsonschema.Draft202012Validator.check_schema(schema)
+        except jsonschema.SchemaError as exc:
+            raise resource_error(
+                "Schema resource is not a valid JSON Schema",
+                capability=capability_id,
+                resource=resource_id,
+                reason=exc.message,
+            ) from exc
+        return schema
 
     def get_model(
         self,

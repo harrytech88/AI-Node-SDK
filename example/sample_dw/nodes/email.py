@@ -11,6 +11,7 @@ class SendEmailInput(BaseModel):
     to: str
     subject: str
     message: str
+    thread_id: str | None = None
 
 
 class SendEmailOutput(BaseModel):
@@ -33,14 +34,28 @@ class SendEmailNode(BaseNode[SendEmailInput, SendEmailOutput]):
         )
         result = await context.call_tool(
             "email.send",
-            {"to": [input.to], "subject": input.subject, "body": body},
+            {
+                "to": [input.to],
+                "subject": input.subject,
+                "body": body,
+                "thread_id": input.thread_id,
+                "correlation_namespace": context.execution_id,
+            },
             idempotency_key=f"{context.execution_id}:email-send",
             timeout=context.deadline.remaining(),
         )
         content = result.content if isinstance(result.content, dict) else {}
         return SendEmailOutput(
             email_id=str(content.get("email_id") or f"email-{context.execution_id}"),
-            correlation_id=str(content.get("thread_id") or f"email-thread-{context.execution_id}"),
+            correlation_id=str(
+                content.get("correlation_id")
+                or context.scoped_correlation_id(
+                    str(
+                        content.get("thread_id")
+                        or f"email-thread-{context.execution_id}"
+                    )
+                )
+            ),
             subject=input.subject,
             body=body,
         )

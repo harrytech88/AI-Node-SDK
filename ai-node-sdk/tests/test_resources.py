@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from dw_sdk.errors.base import TechnicalError
+from dw_sdk.package import ResourceRef
 from dw_sdk.resources.manifest import PackageResourceResolver, ResourceKind
 
 EXAMPLE_RESOURCES = Path(__file__).parents[2] / "example" / "sample_dw" / "resources"
@@ -122,3 +123,38 @@ def test_package_compatibility_changes_with_resources(sample_package):
     )
     sample_package.resources = overridden
     assert sample_package.compute_compatibility_id() != baseline
+
+
+def test_resource_hash_mismatch_is_rejected(tmp_path):
+    capability = tmp_path / "resources" / "bad"
+    (capability / "instructions").mkdir(parents=True)
+    resource = capability / "instructions" / "a.md"
+    resource.write_text("one", encoding="utf-8")
+    import hashlib
+
+    digest = hashlib.sha256(b"different").hexdigest()
+    (capability / "manifest.yaml").write_text(
+        f"""
+apiVersion: dw-sdk/v1
+kind: Capability
+metadata: {{id: bad}}
+resources:
+  instruction:
+    path: instructions/a.md
+    sha256: {digest}
+    version: "1.0"
+""",
+        encoding="utf-8",
+    )
+    with pytest.raises(TechnicalError) as error:
+        PackageResourceResolver(tmp_path / "resources").load_all()
+    assert error.value.code == "RESOURCE_ERROR"
+
+
+def test_package_validates_pinned_schema_resource(sample_package):
+    sample_package.validate()
+    sample_package.graphs["document-review"].output_schema_resource = ResourceRef(
+        "document-review", "schemas/missing", "1.0"
+    )
+    with pytest.raises(TechnicalError):
+        sample_package.validate()

@@ -86,7 +86,8 @@ async def test_event_resumes_suspended_execution_and_dedupes(engine_factory):
     )
     await harness.engine.invoke(invocation)
 
-    body = event_body()
+    correlation_id = f"{invocation.execution_id}:thread-1"
+    body = event_body(correlation_id=correlation_id)
     first = await ingress.handle(body, None)
     assert first.outcome == "dispatched"
     assert first.result.status == ResultStatus.COMPLETED
@@ -95,7 +96,9 @@ async def test_event_resumes_suspended_execution_and_dedupes(engine_factory):
     assert duplicate.outcome == "duplicate"
 
     # A new event_id with an already-consumed correlation must not resume again.
-    second = await ingress.handle(event_body(event_id="event-2"), None)
+    second = await ingress.handle(
+        event_body(event_id="event-2", correlation_id=correlation_id), None
+    )
     assert second.outcome == "duplicate"
     record = await harness.store.get_execution(invocation.execution_id)
     assert record.attempt_count == 2
@@ -107,7 +110,7 @@ async def test_event_before_suspension_commit_is_not_lost(engine_factory):
 
     early_event = InboundEvent(
         event_id="event-early",
-        correlation_id="thread-1",
+        correlation_id="exec-early:thread-1",
         event_type="teams.message.received",
         payload={"text": "Early reply"},
     )
@@ -118,7 +121,9 @@ async def test_event_before_suspension_commit_is_not_lost(engine_factory):
     assert stored.status == InboxStatus.FAILED
 
     invocation = GraphInvocation(
-        graph_id="employee-followup", input={"employee_id": "e9", "message": "Ping"}
+        graph_id="employee-followup",
+        execution_id="exec-early",
+        input={"employee_id": "e9", "message": "Ping"},
     )
     suspended = await harness.engine.invoke(invocation)
     assert suspended.status == ResultStatus.SUSPENDED
