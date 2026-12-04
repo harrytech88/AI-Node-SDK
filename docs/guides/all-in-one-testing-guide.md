@@ -821,7 +821,7 @@ Một build được coi là pass all-in-one khi:
 - `pytest` pass:
 
 ```bash
-uv run pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests -q
+uv run pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests tools/create-dw/tests -q
 ```
 
 Kỳ vọng hiện tại:

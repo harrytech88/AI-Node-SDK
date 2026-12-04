@@ -2,6 +2,25 @@
 
 All notable changes to this repository are documented here.
 
+## [Unreleased]
+
+### Added
+
+- Diagram-first architecture overview at `docs/architecture-overview/` covering
+  the system, SDK and recommended DW package structure.
+
+### Changed
+
+- Documentation audit: compressed the tech-debt register to current status,
+  moved the historical implementation plan out of the shipped docs, updated
+  release/requirements baselines and refreshed debugger capabilities.
+- Regenerated `docs/api/reference.md` without inherited Pydantic/base-class
+  docstrings.
+
+### Removed
+
+- Unused internal `dw_sdk.context` re-export module (not part of the stable API).
+
 ## [1.0.0] — 2026-12-03
 
 First stable developer release.

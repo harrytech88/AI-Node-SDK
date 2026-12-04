@@ -46,7 +46,10 @@ def _signature(value: object) -> str:
 
 
 def _summary(value: object) -> str:
-    doc = inspect.getdoc(value) or ""
+    # Only use a docstring declared on the public object itself. ``inspect.getdoc``
+    # falls back to base classes, which leaks Pydantic's own documentation into
+    # the generated reference for contracts that inherit ``BaseModel``.
+    doc = inspect.cleandoc(getattr(value, "__doc__", None) or "")
     return doc.split("\n\n", 1)[0].replace("\n", " ").strip()
 
 

@@ -2,15 +2,15 @@
 
 **Document ID:** DW-SDK-SRS  
 **Version:** 1.0  
-**Status:** MVP baseline  
-**Date:** 2026-12-02  
+**Status:** 1.0 baseline (MVP scope)<br>
+**Date:** 2026-12-04
 **Related document:** `TECHNICAL_ARCHITECTURE.md`
 
 ## 1. Introduction
 
 ### 1.1 Purpose
 
-This SRS defines the functional and non-functional requirements for the Python Digital Worker AI Node SDK (`dw-sdk`) and its hosting AI Node Service runtime. It translates the agreed architecture into implementable and testable MVP requirements.
+This SRS defines the functional and non-functional requirements for the Python Digital Worker AI Node SDK (`dw-sdk`) and its hosting AI Node Service runtime. It translates the agreed architecture into implementable and testable requirements for the 1.0 baseline.
 
 ### 1.2 Product scope
 

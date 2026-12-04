@@ -149,6 +149,14 @@ Mở <http://localhost:8100>.
 `dw_trace_events`. Chỉ bật trong môi trường local/trusted. Không public debugger
 hoặc debug endpoint ra Internet.
 
+Nếu cần bảo vệ UI/API debugger, đặt:
+
+```text
+DEBUGGER_API_TOKEN=<token>
+```
+
+Mở UI bằng `http://debugger:8100/?token=<token>`.
+
 ---
 
 ## 4. Giao diện Debugger
@@ -354,8 +362,8 @@ Kiểm tra:
 - `send-support-answer.output` có message id/correlation.
 - Output cuối `retrieved_chunks` có khớp với citations không.
 
-Lưu ý: trace hiện tại ở cấp Node, chưa có child span cho từng MCP/DB/KB call.
-Nếu nghi ngờ external service, kiểm tra trực tiếp:
+Lưu ý: trace có child span cho LLM (`llm.*`) và MCP (`mcp.tool.*`).
+DB/KB call bên trong MCP vẫn nên kiểm tra trực tiếp:
 
 ```bash
 curl -s http://localhost:8004/api/customers/cust-1
@@ -511,12 +519,14 @@ input, output, metadata, error_code
 
 ### 7.3 Giới hạn hiện tại
 
-- Chỉ trace graph/node, chưa có LLM request/MCP/DB/KB child span.
-- Chưa có retention/cleanup tự động cho `dw_trace_events`.
-- Chưa có auth cho UI; chỉ dựa vào network + `x-debug-token` cho API.
-- Debugger chỉ đọc Flowable, chưa có retry/complete/cancel.
+- Trace có graph/node và child span cho LLM/MCP; DB/KB call bên trong MCP chưa
+  được tách thành trace event riêng.
+- `dw_trace_events` có retention qua `DW_DEBUG__RETENTION_DAYS` và recovery
+  cleanup.
+- UI/API debugger có thể bảo vệ bằng `DEBUGGER_API_TOKEN`.
+- Debugger vẫn read-only với Flowable: chưa có retry/complete/cancel.
 - Chưa có replay/compare tự động.
-- Các giới hạn này nằm trong `docs/TECH_DEBT.md` (`TD-34`).
+- Các giới hạn còn lại nằm trong `docs/TECH_DEBT.md` (`TD-34`).
 
 ---
 
@@ -525,7 +535,7 @@ input, output, metadata, error_code
 | Triệu chứng | Nguyên nhân | Cách xử lý |
 |---|---|---|
 | Debugger 404 khi lấy trace | `DW_DEBUG__ENABLED=false` | Restart service với `DW_DEBUG_ENABLED=true` |
-| Debugger 401 | Token không khớp | `AI_DEBUG_TOKEN` = `DW_DEBUG_API_TOKEN` |
+| Debugger 401 | Token không khớp | `AI_DEBUG_TOKEN` = `DW_DEBUG_API_TOKEN`; nếu bật UI auth, kiểm tra `DEBUGGER_API_TOKEN` |
 | Không có `node.start/end` | Chưa bật trace hoặc execution cũ | Force recreate service, chạy execution mới |
 | Có node event nhưng không có input/output | `capture_io=false` | Bật `DW_DEBUG_CAPTURE_IO=true`, chạy lại |
 | Input/output bị cắt | Payload vượt giới hạn | Tăng `DW_DEBUG__MAX_PAYLOAD_CHARS` |

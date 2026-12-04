@@ -27,8 +27,6 @@ Base for wire contracts: strict about unknown fields.
 
 _class_
 
-Base for wire contracts: strict about unknown fields.
-
 ### `EvaluationEvent`
 
 _class_
@@ -63,33 +61,23 @@ External event envelope accepted by authenticated event ingress.
 
 _class_
 
-str(object='') -> str str(bytes_or_buffer[, encoding[, errors]]) -> str
-
 ### `ResumeEvent`
 
 _class_
-
-Base for wire contracts: strict about unknown fields.
 
 ### `ResumeMode`
 
 _class_
 
-str(object='') -> str str(bytes_or_buffer[, encoding[, errors]]) -> str
-
 ### `ResumeRequest`
 
 _class_
-
-Base for wire contracts: strict about unknown fields.
 
 Methods: `resume_payload(self) -> 'dict[str, Any]'`
 
 ### `SuspensionMode`
 
 _class_
-
-str(object='') -> str str(bytes_or_buffer[, encoding[, errors]]) -> str
 
 ### `SuspensionReceipt`
 
@@ -121,8 +109,6 @@ Methods: `to_dict(self) -> 'dict[str, Any]'`, `to_error_info(self) -> 'ErrorInfo
 ### `ErrorCategory`
 
 _class_
-
-str(object='') -> str str(bytes_or_buffer[, encoding[, errors]]) -> str
 
 ### `TechnicalError`
 
@@ -211,43 +197,29 @@ Execution coordination contracts (no Graph state is stored here).
 
 _class_
 
-!!! abstract "Usage Documentation"     [Models](../concepts/models.md)
-
 ### `AttemptRecord`
 
 _class_
-
-!!! abstract "Usage Documentation"     [Models](../concepts/models.md)
 
 ### `AttemptStatus`
 
 _class_
 
-str(object='') -> str str(bytes_or_buffer[, encoding[, errors]]) -> str
-
 ### `CorrelationRecord`
 
 _class_
-
-!!! abstract "Usage Documentation"     [Models](../concepts/models.md)
 
 ### `CorrelationStatus`
 
 _class_
 
-str(object='') -> str str(bytes_or_buffer[, encoding[, errors]]) -> str
-
 ### `ExecutionRecord`
 
 _class_
 
-!!! abstract "Usage Documentation"     [Models](../concepts/models.md)
-
 ### `ExecutionStatus`
 
 _class_
-
-str(object='') -> str str(bytes_or_buffer[, encoding[, errors]]) -> str
 
 ### `ExecutionStore`
 
@@ -261,25 +233,17 @@ Methods: `accept_event(self, event: 'InboundEvent') -> 'bool'`, `append_outbox(s
 
 _class_
 
-!!! abstract "Usage Documentation"     [Models](../concepts/models.md)
-
 ### `InboxStatus`
 
 _class_
-
-str(object='') -> str str(bytes_or_buffer[, encoding[, errors]]) -> str
 
 ### `OutboxRecord`
 
 _class_
 
-!!! abstract "Usage Documentation"     [Models](../concepts/models.md)
-
 ### `OutboxStatus`
 
 _class_
-
-str(object='') -> str str(bytes_or_buffer[, encoding[, errors]]) -> str
 
 ### `PendingInvocationRecord`
 
@@ -290,8 +254,6 @@ Durable async-invocation queue entry; deleted/pruned after completion.
 ### `PendingInvocationStatus`
 
 _class_
-
-str(object='') -> str str(bytes_or_buffer[, encoding[, errors]]) -> str
 
 
 ## `dw_sdk.execution.scope`
@@ -364,8 +326,6 @@ Methods: `call_tool(self, tool: 'str', arguments: 'dict[str, Any]', *, operation
 
 _class_
 
-Base class for protocol classes.
-
 Methods: `after_node(self, node: 'BaseNode', output: 'dict[str, Any]', context: 'NodeContext') -> 'None'`, `before_node(self, node: 'BaseNode', input: 'Any', context: 'NodeContext') -> 'None'`, `on_error(self, node: 'BaseNode', error: 'TechnicalError', context: 'NodeContext') -> 'None'`
 
 ### `NodeRetryPolicy`
@@ -410,15 +370,11 @@ Capability manifest models and package-local resource resolution.
 
 _class_
 
-!!! abstract "Usage Documentation"     [Models](../concepts/models.md)
-
 Methods: `validate_files(self, capability_dir: 'Path') -> 'None'`
 
 ### `CapabilityMetadata`
 
 _class_
-
-!!! abstract "Usage Documentation"     [Models](../concepts/models.md)
 
 ### `PackageResourceResolver`
 
@@ -438,13 +394,9 @@ Resource(capability_id: 'str', resource_id: 'str', version: 'str', kind: 'Resour
 
 _class_
 
-!!! abstract "Usage Documentation"     [Models](../concepts/models.md)
-
 ### `ResourceKind`
 
 _class_
-
-str(object='') -> str str(bytes_or_buffer[, encoding[, errors]]) -> str
 
 ### `load_manifest(path: 'str | Path') -> 'CapabilityManifest'`
 
@@ -459,15 +411,11 @@ Provider-neutral LLM contract and OpenAI-compatible adapter.
 
 _class_
 
-Base class for protocol classes.
-
 Methods: `chat(self, messages: 'Sequence[Message]', *, model: 'str', temperature: 'float', max_tokens: 'int', response_format: 'dict[str, Any] | None', timeout: 'float | None') -> 'ProviderResponse'`, `close(self) -> 'None'`, `stream(self, messages: 'Sequence[Message]', *, model: 'str', temperature: 'float', max_tokens: 'int', timeout: 'float | None') -> 'AsyncIterator[str]'`
 
 ### `LLMResponse`
 
 _class_
-
-!!! abstract "Usage Documentation"     [Models](../concepts/models.md)
 
 ### `LLMService`
 
@@ -480,8 +428,6 @@ Methods: `close(self) -> 'None'`, `generate(self, messages: 'Sequence[Message] |
 ### `LLMUsage`
 
 _class_
-
-!!! abstract "Usage Documentation"     [Models](../concepts/models.md)
 
 ### `OpenAIProvider`
 
@@ -500,8 +446,6 @@ ProviderResponse(text: 'str', model: 'str', finish_reason: 'str | None' = None, 
 ### `StructuredResponse`
 
 _class_
-
-!!! abstract "Usage Documentation"     [Models](../concepts/models.md)
 
 ### `TracedLLMService`
 
@@ -536,15 +480,11 @@ Methods: `close(self) -> 'None'`, `invoke(self, tool: 'str', arguments: 'dict[st
 
 _class_
 
-Base class for protocol classes.
-
 Methods: `invoke(self, tool: 'str', arguments: 'dict[str, Any]', *, idempotency_key: 'str | None' = None, timeout: 'float | None' = None) -> 'ToolResult'`
 
 ### `ToolResult`
 
 _class_
-
-!!! abstract "Usage Documentation"     [Models](../concepts/models.md)
 
 
 ## `dw_sdk.artifacts.store`
@@ -561,13 +501,9 @@ ArtifactInfo(uri: 'str', content_type: 'str | None', size: 'int | None', checksu
 
 _class_
 
-Base class for protocol classes.
-
 ### `ArtifactStore`
 
 _class_
-
-Base class for protocol classes.
 
 Methods: `info(self, ref: 'ArtifactRef') -> 'ArtifactInfo'`, `read(self, ref: 'ArtifactRef', *, max_bytes: 'int | None' = None) -> 'bytes'`, `write(self, data: 'bytes', *, filename: 'str', content_type: 'str | None' = None, metadata: 'dict | None' = None) -> 'ArtifactRef'`
 
@@ -614,21 +550,15 @@ Methods: `bpmn_error(self, task_id: 'str', *, error_code: 'str', error_message: 
 
 _class_
 
-!!! abstract "Usage Documentation"     [Models](../concepts/models.md)
-
 Methods: `variable_values(self) -> 'dict[str, Any]'`
 
 ### `FlowableTaskHandler`
 
 _class_
 
-Base class for protocol classes.
-
 ### `FlowableVariable`
 
 _class_
-
-!!! abstract "Usage Documentation"     [Models](../concepts/models.md)
 
 ### `flowable_variable_error(message: 'str', **details: 'Any')`
 
@@ -653,8 +583,6 @@ OpenTelemetry wiring and privacy-safe structured logging.
 ### `JsonFormatter`
 
 _class_
-
-Formatter instances are used to convert a LogRecord to text.
 
 Methods: `format(self, record: 'logging.LogRecord') -> 'str'`
 
@@ -696,25 +624,17 @@ AI Node Service configuration composed from SDK-owned section schemas.
 
 _class_
 
-!!! abstract "Usage Documentation"     [Models](../concepts/models.md)
-
 ### `AppSettings`
 
 _class_
-
-!!! abstract "Usage Documentation"     [Models](../concepts/models.md)
 
 ### `DebugSettings`
 
 _class_
 
-!!! abstract "Usage Documentation"     [Models](../concepts/models.md)
-
 ### `ServiceSettings`
 
 _class_
-
-!!! abstract "Usage Documentation"     [Models](../concepts/models.md)
 
 ### `default_config_files() -> 'list[str]'`
 
@@ -759,8 +679,6 @@ Methods: `authenticate(self, body: 'bytes', signature: 'str | None') -> 'bool'`,
 ### `EventOutcome`
 
 _class_
-
-!!! abstract "Usage Documentation"     [Models](../concepts/models.md)
 
 ### `sign_body(secret: 'str', body: 'bytes') -> 'str'`
 
@@ -834,8 +752,6 @@ Methods: `close(self) -> 'None'`, `find_process(self, *, process_instance_id: 's
 ### `Settings`
 
 _class_
-
-!!! abstract "Usage Documentation"     [Models](../concepts/models.md)
 
 ### `create_app(*, settings: 'Settings | None' = None, ai_transport: 'httpx.AsyncBaseTransport | None' = None, flowable_transport: 'httpx.AsyncBaseTransport | None' = None) -> 'FastAPI'`
 

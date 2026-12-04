@@ -485,7 +485,7 @@ deploy/observability/grafana-dashboard.json
 ## 4. Test và evaluation
 
 ```bash
-uv run pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests -q
+uv run pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests tools/create-dw/tests -q
 uv run ruff check ai-node-sdk example mockup-services scripts tools
 uv run mypy ai-node-sdk/src --ignore-missing-imports
 

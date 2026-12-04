@@ -24,6 +24,9 @@ End-to-end implementation of the design in [`docs/`](docs/):
 Flowable owns business orchestration. LangGraph owns Graph state, interrupts and
 checkpoints. The SDK/service never implements a second workflow or Graph engine.
 
+> **Architecture map:** start with [`docs/architecture-overview/`](docs/architecture-overview/)
+> (open `index.html` in a browser) for the system, SDK and DW package views.
+>
 > **Contributing:** see [`CONTRIBUTING.md`](CONTRIBUTING.md). API docs are generated
 > in [`docs/api/`](docs/api/); release steps are in [`docs/RELEASE.md`](docs/RELEASE.md);
 > the 1.0 plan is in [`docs/RELEASE_1.0_PLAN.md`](docs/RELEASE_1.0_PLAN.md), API
@@ -820,8 +823,9 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
 - If audit requirements conflict with privacy, set
   `runtime.persist_final_output=true` to replay terminal output idempotently. The
   default keeps final business output out of the coordination ledger.
-- Mock services are in-memory/demo-only. `mock_knowledge` is keyword retrieval, not
-  vector RAG. See `docs/TECH_DEBT.md` (`TD-31`, `TD-33`).
+- Mock services are demo implementations with JSON-file durability for the mock
+  workspace. `mock_knowledge` uses hash-vector + lexical hybrid retrieval, not a
+  production vector database. See `docs/TECH_DEBT.md` (`TD-33`).
 - Flowable 7.1 external jobs have no lock-extension endpoint; keep the lock
   duration above the attempt deadline.
 
@@ -834,6 +838,7 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
   with AI judge, order support with DB + RAG, Flowable-triggered resume, and the
   standalone debugger reading AI trace/state + Flowable activity/variables.
 - Postgres integration test passes when `DW_TEST_POSTGRES_DSN` is set.
-- Debug trace is opt-in and local/debug-tool oriented; see `TD-34` for retention,
-  child LLM/MCP spans and auth hardening.
+- Debug trace is opt-in and local/debug-tool oriented. It includes LLM/MCP child
+  spans, retention and optional `DEBUGGER_API_TOKEN`; see `TD-34` for the
+  read-only Flowable boundary.
 - Known gaps and upgrade backlog: [`docs/TECH_DEBT.md`](docs/TECH_DEBT.md).

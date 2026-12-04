@@ -1,5 +1,8 @@
 # Release 1.0.0 — Developer Release Plan
 
+**Status:** Released 2026-12-03 (`v1.0.0`, `v1.0.0-rc.1`).<br>
+**Kept for:** release rationale, gates and upgrade expectations.
+
 ## Goal
 
 Release a stable SDK for teams building Digital Workers, without forcing a

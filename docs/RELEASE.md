@@ -3,14 +3,17 @@
 See `docs/RELEASE_1.0_PLAN.md` for the developer-release scope and
 `docs/API_STABILITY.md` for the compatibility contract.
 
-## 0. 1.0.0 developer-release gate
+## 0. 1.0.0 developer-release gate — passed 2026-12-03
 
-- [ ] Public API frozen and documented.
-- [ ] `api_version` / `requires_sdk` enforced at package load.
-- [ ] Golden DW compatibility test passes.
-- [ ] Two pilot DWs built or upgraded against the RC.
-- [ ] No open P0/P1; remaining P2 items Done or Accepted.
-- [ ] Upgrade and rollback steps verified.
+This is the reusable gate for future major/minor releases. The 1.0.0 run
+completed every item below.
+
+- [x] Public API frozen and documented.
+- [x] `api_version` / `requires_sdk` enforced at package load.
+- [x] Golden DW compatibility test passes.
+- [x] Two pilot DWs built or upgraded against the RC.
+- [x] No open P0/P1; remaining P2 items Done or Accepted.
+- [x] Upgrade and rollback steps verified.
 
 ## 1. Version
 

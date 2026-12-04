@@ -2,13 +2,13 @@
 
 **Document ID:** DW-SDK-ARCH  
 **Version:** 1.0  
-**Status:** MVP architecture baseline  
-**Date:** 2026-12-02  
+**Status:** 1.0 architecture baseline<br>
+**Date:** 2026-12-04
 **Language:** English (technical reference)
 
 ## 1. Purpose and scope
 
-This document defines the architecture for the Python Digital Worker AI Node SDK (`dw-sdk`) and the AI Node Service that hosts a DW package. It is the architecture baseline for the MVP SRS.
+This document defines the architecture for the Python Digital Worker AI Node SDK (`dw-sdk`) and the AI Node Service that hosts a DW package. It is the architecture baseline for the 1.0 SRS.
 
 The solution uses:
 
@@ -251,7 +251,7 @@ A correlation record is distinct from a LangGraph checkpoint. It minimally recor
 - `correlation_id` (unique or suitably scoped)
 - expected `event_type` or subscription key
 - checkpoint/thread reference needed to resume
-- status (`WAITING`, `CLAIMED`, `CONSUMED`, `EXPIRED`, `CANCELLED`)
+- status (`WAITING`, `CONSUMED`, `EXPIRED`, `CANCELLED`)
 - creation/expiry timestamps
 - optional source and non-sensitive routing metadata
 
@@ -278,6 +278,7 @@ The service must authenticate the event source, validate the event schema, rejec
 - `attempt_id` identifies one concrete start/resume attempt and changes on every attempt.
 - Flowable `external_task_id` identifies one task delivery; it is not the logical execution ID.
 - `correlation_id` associates an external event or response with a suspended execution.
+- External thread/subject ids should be scoped per execution by the DW (`NodeContext.scoped_correlation_id`) unless the deployment can guarantee global uniqueness.
 - `checkpoint/thread_id` is the LangGraph persistence identity and must be mapped consistently to `execution_id`.
 
 Suggested lifecycle:
@@ -286,7 +287,7 @@ Suggested lifecycle:
 PENDING -> RUNNING
 RUNNING -> COMPLETED | FAILED | BUSINESS_ERROR | CANCELLED
 RUNNING -> SUSPENDED_EXTERNAL | SUSPENDED_HUMAN
-SUSPENDED_* -> RESUME_PENDING -> RUNNING
+SUSPENDED_* -> RUNNING
 SUSPENDED_* -> EXPIRED | CANCELLED
 ```
 
@@ -308,6 +309,22 @@ These are service-level execution states. They do not replace LangGraph state or
 - Expiry does not automatically imply Graph resume. BPMN may choose an escalation path and leave the Graph suspended until cancellation/cleanup.
 - If a timeout event should be passed into the Graph, it is delivered as a correlated resume event.
 - The service must define cleanup/retention for expired checkpoints and correlation records without deleting state still referenced by an active process.
+
+### 7.8 Async invocation
+
+Long Graph attempts can be started without holding an HTTP connection:
+
+```text
+POST /v1/invocations?mode=async
+```
+
+The API persists the execution and a durable queue entry, then returns `202`.
+An async worker claims the queue entry, runs the Graph and records completion.
+Queue leases allow another replica to retry after a worker crash.
+
+Optional webhook completion uses the durable outbox with an allowlist, timeout
+and bounded retries. Delivery is at-least-once; `execution_id` is the
+deduplication key.
 
 ## 8. Flowable External Worker integration
 
@@ -608,7 +625,7 @@ dw_sdk/
 
 These are logical boundaries, not a requirement to create large subsystems. The durable execution store and event transport are adapters to selected infrastructure, not proprietary engines.
 
-## 22. MVP implementation sequence
+## 22. Implementation sequence (completed for 1.0)
 
 1. **Package/config/resources:** package conventions, Pydantic contracts, manifests, resolver and tests.
 2. **Core/LLM/Graph:** BaseNode, NodeContext, Components, OpenAI-compatible LLMService, native LangGraph example.
@@ -651,9 +668,9 @@ These are logical boundaries, not a requirement to create large subsystems. The 
 | ADR-027 | Unified configuration uses module-owned schemas and explicit precedence. |
 | ADR-028 | No multi-DW runtime, cross-DW resource sharing, Component Registry, or remote resource registry in MVP. |
 
-## 24. Deployment-specific decisions to confirm
+## 24. Deployment-specific decisions
 
-These are implementation configuration choices, not reasons to delay the MVP SRS:
+These remain deployment configuration choices, not SDK architecture changes:
 
 1. Exact Flowable version/client and External Task protocol semantics.
 2. Durable backend technology for LangGraph checkpoints and execution/correlation records.
