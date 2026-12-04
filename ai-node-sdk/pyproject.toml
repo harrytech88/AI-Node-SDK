@@ -8,7 +8,7 @@ version = "1.0.0"
 description = "Digital Worker AI Node SDK and AI Node Service reference runtime"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "Proprietary" }
+license = { text = "MIT" }
 dependencies = [
   "pydantic>=2.9,<3",
   "PyYAML>=6.0,<7",
@@ -44,7 +44,7 @@ ai-node-service = "ai_node_service.cli:app"
 packages = ["src/dw_sdk", "src/ai_node_service"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "README.md"]
+include = ["src", "README.md", "LICENSE"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

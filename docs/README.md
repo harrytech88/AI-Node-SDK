@@ -44,3 +44,7 @@ Start with the map, then use the normative document for the question you have.
 
 The historical implementation plan is no longer shipped in `docs/`; it remains
 in git history for release archaeology.
+
+## License
+
+This project is released under the [MIT License](../LICENSE).

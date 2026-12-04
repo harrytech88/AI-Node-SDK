@@ -32,8 +32,8 @@ checkpoints. The SDK/service never implements a second workflow or Graph engine.
 > the 1.0 plan is in [`docs/RELEASE_1.0_PLAN.md`](docs/RELEASE_1.0_PLAN.md), API
 > stability rules are in [`docs/API_STABILITY.md`](docs/API_STABILITY.md), and the
 > developer starter guide is in [`docs/guides/dw-starter.md`](docs/guides/dw-starter.md);
-> changes are tracked in [`CHANGELOG.md`](CHANGELOG.md); license terms are in
-> [`LICENSE`](LICENSE).
+> changes are tracked in [`CHANGELOG.md`](CHANGELOG.md); the project is released
+> under the [MIT License](LICENSE).
 >
 > **Run guide:** step-by-step Docker/local commands, all scenario commands and
 > troubleshooting live in [`docs/guides/run-guide.md`](docs/guides/run-guide.md).
@@ -842,3 +842,16 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
   spans, retention and optional `DEBUGGER_API_TOKEN`; see `TD-34` for the
   read-only Flowable boundary.
 - Known gaps and upgrade backlog: [`docs/TECH_DEBT.md`](docs/TECH_DEBT.md).
+
+---
+
+## 10. License
+
+Released under the [MIT License](LICENSE).
+
+Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau).
+
+Permission is granted to use, copy, modify, merge, publish, distribute,
+sublicense and sell copies of this software, provided the copyright notice and
+permission notice are included. The software is provided **as is**, without
+warranty of any kind.

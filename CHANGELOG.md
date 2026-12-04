@@ -11,6 +11,7 @@ All notable changes to this repository are documented here.
 
 ### Changed
 
+- Project license changed from proprietary to MIT, including package metadata.
 - Documentation audit: compressed the tech-debt register to current status,
   moved the historical implementation plan out of the shipped docs, updated
   release/requirements baselines and refreshed debugger capabilities.

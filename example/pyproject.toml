@@ -7,6 +7,7 @@ name = "sample-dw"
 version = "1.0.0"
 description = "Sample Digital Worker package for dw-sdk"
 requires-python = ">=3.11"
+license = { text = "MIT" }
 dependencies = ["dw-sdk"]
 
 [project.optional-dependencies]

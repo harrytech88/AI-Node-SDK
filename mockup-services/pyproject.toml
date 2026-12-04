@@ -7,6 +7,7 @@ name = "dw-mock-services"
 version = "1.0.0"
 description = "Mock OpenAI-compatible LLM and MCP endpoints for local development"
 requires-python = ">=3.11"
+license = { text = "MIT" }
 dependencies = [
   "fastapi>=0.115,<1",
   "uvicorn[standard]>=0.30,<1",

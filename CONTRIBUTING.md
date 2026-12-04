@@ -43,6 +43,11 @@ uv run python scripts/export_openapi.py
 - Resource manifests must include an immutable `sha256`; changing content
   requires a new resource version and hash.
 
+## License
+
+By contributing to this repository, you agree that your contributions are
+licensed under the [MIT License](LICENSE).
+
 ## Commit and release
 
 - Prefer small, focused commits with a clear scope (`feat:`, `fix:`, `docs:`,
