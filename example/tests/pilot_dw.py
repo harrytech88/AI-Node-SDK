@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Second internal pilot DW built only on public SDK contracts."""
 
 from __future__ import annotations

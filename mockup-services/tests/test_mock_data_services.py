@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Tests for mock external business DB and knowledge base services."""
 
 from __future__ import annotations

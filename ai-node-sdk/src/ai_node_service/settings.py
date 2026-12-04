@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """AI Node Service configuration composed from SDK-owned section schemas."""
 
 from __future__ import annotations

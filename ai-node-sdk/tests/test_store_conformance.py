@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Conformance suite for execution stores (memory and PostgreSQL).
 
 The same behaviors must hold for both implementations; the Postgres variant is

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Mock chat web app and email inbox wired to the AI Node Service event ingress."""
 
 from __future__ import annotations

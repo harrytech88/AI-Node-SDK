@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Automatic retry of failed signed event deliveries."""
 
 from __future__ import annotations

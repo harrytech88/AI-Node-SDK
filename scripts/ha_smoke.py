@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Multi-replica, duplicate-event and pod-kill smoke test for the HA stack.
 
 Run against:

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Failure demo Graph for BusinessError/TechnicalError Flowable mapping."""
 
 from __future__ import annotations

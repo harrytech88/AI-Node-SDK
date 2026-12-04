@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Postgres integration tests (skipped unless DW_TEST_POSTGRES_DSN is set)."""
 
 from __future__ import annotations

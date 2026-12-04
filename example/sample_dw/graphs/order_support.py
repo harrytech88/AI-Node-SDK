@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Order support Graph: external DB facts + knowledge base retrieval (RAG) + chat."""
 
 from __future__ import annotations

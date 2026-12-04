@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Optional reusable Components. Plain functions/classes are also sufficient."""
 
 from __future__ import annotations

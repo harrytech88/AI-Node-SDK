@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """AI Node Service lifecycle: package, stores, Graph compilation, workers."""
 
 from __future__ import annotations

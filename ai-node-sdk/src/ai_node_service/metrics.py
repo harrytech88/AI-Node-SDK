@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Minimal Prometheus-compatible in-process metrics endpoint."""
 
 from __future__ import annotations

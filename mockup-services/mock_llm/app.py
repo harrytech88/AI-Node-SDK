@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Deterministic OpenAI-compatible mock used by the sample DW."""
 
 from __future__ import annotations

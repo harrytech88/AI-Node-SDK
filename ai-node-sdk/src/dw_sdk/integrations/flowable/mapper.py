@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Map Flowable task variables to the stable logical invocation contract."""
 
 from __future__ import annotations

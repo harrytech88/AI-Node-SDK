@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Shared test fixtures for SDK, service, and sample package tests."""
 
 from __future__ import annotations

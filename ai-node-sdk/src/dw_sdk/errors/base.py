@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """SDK error model: business outcomes are distinct from technical failures."""
 
 from __future__ import annotations

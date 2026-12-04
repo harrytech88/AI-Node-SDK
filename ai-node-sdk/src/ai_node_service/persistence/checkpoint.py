@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """LangGraph checkpoint backend selection.
 
 The checkpointer owns Graph state. The execution ledger never duplicates it.

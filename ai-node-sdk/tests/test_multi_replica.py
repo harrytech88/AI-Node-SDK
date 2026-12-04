@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Multi-replica coordination tests (same durable store, multiple engines)."""
 
 from __future__ import annotations

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Execution coordination contracts (no Graph state is stored here)."""
 
 from __future__ import annotations

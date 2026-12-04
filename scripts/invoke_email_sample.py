@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Invoke the sample email-followup Graph through the HTTP service."""
 
 from __future__ import annotations

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Provider-neutral AI-as-Judge helper (offline or explicit Graph node)."""
 
 from __future__ import annotations

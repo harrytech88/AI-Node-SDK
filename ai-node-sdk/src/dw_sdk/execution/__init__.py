@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """:mod:`dw_sdk.execution` public exports."""
 
 from dw_sdk.execution.models import (

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Execution tracing primitives for the debugger (node/graph input/output).
 
 Tracing is opt-in. When disabled the service uses :class:`NoopTracer`, so normal

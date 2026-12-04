@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Compare two offline evaluation reports and surface regressions."""
 
 from __future__ import annotations

@@ -8,6 +8,7 @@ All notable changes to this repository are documented here.
 
 - Diagram-first architecture overview at `docs/architecture-overview/` covering
   the system, SDK and recommended DW package structure.
+- MIT copyright/SPDX headers in project-authored source files.
 
 ### Changed
 

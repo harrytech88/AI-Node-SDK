@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 from sample_dw.nodes.document import (
     AnalyzeDocumentNode,
     DocumentAnalysis,

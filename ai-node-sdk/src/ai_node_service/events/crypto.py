@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Optional at-rest payload encryption for the durable event inbox."""
 
 from __future__ import annotations

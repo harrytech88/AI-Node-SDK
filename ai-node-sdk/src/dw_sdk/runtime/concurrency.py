@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Bounded concurrency, deadlines, cancellation, and shutdown primitives."""
 
 from __future__ import annotations

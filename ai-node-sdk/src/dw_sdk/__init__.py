@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Digital Worker AI Node SDK public API (deliberately small)."""
 
 from __future__ import annotations

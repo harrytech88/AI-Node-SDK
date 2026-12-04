@@ -32,6 +32,7 @@ uv run python scripts/export_openapi.py
 
 ## Engineering rules
 
+- New source files must start with the project copyright/SPDX header.
 - Keep Flowable as the BPMN owner and LangGraph as the Graph/checkpoint owner.
 - Do not add a custom Graph/Component/Tool registry or workflow/checkpoint engine.
 - Preserve at-least-once semantics: document duplicate/replay behavior for every

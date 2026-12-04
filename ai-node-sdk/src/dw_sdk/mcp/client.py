@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """MCP tool client: platform HTTP contract and streamable HTTP JSON-RPC."""
 
 from __future__ import annotations

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Unified configuration: module-owned Pydantic schemas and one loader.
 
 Precedence (lowest to highest): defaults -> config files -> environment ->

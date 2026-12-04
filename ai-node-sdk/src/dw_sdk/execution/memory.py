@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """In-memory execution store for unit tests and local single-process demos.
 
 This store is deliberately non-durable. Production replicas must use a shared

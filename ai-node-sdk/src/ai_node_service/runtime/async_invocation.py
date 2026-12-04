@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Durable async invocation worker.
 
 The API enqueues validated invocations in the execution store. This worker

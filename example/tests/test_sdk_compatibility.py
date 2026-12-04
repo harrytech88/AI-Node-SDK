@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Golden DW contract checks against the public SDK surface."""
 
 from __future__ import annotations

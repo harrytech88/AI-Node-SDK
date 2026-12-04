@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """OpenTelemetry wiring and privacy-safe structured logging."""
 
 from __future__ import annotations

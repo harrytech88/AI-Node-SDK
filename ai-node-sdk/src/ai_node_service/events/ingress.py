@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Authenticated event ingress with durable inbox, correlation, and dedup."""
 
 from __future__ import annotations

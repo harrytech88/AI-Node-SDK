@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Sample DW package entry point.
 
 The dispatch mapping is package-owned and explicit. There is no SDK registry.

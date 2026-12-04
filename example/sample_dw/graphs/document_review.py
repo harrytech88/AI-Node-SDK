@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Document review Graph: native LangGraph with SDK Node adapter + HITL."""
 
 from __future__ import annotations

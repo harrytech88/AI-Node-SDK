@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Package entry-point contracts owned by the DW package (not a registry)."""
 
 from __future__ import annotations

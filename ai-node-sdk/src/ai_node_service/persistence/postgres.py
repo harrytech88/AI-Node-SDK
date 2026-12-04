@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """PostgreSQL execution coordination store with atomic resume claims."""
 
 from __future__ import annotations

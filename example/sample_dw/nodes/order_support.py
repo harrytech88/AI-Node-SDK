@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Order support Nodes combining external DB facts with knowledge-base RAG."""
 
 from __future__ import annotations

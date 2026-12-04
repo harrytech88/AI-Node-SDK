@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Send an authenticated sample event to the AI Node Service."""
 
 from __future__ import annotations

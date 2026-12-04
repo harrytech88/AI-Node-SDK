@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """FastAPI reference application for event ingress and Graph invocation."""
 
 from __future__ import annotations

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Background reconciliation: inbox dispatch, expiry, stale leases, outbox."""
 
 from __future__ import annotations

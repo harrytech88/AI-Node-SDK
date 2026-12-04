@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Offline evaluation runner and durable production evaluation emitter."""
 
 from __future__ import annotations

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Mock Platform MCP tool endpoint with explicit authorization semantics."""
 
 from __future__ import annotations

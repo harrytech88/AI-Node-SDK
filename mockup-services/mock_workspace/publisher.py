@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Signed event delivery from the mock workspace to the AI Node Service."""
 
 from __future__ import annotations

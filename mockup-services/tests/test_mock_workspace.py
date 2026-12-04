@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Tests for the mock chat web app + email inbox service."""
 
 from __future__ import annotations

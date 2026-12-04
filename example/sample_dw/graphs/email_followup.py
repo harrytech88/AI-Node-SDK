@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Email follow-up Graph: asynchronous email inbox + event-triggered resume."""
 
 from __future__ import annotations

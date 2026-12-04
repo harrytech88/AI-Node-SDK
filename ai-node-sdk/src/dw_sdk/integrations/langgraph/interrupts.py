@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Standard LangGraph suspension/resume helpers.
 
 LangGraph owns interrupt and checkpoint semantics. The SDK only standardizes the

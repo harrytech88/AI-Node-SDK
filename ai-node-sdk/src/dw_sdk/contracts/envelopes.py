@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Public data contracts shared by SDK, service, adapters, and DW packages."""
 
 from __future__ import annotations

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Drive the real Flowable BPMN demo against a running AI Node Service.
 
 Prerequisites:

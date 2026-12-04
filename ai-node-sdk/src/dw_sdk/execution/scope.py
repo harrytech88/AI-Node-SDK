@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
 """Per-attempt scope that produces fresh NodeContext instances."""
 
 from __future__ import annotations
