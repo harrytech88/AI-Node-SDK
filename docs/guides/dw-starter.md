@@ -8,7 +8,16 @@ Minimal path for a team building a Digital Worker on `dw-sdk`.
 > uvx create-dw my-dw
 > ```
 >
-> See `tools/create-dw/README.md` for templates and components.
+> If the SDK is unpublished and the DW must be self-contained, use vendored mode:
+>
+> ```bash
+> create-dw my-dw --sdk-mode vendored --sdk-path ../DW-AI-NODE-SDK
+> ```
+>
+> Vendored mode copies `dw_sdk` and `ai_node_service` into the project and removes
+> the `dw-sdk` dependency. It is a fixed snapshot: update it with
+> `scripts/update-vendored-sdk.sh` and review the diff. See
+> `tools/create-dw/README.md` for templates, SDK modes and components.
 
 ## 1. Package metadata
 

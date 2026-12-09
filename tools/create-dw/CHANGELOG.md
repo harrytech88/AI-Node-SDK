@@ -1,5 +1,19 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `--sdk-mode package|local|vendored`; `package` remains the default.
+- Vendored SDK mode copies `dw_sdk` and `ai_node_service`, removes the `dw-sdk`
+  dependency, and generates provenance, an update script and a local-import test.
+- Warning and interactive confirmation when vendored mode is selected.
+
+### Changed
+
+- `--sdk-path` alone still implies `local` mode for backward compatibility.
+- Generated files no longer start with blank lines from template comments.
+
 ## [1.0.0] — 2026-12-04
 
 First release of the Digital Worker scaffolding tool.

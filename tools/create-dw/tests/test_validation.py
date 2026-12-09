@@ -11,6 +11,7 @@ from create_dw.validation import (
     validate_dw_id,
     validate_package_name,
     validate_project_name,
+    validate_sdk_mode,
 )
 
 
@@ -36,3 +37,11 @@ def test_component_parsing() -> None:
     assert parse_components(None) == frozenset({"tests", "lint", "git", "install"})
     with pytest.raises(ValueError):
         parse_components("docker,unknown")
+
+
+def test_sdk_mode_validation() -> None:
+    assert validate_sdk_mode("package") == "package"
+    assert validate_sdk_mode("local") == "local"
+    assert validate_sdk_mode("vendored") == "vendored"
+    with pytest.raises(ValueError):
+        validate_sdk_mode("registry")

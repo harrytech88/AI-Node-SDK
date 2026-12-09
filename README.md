@@ -638,6 +638,18 @@ The scaffold lives in `tools/create-dw`, currently released as `1.0.0`
 `dw-sdk`, with optional Docker, CI, tests, lint, pre-commit, VS Code, devcontainer
 and local SDK support. See `tools/create-dw/README.md`.
 
+For an unpublished or monorepo-fixed SDK, generate a self-contained project with
+vendored SDK source:
+
+```bash
+create-dw my-dw --sdk-mode vendored --sdk-path ../DW-AI-NODE-SDK
+```
+
+Vendored mode removes the `dw-sdk` dependency, copies `dw_sdk` and
+`ai_node_service`, and adds `VENDORED_SDK.md` plus
+`scripts/update-vendored-sdk.sh`. It is an explicit fixed-snapshot choice, not the
+default; update it manually and review the diff.
+
 
 ### 5.1 Package entry point
 
@@ -831,7 +843,7 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
 
 ## 9. Verification snapshot
 
-- `196 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests tools/create-dw/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
+- `202 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests tools/create-dw/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
 - Ruff: pass; mypy: pass.
 - Docker smoke: Postgres checkpointer, mock LLM/MCP/workspace/DB/KB, AI Node Service.
 - E2E verified: document review, HITL, chat resume, email resume, product advisor

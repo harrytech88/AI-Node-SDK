@@ -1,8 +1,9 @@
-# create-dw 1.0.0
+# create-dw
 
 Scaffold an independent Digital Worker project for `dw-sdk`.
 
-Release tag: `create-dw-v1.0.0`.
+Latest release tag: `create-dw-v1.0.0`. Unreleased changes are listed in
+[`CHANGELOG.md`](CHANGELOG.md).
 
 ```bash
 uvx create-dw my-dw
@@ -42,6 +43,7 @@ Flags:
 --package-name <python-package>
 --dw-id <package-id>
 --sdk-range ">=1.0,<2.0"
+--sdk-mode package|local|vendored
 --sdk-path <path-to-ai-node-sdk>
 --readme-language en|vi|bilingual
 --force
@@ -86,11 +88,76 @@ Docker and CI are opt-in.
 | `git` | `git init` |
 | `install` | `uv lock` / `uv sync` |
 
+## SDK modes
+
+`--sdk-mode` controls how the generated project gets the SDK. The default is
+`package`; vendoring is deliberately opt-in.
+
+| Mode | Behaviour | Use when |
+|---|---|---|
+| `package` | Adds `dw-sdk` as a dependency. | The SDK is published (recommended default). |
+| `local` | Keeps `dw-sdk` as a dependency but points `uv` at a local checkout through `.dw-local-sdk` and `scripts/use-local-sdk.sh`. | Developing the SDK and a DW together. |
+| `vendored` | Copies `dw_sdk` and `ai_node_service` into the project and removes the `dw-sdk` dependency. | The SDK is unpublished, private, or must be fixed inside a monorepo/air-gapped build. |
+
+### Vendored SDK mode
+
+```bash
+create-dw my-dw \
+  --sdk-mode vendored \
+  --sdk-path ../DW-AI-NODE-SDK \
+  --template minimal
+```
+
+`--sdk-path` may point at the repository root, the `ai-node-sdk` package, or its
+`src` directory.
+
+> **Warning:** vendored mode creates a fixed SDK snapshot. The project no longer
+> receives SDK updates through `uv`. Update it deliberately with
+> `scripts/update-vendored-sdk.sh` and review the diff. The CLI prints this warning
+> when vendored mode is selected; interactive mode asks for confirmation.
+
+What vendored mode adds:
+
+```text
+my-dw/
+├── dw_sdk/                       # SDK source copy
+├── ai_node_service/              # service runtime source copy
+├── THIRD_PARTY_LICENSES/
+│   └── dw-sdk-LICENSE
+├── VENDORED_SDK.md               # source commit, version and update rules
+├── scripts/update-vendored-sdk.sh
+└── tests/test_vendored_sdk.py    # asserts local imports and no dw-sdk dependency
+```
+
+The generated `pyproject.toml`:
+
+- removes `dw-sdk`;
+- copies the SDK's runtime dependency list;
+- includes `dw_sdk` and `ai_node_service` in the Hatch wheel packages;
+- ignores import-sort (`I001`) for the vendored trees so they remain close to
+  upstream.
+
+Updating the copy:
+
+```bash
+bash scripts/update-vendored-sdk.sh /path/to/DW-AI-NODE-SDK
+uv run pytest
+```
+
+The script also warns if the SDK's runtime dependency list has changed; update
+`pyproject.toml` manually in that case. Commit `VENDORED_SDK.md` with the new source
+commit and review the SDK diff as part of the project change.
+
 ## Local SDK development
 
 ```bash
-create-dw my-dw --sdk-path ../DW-AI-NODE-SDK/ai-node-sdk
+create-dw my-dw \
+  --sdk-mode local \
+  --sdk-path ../DW-AI-NODE-SDK/ai-node-sdk
 ```
+
+`--sdk-path` without `--sdk-mode` also implies `local` for compatibility with
+older commands.
 
 This writes:
 

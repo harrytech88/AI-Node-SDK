@@ -7,16 +7,19 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import tempfile
+import tomllib
 from dataclasses import dataclass, field
+from datetime import date
 from importlib.resources import files
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
-from create_dw.validation import DEFAULT_COMPONENTS
+from create_dw.validation import DEFAULT_COMPONENTS, DEFAULT_SDK_MODE
 
 TEMPLATE_ROOT = Path(str(files("create_dw") / "templates"))
 ENV = Environment(
@@ -36,6 +39,7 @@ class GenerateOptions:
     template: str = "minimal"
     components: frozenset[str] = DEFAULT_COMPONENTS
     sdk_range: str = ">=1.0,<2.0"
+    sdk_mode: str = DEFAULT_SDK_MODE
     readme_language: str = "en"
     sdk_path: Path | None = None
     force: bool = False
@@ -46,12 +50,117 @@ class GenerateOptions:
 
 
 def _render(template: str, context: dict) -> str:
-    return ENV.get_template(template).render(**context)
+    return ENV.get_template(template).render(**context).lstrip("\n")
+
+
+@dataclass(frozen=True)
+class VendorSpec:
+    packages_dir: Path
+    pyproject: Path
+    source_root: Path
+    version: str
+    commit: str
+    dependencies: tuple[str, ...]
+    license_file: Path | None
+
+
+def _find_vendor_spec(path: Path) -> VendorSpec:
+    """Locate an SDK checkout that contains both vendored packages."""
+
+    source = path.expanduser().resolve()
+    candidates = [
+        (source, source / "pyproject.toml"),
+        (source, source.parent / "pyproject.toml"),
+        (source / "src", source / "pyproject.toml"),
+        (source / "ai-node-sdk" / "src", source / "ai-node-sdk" / "pyproject.toml"),
+        (source / "ai-node-sdk", source / "ai-node-sdk" / "pyproject.toml"),
+    ]
+    seen: set[tuple[Path, Path]] = set()
+    for packages_dir, pyproject in candidates:
+        candidate = (packages_dir, pyproject)
+        if candidate in seen:
+            continue
+        seen.add(candidate)
+        if not (packages_dir / "dw_sdk" / "__init__.py").is_file():
+            continue
+        if not (packages_dir / "ai_node_service" / "__init__.py").is_file():
+            continue
+        if not pyproject.is_file():
+            continue
+
+        init = (packages_dir / "dw_sdk" / "__init__.py").read_text(encoding="utf-8")
+        match = re.search(r'__version__\s*=\s*"([^"]+)"', init)
+        if match is None:
+            raise ValueError(f"cannot determine SDK version from {packages_dir / 'dw_sdk'}")
+        version = match.group(1)
+
+        data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+        dependencies = tuple(data.get("project", {}).get("dependencies", []))
+        if not dependencies:
+            raise ValueError(
+                f"cannot read runtime dependencies from {pyproject}; "
+                "point --sdk-path at an ai-node-sdk checkout"
+            )
+
+        commit_result = subprocess.run(
+            ["git", "-C", str(packages_dir), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+        )
+        commit = (
+            commit_result.stdout.strip()
+            if commit_result.returncode == 0
+            else "unknown"
+        )
+
+        root_result = subprocess.run(
+            ["git", "-C", str(packages_dir), "rev-parse", "--show-toplevel"],
+            capture_output=True,
+            text=True,
+        )
+        source_root = (
+            Path(root_result.stdout.strip())
+            if root_result.returncode == 0
+            else packages_dir
+        )
+
+        license_file = None
+        for candidate_license in (
+            source_root / "LICENSE",
+            packages_dir.parent / "LICENSE",
+            packages_dir.parent.parent / "LICENSE",
+            packages_dir.parent.parent.parent / "LICENSE",
+        ):
+            if candidate_license.is_file():
+                license_file = candidate_license
+                break
+
+        return VendorSpec(
+            packages_dir=packages_dir,
+            pyproject=pyproject,
+            source_root=source_root,
+            version=version,
+            commit=commit,
+            dependencies=dependencies,
+            license_file=license_file,
+        )
+
+    raise ValueError(
+        f"vendored SDK source not found under {source}; expected dw_sdk and "
+        "ai_node_service plus an ai-node-sdk pyproject.toml"
+    )
 
 
 class ProjectGenerator:
     def __init__(self, options: GenerateOptions) -> None:
         self.options = options
+        self.vendor: VendorSpec | None = None
+        if options.sdk_mode == "vendored":
+            if options.sdk_path is None:
+                raise ValueError("vendored SDK mode requires --sdk-path")
+            self.vendor = _find_vendor_spec(options.sdk_path)
+        elif options.sdk_mode == "local" and options.sdk_path is None:
+            raise ValueError("local SDK mode requires --sdk-path")
         self.context = {
             "project_name": options.project_name,
             "package_name": options.package_name,
@@ -59,8 +168,19 @@ class ProjectGenerator:
             "template": options.template,
             "components": options.components,
             "sdk_range": options.sdk_range,
+            "sdk_mode": options.sdk_mode,
             "readme_language": options.readme_language,
             "sdk_path": str(options.sdk_path) if options.sdk_path else None,
+            "sdk_version": self.vendor.version if self.vendor else None,
+            "sdk_commit": self.vendor.commit if self.vendor else None,
+            "sdk_source": (
+                self.vendor.source_root.name if self.vendor else None
+            ),
+            "sdk_dependencies": self.vendor.dependencies if self.vendor else (),
+            "sdk_license_found": (
+                self.vendor.license_file is not None if self.vendor else False
+            ),
+            "vendored_date": date.today().isoformat(),
             **options.extra,
         }
 
@@ -122,9 +242,21 @@ class ProjectGenerator:
             add("full/package/nodes/advisor.py.j2", f"{package}/nodes/advisor.py")
             add("full/package/graphs/advisor.py.j2", f"{package}/graphs/advisor.py")
 
+        if opt.sdk_mode == "vendored":
+            add("vendored/VENDORED_SDK.md.j2", "VENDORED_SDK.md")
+            add(
+                "vendored/update-vendored-sdk.sh.j2",
+                "scripts/update-vendored-sdk.sh",
+            )
+
         if "tests" in opt.components:
             add("base/tests/test_package.py.j2", "tests/test_package.py")
             add("base/tests/test_node.py.j2", "tests/test_node.py")
+            if opt.sdk_mode == "vendored":
+                add(
+                    "vendored/tests/test_vendored_sdk.py.j2",
+                    "tests/test_vendored_sdk.py",
+                )
             if opt.template in {"event", "full"}:
                 add("event/tests/test_event_contract.py.j2", "tests/test_event_contract.py")
             if opt.template in {"flowable", "full"}:
@@ -152,18 +284,29 @@ class ProjectGenerator:
                 "components/devcontainer/devcontainer.json.j2",
                 ".devcontainer/devcontainer.json",
             )
-        if opt.sdk_path is not None:
+        if opt.sdk_mode == "local" and opt.sdk_path is not None:
             files_map[".dw-local-sdk"] = f"{opt.sdk_path.resolve()}\n"
             files_map["scripts/use-local-sdk.sh"] = _render(
                 "components/local-sdk/use-local-sdk.sh.j2", self.context
             )
         return files_map
 
+    def _vendored_paths(self) -> list[Path]:
+        if self.vendor is None:
+            return []
+        return [
+            self.options.target / "dw_sdk",
+            self.options.target / "ai_node_service",
+            self.options.target / "THIRD_PARTY_LICENSES" / "dw-sdk-LICENSE",
+        ]
+
     def write(self) -> list[Path]:
         opt = self.options
         files_map = self.render_files()
         if opt.dry_run:
-            return [opt.target / path for path in sorted(files_map)]
+            return [
+                opt.target / path for path in sorted(files_map)
+            ] + self._vendored_paths()
 
         target = opt.target
         if target.exists() and not target.is_dir():
@@ -181,13 +324,36 @@ class ProjectGenerator:
                 destination.write_text(content, encoding="utf-8")
                 if destination.suffix == ".sh":
                     destination.chmod(0o755)
+            if self.vendor is not None:
+                ignore = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo")
+                for package in ("dw_sdk", "ai_node_service"):
+                    shutil.copytree(
+                        self.vendor.packages_dir / package,
+                        temporary / package,
+                        ignore=ignore,
+                    )
+                licenses = temporary / "THIRD_PARTY_LICENSES"
+                licenses.mkdir(parents=True, exist_ok=True)
+                if self.vendor.license_file is not None:
+                    shutil.copy2(
+                        self.vendor.license_file,
+                        licenses / "dw-sdk-LICENSE",
+                    )
+                else:
+                    (licenses / "dw-sdk-LICENSE").write_text(
+                        "No LICENSE file was found in the vendored SDK source. "
+                        "Check the upstream project before distributing this build.\n",
+                        encoding="utf-8",
+                    )
             if target.exists():
                 shutil.rmtree(target)
             os.replace(temporary, target)
         except Exception:
             shutil.rmtree(temporary, ignore_errors=True)
             raise
-        return [target / path for path in sorted(files_map)]
+        return [
+            target / path for path in sorted(files_map)
+        ] + self._vendored_paths()
 
     def post_actions(self) -> list[str]:
         opt = self.options
@@ -198,7 +364,7 @@ class ProjectGenerator:
             subprocess.run(["git", "init"], cwd=opt.target, check=False, capture_output=True)
             messages.append("initialized git repository")
         if "install" in opt.components and opt.install and shutil.which("uv"):
-            if opt.sdk_path is not None:
+            if opt.sdk_mode == "local":
                 result = subprocess.run(
                     ["bash", "scripts/use-local-sdk.sh"],
                     cwd=opt.target,

@@ -10,7 +10,10 @@ name = "{{ project_name }}"
 version = "0.1.0"
 description = "Digital Worker package"
 requires-python = ">=3.11"
-dependencies = ["dw-sdk{{ sdk_range }}"]
+dependencies = [
+{% if sdk_mode == 'vendored' %}{% for dependency in sdk_dependencies %}  "{{ dependency }}",
+{% endfor %}{% else %}  "dw-sdk{{ sdk_range }}",
+{% endif %}]
 
 [dependency-groups]
 dev = [
@@ -26,6 +29,12 @@ target-version = "py311"
 select = ["E", "F", "I", "UP", "B"]
 ignore = ["E501", "B008", "UP042"]
 
+{% if sdk_mode == 'vendored' %}[tool.ruff.lint.per-file-ignores]
+# Vendored SDK source is kept byte-for-byte from upstream.
+"dw_sdk/**" = ["I001"]
+"ai_node_service/**" = ["I001"]
+{% endif %}
+
 [tool.mypy]
 python_version = "3.11"
 ignore_missing_imports = true
@@ -35,4 +44,4 @@ asyncio_mode = "auto"
 testpaths = ["tests"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["{{ package_name }}"]
+packages = ["{{ package_name }}"{% if sdk_mode == 'vendored' %}, "dw_sdk", "ai_node_service"{% endif %}]

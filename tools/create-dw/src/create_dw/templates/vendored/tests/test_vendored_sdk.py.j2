@@ -1,0 +1,22 @@
+{# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau) #}
+{# SPDX-License-Identifier: MIT #}
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import ai_node_service
+import dw_sdk
+
+ROOT = Path(__file__).parents[1]
+
+
+def test_sdk_and_runtime_are_loaded_from_the_project() -> None:
+    assert Path(dw_sdk.__file__).resolve().is_relative_to(ROOT)
+    assert Path(ai_node_service.__file__).resolve().is_relative_to(ROOT)
+
+
+def test_project_has_no_external_sdk_dependency() -> None:
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    dependencies = pyproject.split("[dependency-groups]", 1)[0]
+    assert '"dw-sdk' not in dependencies

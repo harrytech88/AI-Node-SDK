@@ -1,0 +1,52 @@
+{# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau) #}
+{# SPDX-License-Identifier: MIT #}
+
+# Vendored DW SDK
+
+This project embeds a fixed copy of the Digital Worker AI Node SDK instead of
+depending on a published `dw-sdk` package.
+
+| Item | Value |
+|---|---|
+| Source project | `{{ sdk_source }}` |
+| Source commit | `{{ sdk_commit }}` |
+| SDK version | `{{ sdk_version }}` |
+| Vendored on | {{ vendored_date }} |
+| Vendored packages | `dw_sdk`, `ai_node_service` |
+| License | {% if sdk_license_found %}See `THIRD_PARTY_LICENSES/dw-sdk-LICENSE`{% else %}No upstream LICENSE file was found; verify before distribution{% endif %} |
+
+## Why
+
+The project must be self-contained and must not resolve `dw-sdk` from a package
+registry. This is useful for monorepos, air-gapped environments and services that
+pin the SDK source exactly.
+
+## Rules
+
+- Do not add `dw-sdk` to `[project].dependencies`.
+- Import from the local `dw_sdk` and `ai_node_service` packages.
+- Keep the vendored files unchanged unless the project needs a deliberate patch.
+  Record every patch here so it can be replayed on the next update.
+- Review the diff after every SDK update. The usual sources of change are
+  execution contracts, persistence schema and security fixes.
+- The update script compares `pyproject.toml` dependencies with the SDK source
+  and prints a warning if they differ. Update the dependencies block manually
+  when that happens.
+- Treat this copy as a fixed snapshot: it does not receive SDK updates through
+  `uv`.
+
+## Updating
+
+Run:
+
+```bash
+bash scripts/update-vendored-sdk.sh /path/to/DW-AI-NODE-SDK
+```
+
+Then run the project tests:
+
+```bash
+uv run pytest
+```
+
+Update the provenance table above with the new commit, version and date.

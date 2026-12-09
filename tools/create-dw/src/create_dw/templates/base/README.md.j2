@@ -21,7 +21,27 @@ uv run ai-node-service serve --config dw.yaml --package {{ package_name }}.main:
 ```bash
 uv run pytest
 ```
-{% if sdk_path %}
+{% if sdk_mode == 'vendored' %}
+## Vendored SDK
+
+This project embeds `dw_sdk` and `ai_node_service` source directly. It has no
+`dw-sdk` package dependency, so the build does not need access to a package
+registry.
+
+> **Warning:** the vendored copy is a fixed snapshot. It does not receive SDK
+> fixes through `uv`. Update it deliberately with the script below and review the
+> resulting diff.
+
+Source: commit `{{ sdk_commit }}`, SDK version `{{ sdk_version }}`.
+Update:
+
+```bash
+bash scripts/update-vendored-sdk.sh /path/to/DW-AI-NODE-SDK
+```
+
+See [`VENDORED_SDK.md`](VENDORED_SDK.md) for provenance and rules. The SDK
+license is included in `THIRD_PARTY_LICENSES/`.
+{% elif sdk_path %}
 ## Local SDK
 
 This project is configured to use a local SDK path in `.dw-local-sdk`.
@@ -35,7 +55,9 @@ bash scripts/use-local-sdk.sh
 ## Layout
 
 - `{{ package_name }}/` — DW package
-- `dw.yaml` — runtime configuration
+{% if sdk_mode == 'vendored' %}- `dw_sdk/` — vendored SDK source
+- `ai_node_service/` — vendored service runtime
+{% endif %}- `dw.yaml` — runtime configuration
 - `tests/` — unit tests
 - resources are versioned with `sha256`
 
@@ -66,7 +88,25 @@ uv run ai-node-service serve --config dw.yaml --package {{ package_name }}.main:
 ```bash
 uv run pytest
 ```
-{% if sdk_path %}
+{% if sdk_mode == 'vendored' %}
+## SDK nhúng trong project
+
+Project chứa trực tiếp source `dw_sdk` và `ai_node_service`. Không có dependency
+`dw-sdk`, nên build không cần truy cập package registry.
+
+> **Cảnh báo:** bản SDK nhúng là một snapshot cố định. Project sẽ không tự nhận
+> SDK fix qua `uv`. Hãy cập nhật có kiểm soát bằng script bên dưới và review diff.
+
+Source: commit `{{ sdk_commit }}`, SDK version `{{ sdk_version }}`.
+Cập nhật:
+
+```bash
+bash scripts/update-vendored-sdk.sh /path/to/DW-AI-NODE-SDK
+```
+
+Xem [`VENDORED_SDK.md`](VENDORED_SDK.md) để biết provenance và quy tắc. License
+của SDK nằm trong `THIRD_PARTY_LICENSES/`.
+{% elif sdk_path %}
 ## SDK local
 
 Project đang dùng SDK local qua `.dw-local-sdk`.
@@ -80,7 +120,9 @@ bash scripts/use-local-sdk.sh
 ## Cấu trúc
 
 - `{{ package_name }}/` — DW package
-- `dw.yaml` — cấu hình runtime
+{% if sdk_mode == 'vendored' %}- `dw_sdk/` — SDK source được nhúng
+- `ai_node_service/` — service runtime được nhúng
+{% endif %}- `dw.yaml` — cấu hình runtime
 - `tests/` — unit test
 - resource được version hóa bằng `sha256`
 

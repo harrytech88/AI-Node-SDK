@@ -10,6 +10,13 @@ import re
 from collections.abc import Iterable
 
 TEMPLATES = ("minimal", "event", "flowable", "full")
+SDK_MODES = ("package", "local", "vendored")
+DEFAULT_SDK_MODE = "package"
+VENDORED_SDK_WARNING = (
+    "Vendored SDK mode copies dw_sdk and ai_node_service into the project. "
+    "The project will not receive SDK updates through uv; update the copy "
+    "manually with scripts/update-vendored-sdk.sh."
+)
 COMPONENTS = (
     "docker",
     "compose",
@@ -28,6 +35,14 @@ README_LANGUAGES = ("en", "vi", "bilingual")
 _PACKAGE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 _PROJECT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 _DW_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+
+
+def validate_sdk_mode(value: str) -> str:
+    if value not in SDK_MODES:
+        raise ValueError(
+            f"unknown SDK mode {value!r}; valid: {', '.join(SDK_MODES)}"
+        )
+    return value
 
 
 def validate_project_name(value: str) -> str:

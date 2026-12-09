@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+{# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau) #}
+{# SPDX-License-Identifier: MIT #}
+
+set -euo pipefail
+
+SDK_ROOT="${1:-${SDK_ROOT:-}}"
+if [[ -z "$SDK_ROOT" ]]; then
+  echo "usage: $0 /path/to/DW-AI-NODE-SDK" >&2
+  exit 1
+fi
+
+SDK_ROOT="$(cd "$SDK_ROOT" && pwd)"
+SOURCE=""
+for candidate in \
+  "$SDK_ROOT/ai-node-sdk/src" \
+  "$SDK_ROOT/src" \
+  "$SDK_ROOT"; do
+  if [[ -d "$candidate/dw_sdk" && -d "$candidate/ai_node_service" ]]; then
+    SOURCE="$candidate"
+    break
+  fi
+done
+
+if [[ -z "$SOURCE" ]]; then
+  echo "could not find dw_sdk and ai_node_service under $SDK_ROOT" >&2
+  exit 1
+fi
+
+echo "Updating vendored SDK from $SOURCE"
+rm -rf dw_sdk ai_node_service
+cp -a "$SOURCE/dw_sdk" .
+cp -a "$SOURCE/ai_node_service" .
+find dw_sdk ai_node_service -name '__pycache__' -type d -prune -exec rm -rf {} +
+find dw_sdk ai_node_service -name '*.pyc' -delete
+
+LICENSE_FILE=""
+for candidate in \
+  "$SDK_ROOT/LICENSE" \
+  "$SOURCE/../LICENSE" \
+  "$SOURCE/../../LICENSE"; do
+  if [[ -f "$candidate" ]]; then
+    LICENSE_FILE="$candidate"
+    break
+  fi
+done
+if [[ -n "$LICENSE_FILE" ]]; then
+  mkdir -p THIRD_PARTY_LICENSES
+  cp "$LICENSE_FILE" THIRD_PARTY_LICENSES/dw-sdk-LICENSE
+fi
+
+SDK_PYPROJECT=""
+for candidate in \
+  "$SDK_ROOT/ai-node-sdk/pyproject.toml" \
+  "$SDK_ROOT/pyproject.toml" \
+  "$SOURCE/../pyproject.toml" \
+  "$SOURCE/../../pyproject.toml"; do
+  if [[ -f "$candidate" ]]; then
+    SDK_PYPROJECT="$candidate"
+    break
+  fi
+done
+
+PYTHON_CMD=()
+if command -v uv >/dev/null 2>&1; then
+  PYTHON_CMD=(uv run python)
+elif command -v python3.12 >/dev/null 2>&1; then
+  PYTHON_CMD=(python3.12)
+elif command -v python3.11 >/dev/null 2>&1; then
+  PYTHON_CMD=(python3.11)
+elif command -v python3 >/dev/null 2>&1; then
+  PYTHON_CMD=(python3)
+fi
+
+if [[ -n "$SDK_PYPROJECT" && -n "${PYTHON_CMD[0]:-}" ]] \
+  && "${PYTHON_CMD[@]}" -c 'import tomllib' >/dev/null 2>&1; then
+  "${PYTHON_CMD[@]}" - "$SDK_PYPROJECT" <<'PY'
+import sys
+import tomllib
+from pathlib import Path
+
+sdk = tomllib.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
+sdk_deps = set(sdk.get("project", {}).get("dependencies", []))
+project_deps = set(project.get("project", {}).get("dependencies", []))
+if sdk_deps != project_deps:
+    print("WARNING: pyproject dependencies differ from the SDK source.")
+    print("Review and update the dependencies block manually or regenerate the project.")
+    for item in sorted(sdk_deps - project_deps):
+        print(f"  add: {item}")
+    for item in sorted(project_deps - sdk_deps):
+        print(f"  remove: {item}")
+PY
+else
+  echo "WARNING: could not compare pyproject dependencies automatically; review them manually."
+fi
+
+if command -v git >/dev/null 2>&1 && git -C "$SDK_ROOT" rev-parse HEAD >/dev/null 2>&1; then
+  echo "Source commit: $(git -C "$SDK_ROOT" rev-parse HEAD)"
+fi
+
+if command -v uv >/dev/null 2>&1; then
+  uv lock
+  uv sync
+fi
+
+echo "Vendored SDK updated. Review the diff and update VENDORED_SDK.md."

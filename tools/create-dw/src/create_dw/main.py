@@ -14,14 +14,18 @@ from create_dw.generator import GenerateOptions, ProjectGenerator, generate
 from create_dw.validation import (
     COMPONENTS,
     DEFAULT_COMPONENTS,
+    DEFAULT_SDK_MODE,
     README_LANGUAGES,
+    SDK_MODES,
     TEMPLATES,
+    VENDORED_SDK_WARNING,
     derive_dw_id,
     derive_package_name,
     parse_components,
     validate_dw_id,
     validate_package_name,
     validate_project_name,
+    validate_sdk_mode,
 )
 
 app = typer.Typer(
@@ -90,22 +94,37 @@ def _prompt_readme_language() -> str:
     return selected or "en"
 
 
-def _prompt_sdk_path(default_range: str) -> tuple[str, Path | None]:
+def _prompt_sdk_path(mode: str) -> Path:
+    import questionary
+
+    label = (
+        "Path to the DW-AI-NODE-SDK checkout"
+        if mode == "vendored"
+        else "Path to ai-node-sdk"
+    )
+    path = questionary.path(label).ask()
+    if not path:
+        raise typer.BadParameter(f"{mode} SDK path is required")
+    return Path(path).expanduser()
+
+
+def _prompt_sdk_mode(default_range: str) -> tuple[str, str, Path | None]:
     import questionary
 
     source = questionary.select(
         "SDK source",
         choices=[
-            questionary.Choice("Published package", value="published"),
-            questionary.Choice("Local SDK path", value="local"),
+            questionary.Choice("Published package (recommended)", value="package"),
+            questionary.Choice("Local SDK path (editable install)", value="local"),
+            questionary.Choice("Vendored SDK source (copy into project)", value="vendored"),
         ],
     ).ask()
-    if source == "local":
-        path = questionary.path("Path to ai-node-sdk").ask()
-        if not path:
-            raise typer.BadParameter("local SDK path is required")
-        return default_range, Path(path).expanduser()
-    return default_range, None
+    mode = source or "package"
+    if mode == "package":
+        return default_range, mode, None
+
+    path = _prompt_sdk_path(mode)
+    return default_range, mode, path
 
 
 @app.command()
@@ -122,8 +141,16 @@ def create(
     package_name: str | None = typer.Option(None, help="Python package name"),
     dw_id: str | None = typer.Option(None, help="DW package id"),
     sdk_range: str = typer.Option(">=1.0,<2.0", help="dw-sdk version range"),
+    sdk_mode: str | None = typer.Option(
+        None,
+        "--sdk-mode",
+        help=(
+            f"SDK source: {', '.join(SDK_MODES)} "
+            f"(default: {DEFAULT_SDK_MODE})"
+        ),
+    ),
     sdk_path: Path | None = typer.Option(
-        None, help="Local ai-node-sdk path (development only)"
+        None, help="SDK source path for local or vendored mode"
     ),
     readme_language: str | None = typer.Option(
         None, help=f"README language: {', '.join(README_LANGUAGES)}"
@@ -193,8 +220,39 @@ def create(
                 dw_id = questionary.text("DW package id", default=dw_id).ask()
         dw_id = validate_dw_id(dw_id or derive_dw_id(project_name))
 
-        if sdk_path is None and interactive:
-            sdk_range, sdk_path = _prompt_sdk_path(sdk_range)
+        if sdk_mode is None:
+            if interactive:
+                sdk_range, sdk_mode, sdk_path = _prompt_sdk_mode(sdk_range)
+            elif sdk_path is not None:
+                sdk_mode = "local"
+            else:
+                sdk_mode = DEFAULT_SDK_MODE
+        sdk_mode = validate_sdk_mode(sdk_mode)
+        if sdk_mode in {"local", "vendored"} and sdk_path is None:
+            if interactive:
+                sdk_path = _prompt_sdk_path(sdk_mode)
+            else:
+                raise typer.BadParameter(
+                    f"--sdk-path is required with --sdk-mode {sdk_mode}"
+                )
+        if sdk_mode == "package" and sdk_path is not None:
+            raise typer.BadParameter(
+                "--sdk-path requires --sdk-mode local or vendored"
+            )
+        if sdk_mode == "vendored":
+            typer.secho(
+                f"WARNING: {VENDORED_SDK_WARNING}",
+                fg=typer.colors.YELLOW,
+                err=True,
+            )
+            if interactive:
+                import questionary
+
+                if not questionary.confirm(
+                    "Continue with vendored SDK mode?", default=False
+                ).ask():
+                    typer.echo("Cancelled.")
+                    raise typer.Exit(code=1)
 
         if readme_language is None:
             readme_language = _prompt_readme_language() if interactive else "en"
@@ -211,6 +269,7 @@ def create(
             template=template,
             components=selected_components,
             sdk_range=sdk_range,
+            sdk_mode=sdk_mode,
             readme_language=readme_language,
             sdk_path=sdk_path,
             force=force,
@@ -232,7 +291,9 @@ def create(
                 f"  template: {template}\n"
                 f"  package: {package_name}\n"
                 f"  components: {', '.join(sorted(selected_components)) or 'none'}\n"
-                f"  SDK range: {sdk_range}\n"
+                f"  SDK mode: {sdk_mode}\n"
+                + (f"  SDK path: {sdk_path}\n" if sdk_path is not None else "")
+                + f"  SDK range: {sdk_range}\n"
                 f"  README: {readme_language}"
             )
             if not questionary.confirm(summary, default=True).ask():
@@ -243,9 +304,14 @@ def create(
         typer.echo(generator.tree(paths))
         for message in messages:
             typer.echo(f"✓ {message}")
-        if sdk_path is not None:
+        if sdk_mode == "local":
             typer.echo(
                 "Local SDK configured. Run: bash scripts/use-local-sdk.sh"
+            )
+        elif sdk_mode == "vendored":
+            typer.echo(
+                "Vendored SDK copied. Update later with: "
+                "bash scripts/update-vendored-sdk.sh /path/to/DW-AI-NODE-SDK"
             )
     except typer.BadParameter:
         raise

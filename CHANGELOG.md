@@ -9,6 +9,9 @@ All notable changes to this repository are documented here.
 - Diagram-first architecture overview at `docs/architecture-overview/` covering
   the system, SDK and recommended DW package structure.
 - MIT copyright/SPDX headers in project-authored source files.
+- `create-dw --sdk-mode vendored` for self-contained projects that embed
+  `dw_sdk` and `ai_node_service` instead of depending on `dw-sdk`; `package`
+  remains the default.
 
 ### Changed
 
