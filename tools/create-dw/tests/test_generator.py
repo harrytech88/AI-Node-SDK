@@ -260,7 +260,9 @@ def test_cli_vendored_requires_sdk_path(tmp_path: Path) -> None:
         [str(tmp_path / "bad-vendor-dw"), "--sdk-mode", "vendored", "--no-input"],
     )
     assert result.exit_code != 0
-    assert "--sdk-path is required" in result.output
+    # Rich may wrap the error panel differently depending on terminal width.
+    assert "--sdk-path" in result.output
+    assert "required" in result.output
 
 
 def test_dry_run_writes_nothing(tmp_path: Path) -> None:
