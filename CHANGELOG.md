@@ -12,9 +12,17 @@ All notable changes to this repository are documented here.
 - `create-dw --sdk-mode vendored` for self-contained projects that embed
   `dw_sdk` and `ai_node_service` instead of depending on `dw-sdk`; `package`
   remains the default.
+- `dw_sdk.testing.NodeTestHarness` for isolated, network-free Node unit tests,
+  plus the `docs/guides/unit-testing-nodes.md` guide.
 
 ### Changed
 
+- Safer defaults: `llm.enabled` and `mcp.enabled` now default to `false` with
+  empty endpoint/model values; enabling them requires explicit configuration.
+- `create-dw` generated configs keep LLM/MCP disabled by default and no longer
+  leave unused integration env references unresolved.
+- `ConfigLoader` no longer treats env vars used only as `${VAR}` references as
+  top-level configuration overrides (fixes `DW_*` reference names).
 - Project license changed from proprietary to MIT, including package metadata.
 - Documentation audit: compressed the tech-debt register to current status,
   moved the historical implementation plan out of the shipped docs, updated

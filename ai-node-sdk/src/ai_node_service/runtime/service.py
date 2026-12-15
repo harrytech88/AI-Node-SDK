@@ -250,12 +250,18 @@ class ServiceRuntime:
     def _build_llm(self) -> LLMService:
         if not self.settings.llm.enabled:
             return LLMService(None, self.settings.llm, telemetry=self.telemetry)
+        if not self.settings.llm.base_url.strip() or not self.settings.llm.model.strip():
+            raise ConfigError(
+                "llm.base_url and llm.model are required when llm.enabled=true"
+            )
         provider = OpenAIProvider(self.settings.llm)
         return LLMService(provider, self.settings.llm, telemetry=self.telemetry)
 
     def _build_tools(self) -> ToolInvoker:
         if not self.settings.mcp.enabled:
             return DisabledToolInvoker()
+        if not self.settings.mcp.base_url.strip():
+            raise ConfigError("mcp.base_url is required when mcp.enabled=true")
         return MCPToolClient(self.settings.mcp, telemetry=self.telemetry)
 
     def _build_artifacts(self) -> ArtifactStore:

@@ -7,5 +7,12 @@ from dw_sdk.testing.fakes import (
     fake_llm,
     fake_tools,
 )
+from dw_sdk.testing.harness import NodeTestHarness
 
-__all__ = ["FakeToolInvoker", "ScriptedLLMProvider", "fake_llm", "fake_tools"]
+__all__ = [
+    "FakeToolInvoker",
+    "NodeTestHarness",
+    "ScriptedLLMProvider",
+    "fake_llm",
+    "fake_tools",
+]

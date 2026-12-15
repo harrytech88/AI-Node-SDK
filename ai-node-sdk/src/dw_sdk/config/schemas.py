@@ -81,10 +81,11 @@ class RuntimeSettings(_Model):
 
 
 class LLMSettings(_Model):
-    enabled: bool = True
-    base_url: str = "http://localhost:8001/v1"
+    # Disabled and unconfigured by default: deployments must opt in explicitly.
+    enabled: bool = False
+    base_url: str = ""
     api_key: SecretStr | None = None
-    model: str = "dw-mock-model"
+    model: str = ""
     temperature: float = Field(default=0.0, ge=0, le=2)
     max_tokens: int = Field(default=1024, ge=1)
     timeout_seconds: float = Field(default=60.0, gt=0)
@@ -94,9 +95,10 @@ class LLMSettings(_Model):
 
 
 class MCPSettings(_Model):
-    enabled: bool = True
+    # Disabled and unconfigured by default: deployments must opt in explicitly.
+    enabled: bool = False
     transport: Literal["platform_http", "mcp_streamable_http"] = "platform_http"
-    base_url: str = "http://localhost:8002"
+    base_url: str = ""
     token: SecretStr | None = None
     allowed_tools: list[str] = Field(default_factory=list)
     timeout_seconds: float = Field(default=30.0, gt=0)
@@ -289,6 +291,22 @@ def deep_merge(base: Mapping[str, Any], override: Mapping[str, Any]) -> dict[str
     return result
 
 
+def _env_reference_names(value: Any) -> set[str]:
+    if isinstance(value, dict):
+        names: set[str] = set()
+        for item in value.values():
+            names.update(_env_reference_names(item))
+        return names
+    if isinstance(value, list):
+        names = set()
+        for item in value:
+            names.update(_env_reference_names(item))
+        return names
+    if isinstance(value, str):
+        return set(_ENV_REF.findall(value))
+    return set()
+
+
 def resolve_env_refs(value: Any, *, env: Mapping[str, str], path: str = "config") -> Any:
     """Resolve ``${VAR}`` references; unresolved references fail explicitly."""
 
@@ -336,19 +354,23 @@ class ConfigLoader:
         self.env = dict(os.environ if env is None else env)
         self.env_prefix = env_prefix
 
-    def _read_file(self, path: Path) -> dict[str, Any]:
+    def _read_file_raw(self, path: Path) -> dict[str, Any]:
         if not path.exists():
             raise ConfigError(f"Configuration file does not exist: {path}")
         text = path.read_text(encoding="utf-8")
         loaded = yaml.safe_load(text) or {}
         if not isinstance(loaded, dict):
             raise ConfigError(f"Configuration file must contain a mapping: {path}")
-        return resolve_env_refs(loaded, env=self.env, path=str(path))
+        return loaded
 
-    def _env_tree(self) -> dict[str, Any]:
+    def _env_tree(self, *, referenced: set[str] | None = None) -> dict[str, Any]:
         tree: dict[str, Any] = {}
+        referenced = referenced or set()
         for key, raw in self.env.items():
             if not key.startswith(self.env_prefix):
+                continue
+            if key in referenced:
+                # A ``${VAR}`` reference is data, not a top-level config override.
                 continue
             remainder = key[len(self.env_prefix) :]
             if not remainder:
@@ -367,10 +389,18 @@ class ConfigLoader:
 
     def raw(self) -> dict[str, Any]:
         data: dict[str, Any] = {}
+        referenced: set[str] = set()
         for path in self.files:
-            data = deep_merge(data, self._read_file(path))
-        data = deep_merge(data, self._env_tree())
-        data = deep_merge(data, resolve_env_refs(self.overrides, env=self.env, path="overrides"))
+            loaded = self._read_file_raw(path)
+            referenced.update(_env_reference_names(loaded))
+            data = deep_merge(
+                data, resolve_env_refs(loaded, env=self.env, path=str(path))
+            )
+        referenced.update(_env_reference_names(self.overrides))
+        data = deep_merge(data, self._env_tree(referenced=referenced))
+        data = deep_merge(
+            data, resolve_env_refs(self.overrides, env=self.env, path="overrides")
+        )
         return data
 
     def load(self, model: type[T]) -> T:

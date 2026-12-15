@@ -505,6 +505,8 @@ uv run ai-node-service eval-node \
   --dataset /tmp/node_cases.jsonl \
   --config example/dw.yaml
 
+# Node UT offline (không cần service/LLM/MCP thật): xem docs/guides/unit-testing-nodes.md
+
 # Regression comparison (exit 1 on regression)
 uv run ai-node-service eval-compare \
   --baseline baseline.json \

@@ -58,6 +58,24 @@ def test_package_identity_is_validated():
     runtime._validate_package_identity(package)
 
 
+def test_enabled_integrations_require_explicit_endpoints():
+    configured = settings()
+    configured.llm.enabled = True
+    configured.llm.base_url = ""
+    configured.llm.model = ""
+    runtime = ServiceRuntime(configured)
+    with pytest.raises(ConfigError):
+        runtime._build_llm()
+
+    configured.mcp.enabled = True
+    configured.mcp.base_url = ""
+    with pytest.raises(ConfigError):
+        runtime._build_tools()
+
+    configured.mcp.enabled = False
+    assert isinstance(runtime._build_tools(), DisabledToolInvoker)
+
+
 def test_feature_flags_disable_tools_and_artifacts():
     configured = settings()
     configured.mcp.enabled = False

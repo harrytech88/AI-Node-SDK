@@ -72,6 +72,7 @@ DW packages may depend on these imports and behaviours.
 - `dw_sdk.JudgeVerdict`
 - `dw_sdk.testing.fakes.FakeToolInvoker`
 - `dw_sdk.testing.fakes.ScriptedLLMProvider`
+- `dw_sdk.testing.NodeTestHarness`
 
 ### Wire and runtime contracts
 

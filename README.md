@@ -43,6 +43,9 @@ checkpoints. The SDK/service never implements a second workflow or Graph engine.
 >
 > **All-in-one test guide:** [`docs/guides/all-in-one-testing-guide.md`](docs/guides/all-in-one-testing-guide.md)
 > contains the full test matrix and copy/paste acceptance checks.
+>
+> **Node unit testing:** [`docs/guides/unit-testing-nodes.md`](docs/guides/unit-testing-nodes.md)
+> shows how to test one AI Node in isolation with `NodeTestHarness`.
 
 ---
 
@@ -767,6 +770,9 @@ service composes `AppSettings`.
 - Environment: `DW_LLM__BASE_URL`, `DW_RUNTIME__GLOBAL_CONCURRENCY`, etc.
 - Secrets: `${ENV_VAR}` references or env injection; fields use `SecretStr` and
   are masked in dumps/logs.
+- Safe defaults: `llm.enabled` and `mcp.enabled` are `false`, with empty
+  endpoint/model defaults. Enable them explicitly and provide real endpoints;
+  the service rejects enabled integrations without the required configuration.
 - Hot reload is intentionally not implemented.
 
 ---
@@ -843,7 +849,7 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
 
 ## 9. Verification snapshot
 
-- `202 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests tools/create-dw/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
+- `209 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests tools/create-dw/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
 - Ruff: pass; mypy: pass.
 - Docker smoke: Postgres checkpointer, mock LLM/MCP/workspace/DB/KB, AI Node Service.
 - E2E verified: document review, HITL, chat resume, email resume, product advisor

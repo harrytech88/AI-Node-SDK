@@ -31,20 +31,23 @@ events:
   secret: ${DW_EVENT_SECRET}
   insecure_dev_mode: false
 
+# Disabled and unconfigured by default. Enable explicitly when the Graph needs it.
 llm:
-  enabled: true
-  base_url: ${DW_LLM_BASE_URL}
-  model: ${DW_LLM_MODEL}
+  enabled: false
+  base_url: ""
+  model: ""
   timeout_seconds: 60
   max_retries: 2
 
 mcp:
-  enabled: true
-  base_url: ${DW_MCP_BASE_URL}
-  allowed_tools:
-{% if template == 'full' %}    - catalog.search
+  enabled: false
+  base_url: ""
+  allowed_tools:{% if template == 'full' %}
+    - catalog.search
     - compliance.lookup
-{% elif template in ['event', 'flowable'] %}    - teams.send_message
+{% elif template in ['event', 'flowable'] %}
+    - teams.send_message
+{% else %} []
 {% endif %}
 
 artifacts:
@@ -57,11 +60,12 @@ artifacts:
 
 flowable:
   enabled: {{ 'true' if template in ['flowable', 'full'] else 'false' }}
-  base_url: ${DW_FLOWABLE_BASE_URL}
   protocol: external_job
+{% if template in ['flowable', 'full'] %}  base_url: ${DW_FLOWABLE_BASE_URL}
   username: ${DW_FLOWABLE_USERNAME}
   password: ${DW_FLOWABLE_PASSWORD}
-  topic: dw-ai
+{% else %}  base_url: ""
+{% endif %}  topic: dw-ai
   lock_seconds: 120
   retry_count: 3
 

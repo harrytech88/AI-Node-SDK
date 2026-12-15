@@ -34,7 +34,7 @@ async def sample_harness(tmp_path):
     settings = ArtifactSettings(base_dir=str(tmp_path / "artifacts"))
     llm = LLMService(
         ScriptedLLMProvider([analysis()] * 5),
-        LLMSettings(model="mock", max_retries=0),
+        LLMSettings(enabled=True, model="mock", max_retries=0),
         telemetry=Telemetry(enabled=False),
     )
     tools = FakeToolInvoker(

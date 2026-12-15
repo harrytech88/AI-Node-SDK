@@ -12,9 +12,15 @@ export DW_DATABASE_DSN=postgresql://dw:dw@localhost:5432/dw
 export DW_CHECKPOINT__BACKEND=postgres
 export DW_CHECKPOINT__DSN="$DW_DATABASE_DSN"
 export DW_EVENT_SECRET=change-me
-uv sync
+{% if template in ['flowable', 'full'] %}export DW_FLOWABLE_BASE_URL=http://localhost:8080/flowable-rest/service
+export DW_FLOWABLE_USERNAME=rest-admin
+export DW_FLOWABLE_PASSWORD=change-me
+{% endif %}uv sync
 uv run ai-node-service serve --config dw.yaml --package {{ package_name }}.main:create_package
 ```
+
+LLM and MCP are disabled by default. Enable them explicitly in `dw.yaml` and
+configure their endpoints/credentials before using Graphs that need them.
 
 ## Test
 
@@ -79,9 +85,15 @@ export DW_DATABASE_DSN=postgresql://dw:dw@localhost:5432/dw
 export DW_CHECKPOINT__BACKEND=postgres
 export DW_CHECKPOINT__DSN="$DW_DATABASE_DSN"
 export DW_EVENT_SECRET=change-me
-uv sync
+{% if template in ['flowable', 'full'] %}export DW_FLOWABLE_BASE_URL=http://localhost:8080/flowable-rest/service
+export DW_FLOWABLE_USERNAME=rest-admin
+export DW_FLOWABLE_PASSWORD=change-me
+{% endif %}uv sync
 uv run ai-node-service serve --config dw.yaml --package {{ package_name }}.main:create_package
 ```
+
+LLM và MCP mặc định đang tắt. Hãy bật rõ ràng trong `dw.yaml` và cấu hình
+endpoint/credential trước khi dùng các Graph cần chúng.
 
 ## Test
 

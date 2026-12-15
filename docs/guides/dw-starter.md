@@ -114,15 +114,36 @@ The manifest is validated at package load; a hash mismatch fails fast.
 
 ## 4. Testkit
 
-```python
-from dw_sdk.testing.fakes import FakeToolInvoker, ScriptedLLMProvider
+Use `NodeTestHarness` to unit test one Node without a service, database or
+network:
 
-tools = FakeToolInvoker({"teams.send_message": {"message_id": "m1", "thread_id": "t1"}})
-llm = ScriptedLLMProvider(['{"answer": "ok"}'])
+```python
+from dw_sdk.testing import NodeTestHarness
+from my_dw.main import create_package
+from my_dw.nodes.answer import AnswerNode
+
+
+async def test_answer_node(tmp_path):
+    with NodeTestHarness(
+        package=create_package(),
+        llm_responses=['{"answer": "ok", "confidence": 0.9}'],
+        tools={"crm.lookup": {"status": "active"}},
+        artifacts_dir=tmp_path / "artifacts",
+    ) as harness:
+        result = await harness.run(
+            AnswerNode(),
+            {"customer_id": "c1", "text": "What is my status?"},
+        )
+
+    assert result["answer"] == "ok"
+    assert harness.provider.calls
+    assert harness.tools.calls[0][0] == "crm.lookup"
 ```
 
-Use `FakeToolInvoker` and `ScriptedLLMProvider` for unit tests. Use the all-in-one
-stack for event/Flowable/DB integration tests.
+Lower-level fakes (`FakeToolInvoker`, `ScriptedLLMProvider`, `fake_llm`,
+`fake_tools`) remain available. See
+[`unit-testing-nodes.md`](unit-testing-nodes.md) for the full guide. Use the
+all-in-one stack for event/Flowable/DB integration tests.
 
 ## 5. Local stack
 

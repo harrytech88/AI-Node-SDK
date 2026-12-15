@@ -34,7 +34,7 @@ async def test_text_and_structured_generation():
     provider = ScriptedLLMProvider([json.dumps({"answer": "yes", "score": 7})])
     service = LLMService(
         provider,
-        LLMSettings(model="m", max_retries=0),
+        LLMSettings(enabled=True, model="m", max_retries=0),
         telemetry=Telemetry(enabled=False),
     )
     structured = await service.generate_structured("question", Answer)
@@ -45,7 +45,7 @@ async def test_text_and_structured_generation():
 
 async def test_text_generation_and_messages():
     provider = ScriptedLLMProvider(["hello"])
-    service = LLMService(provider, LLMSettings(model="m", max_retries=0))
+    service = LLMService(provider, LLMSettings(enabled=True, model="m", max_retries=0))
     response = await service.generate("hi")
     assert response.text == "hello"
     assert response.model == "m"
@@ -53,14 +53,14 @@ async def test_text_generation_and_messages():
 
 async def test_streaming():
     provider = ScriptedLLMProvider(["one two three"])
-    service = LLMService(provider, LLMSettings(model="m", max_retries=0))
+    service = LLMService(provider, LLMSettings(enabled=True, model="m", max_retries=0))
     chunks = [chunk async for chunk in service.stream("hi")]
     assert "".join(chunks).strip() == "one two three"
 
 
 async def test_bounded_retry_on_transient_error():
     service = LLMService(
-        FlakyProvider(), LLMSettings(model="m", max_retries=1, timeout_seconds=5)
+        FlakyProvider(), LLMSettings(enabled=True, model="m", max_retries=1, timeout_seconds=5)
     )
     response = await service.generate("hi")
     assert response.text == "recovered"
@@ -68,7 +68,7 @@ async def test_bounded_retry_on_transient_error():
 
 async def test_invalid_structured_output_is_bounded_and_normalized():
     provider = ScriptedLLMProvider(["not-json", "still-not-json", "{}"])
-    service = LLMService(provider, LLMSettings(model="m", max_retries=1))
+    service = LLMService(provider, LLMSettings(enabled=True, model="m", max_retries=1))
     with pytest.raises(TechnicalError) as error:
         await service.generate_structured("hi", Answer)
     assert error.value.category == ErrorCategory.LLM
@@ -80,7 +80,7 @@ async def test_structured_generation_can_enforce_json_schema():
     provider = ScriptedLLMProvider([json.dumps({"answer": "yes", "score": 7})])
     service = LLMService(
         provider,
-        LLMSettings(model="m", max_retries=0, structured_mode="json_schema"),
+        LLMSettings(enabled=True, model="m", max_retries=0, structured_mode="json_schema"),
     )
     structured = await service.generate_structured("question", Answer)
     assert structured.value.score == 7

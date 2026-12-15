@@ -403,6 +403,46 @@ _class_
 _function_
 
 
+## `dw_sdk.testing.fakes`
+
+Test doubles and helpers for DW package authors.
+
+### `FakeToolInvoker`
+
+_class_
+
+Methods: `invoke(self, tool: 'str', arguments: 'dict[str, Any]', *, idempotency_key: 'str | None' = None, timeout: 'float | None' = None) -> 'ToolResult'`
+
+### `ScriptedLLMProvider`
+
+_class_
+
+Deterministic provider for unit tests and offline evaluation.
+
+Methods: `chat(self, messages, *, model, temperature, max_tokens, response_format, timeout) -> 'ProviderResponse'`, `close(self) -> 'None'`, `stream(self, messages, *, model, temperature, max_tokens, timeout)`
+
+### `fake_llm(responses: 'Sequence[str]', *, enabled: 'bool' = True) -> 'LLMService'`
+
+_function_
+
+### `fake_tools(results: 'dict[str, Any] | None' = None) -> 'FakeToolInvoker'`
+
+_function_
+
+
+## `dw_sdk.testing.harness`
+
+Node-level unit-test harness built on stable SDK contracts.
+
+### `NodeTestHarness`
+
+_class_
+
+Run one Node in isolation with deterministic LLM, tool and artifact fakes.
+
+Methods: `close(self) -> 'None'`, `make_scope(self, *, execution: 'ExecutionMetadata | None' = None, execution_id: 'str | None' = None, attempt_id: 'str | None' = None, graph_id: 'str | None' = None, deadline_seconds: 'float | None' = None, cancellation: 'CancellationHandle | None' = None, input_artifacts: 'Sequence[ArtifactRef] | None' = None, tracer: 'Any | None' = None) -> 'AttemptScope'`, `run(self, node: 'BaseNode | type[BaseNode]', raw_input: 'Any', *, execution: 'ExecutionMetadata | None' = None, execution_id: 'str | None' = None, attempt_id: 'str | None' = None, graph_id: 'str | None' = None, deadline_seconds: 'float | None' = None, cancellation: 'CancellationHandle | None' = None, input_artifacts: 'Sequence[ArtifactRef] | None' = None, tracer: 'Any | None' = None) -> 'dict[str, Any]'`
+
+
 ## `dw_sdk.llm.service`
 
 Provider-neutral LLM contract and OpenAI-compatible adapter.

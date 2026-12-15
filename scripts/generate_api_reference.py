@@ -21,6 +21,8 @@ MODULES = [
     "dw_sdk.node.base",
     "dw_sdk.package",
     "dw_sdk.resources.manifest",
+    "dw_sdk.testing.fakes",
+    "dw_sdk.testing.harness",
     "dw_sdk.llm.service",
     "dw_sdk.mcp.client",
     "dw_sdk.artifacts.store",

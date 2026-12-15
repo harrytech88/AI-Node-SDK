@@ -11,6 +11,9 @@
 
 ### Changed
 
+- Generated `dw.yaml` leaves LLM/MCP disabled and unconfigured by default; no
+  unused LLM/MCP/Flowable environment references remain in minimal templates.
+
 - `--sdk-path` alone still implies `local` mode for backward compatibility.
 - Generated files no longer start with blank lines from template comments.
 

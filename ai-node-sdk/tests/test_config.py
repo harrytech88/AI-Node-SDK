@@ -7,6 +7,15 @@ import pytest
 from dw_sdk.config.schemas import ConfigError, ConfigLoader, CoreSettings
 
 
+def test_llm_and_mcp_default_to_disabled_and_unconfigured():
+    settings = CoreSettings()
+    assert settings.llm.enabled is False
+    assert settings.llm.base_url == ""
+    assert settings.llm.model == ""
+    assert settings.mcp.enabled is False
+    assert settings.mcp.base_url == ""
+
+
 def test_config_precedence(tmp_path):
     config = tmp_path / "dw.yaml"
     config.write_text(
@@ -33,6 +42,18 @@ def test_env_reference_and_missing(tmp_path):
 
     with pytest.raises(ConfigError):
         ConfigLoader([config], env={}).load(CoreSettings)
+
+
+def test_dw_prefixed_env_reference_is_not_a_config_override(tmp_path):
+    config = tmp_path / "dw.yaml"
+    config.write_text(
+        "database:\n  dsn: ${DW_DATABASE_DSN}\n", encoding="utf-8"
+    )
+    settings = ConfigLoader(
+        [config],
+        env={"DW_DATABASE_DSN": "postgresql://example/db"},
+    ).load(CoreSettings)
+    assert settings.database.dsn_value == "postgresql://example/db"
 
 
 def test_invalid_section_rejected(tmp_path):

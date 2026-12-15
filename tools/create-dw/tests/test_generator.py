@@ -48,6 +48,23 @@ def test_default_sdk_mode_is_package(tmp_path: Path) -> None:
     assert '"dw-sdk>=1.0,<2.0"' in (target / "pyproject.toml").read_text()
 
 
+def test_generated_config_disables_optional_integrations(tmp_path: Path) -> None:
+    target = tmp_path / "safe-dw"
+    ProjectGenerator(options(target)).write()
+    config = (target / "dw.yaml").read_text()
+    assert "llm:\n  enabled: false" in config
+    assert "mcp:\n  enabled: false" in config
+    assert "${DW_LLM_BASE_URL}" not in config
+    assert "${DW_MCP_BASE_URL}" not in config
+    assert "${DW_FLOWABLE_BASE_URL}" not in config
+    parsed = yaml.safe_load(config)
+    assert parsed["llm"]["enabled"] is False
+    assert parsed["llm"]["base_url"] == ""
+    assert parsed["llm"]["model"] == ""
+    assert parsed["mcp"]["enabled"] is False
+    assert parsed["mcp"]["allowed_tools"] == []
+
+
 def test_minimal_generation_validates_and_tests(tmp_path: Path) -> None:
     target = tmp_path / "my-dw"
     generator = ProjectGenerator(options(target))

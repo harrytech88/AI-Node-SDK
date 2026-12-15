@@ -93,7 +93,12 @@ def fake_llm(responses: Sequence[str], *, enabled: bool = True) -> LLMService:
 
     return LLMService(
         ScriptedLLMProvider(responses),
-        LLMSettings(enabled=enabled, max_retries=0),
+        LLMSettings(
+            enabled=enabled,
+            base_url="http://test.invalid/v1",
+            model="test-model",
+            max_retries=0,
+        ),
         telemetry=Telemetry(enabled=False),
     )
 
