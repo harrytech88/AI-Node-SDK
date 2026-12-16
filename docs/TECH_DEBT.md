@@ -1,6 +1,6 @@
 # Tech Debt Register — DW AI Node SDK
 
-**Updated:** 2026-12-15<br>
+**Updated:** 2026-12-16<br>
 **Scope:** `ai-node-sdk`, `example/sample_dw`, `mockup-services`, `deploy/`, `tools/`
 **Release baseline:** `1.0.0` (`v1.0.0`)
 
@@ -158,8 +158,8 @@ These are deliberate boundaries, not release blockers:
 
 ## Verification snapshot
 
-- Unit/integration: `209 passed, 21 skipped` without Postgres DSN;
-  `230 passed` with `DW_TEST_POSTGRES_DSN`.
+- Unit/integration: `225 passed, 21 skipped` without Postgres DSN;
+  `246 passed` with `DW_TEST_POSTGRES_DSN`.
 - Coverage: 75.58% (gate 65%).
 - Ruff and Mypy pass.
 - All-in-one and HA smoke pass on Docker Compose.

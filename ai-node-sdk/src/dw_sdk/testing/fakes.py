@@ -5,20 +5,87 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
-from dw_sdk.llm.service import LLMProvider, LLMService, ProviderResponse
+from dw_sdk.llm.service import (
+    LLMProvider,
+    LLMResponse,
+    LLMService,
+    ProviderResponse,
+    ToolCall,
+)
 from dw_sdk.mcp.client import ToolInvoker, ToolResult
 from dw_sdk.observability.telemetry import Telemetry
 
 
 class ScriptedLLMProvider(LLMProvider):
-    """Deterministic provider for unit tests and offline evaluation."""
+    """Deterministic provider for unit tests and offline evaluation.
 
-    def __init__(self, responses: Sequence[str]) -> None:
+    Each response item can be a string (text), a mapping such as
+    ``{"text": "...", "tool_calls": [...]}``, a ``ToolCall``, a sequence of
+    ``ToolCall`` objects, or an ``LLMResponse``/``ProviderResponse``.
+    """
+
+    def __init__(self, responses: Sequence[Any]) -> None:
         self._responses = list(responses)
         self.calls: list[dict[str, Any]] = []
+
+    @staticmethod
+    def _to_provider_response(item: Any, model: str) -> ProviderResponse:
+        if isinstance(item, ProviderResponse):
+            return item
+        if isinstance(item, LLMResponse):
+            return ProviderResponse(
+                text=item.text,
+                model=item.model or model,
+                finish_reason=item.finish_reason,
+                usage=item.usage.model_dump(),
+                metadata=dict(item.metadata),
+                tool_calls=list(item.tool_calls),
+            )
+        default_usage = {
+            "prompt_tokens": 1,
+            "completion_tokens": 1,
+            "total_tokens": 2,
+        }
+        if isinstance(item, str):
+            return ProviderResponse(text=item, model=model, usage=dict(default_usage))
+        if isinstance(item, ToolCall):
+            return ProviderResponse(
+                text="",
+                model=model,
+                usage=dict(default_usage),
+                tool_calls=[item],
+            )
+        if isinstance(item, Mapping):
+            raw_calls = item.get("tool_calls") or []
+            tool_calls = [
+                call
+                if isinstance(call, ToolCall)
+                else ToolCall.model_validate(call)
+                for call in raw_calls
+            ]
+            return ProviderResponse(
+                text=str(item.get("text") or ""),
+                model=str(item.get("model") or model),
+                finish_reason=item.get("finish_reason"),
+                usage=dict(default_usage),
+                tool_calls=tool_calls,
+            )
+        if isinstance(item, Sequence) and not isinstance(item, (str, bytes, bytearray)):
+            return ProviderResponse(
+                text="",
+                model=model,
+                usage=dict(default_usage),
+                tool_calls=[
+                    call
+                    if isinstance(call, ToolCall)
+                    else ToolCall.model_validate(call)
+                    for call in item
+                ],
+            )
+        raise TypeError(f"Unsupported scripted LLM response: {type(item).__name__}")
 
     async def chat(
         self,
@@ -29,29 +96,28 @@ class ScriptedLLMProvider(LLMProvider):
         max_tokens,
         response_format,
         timeout,
+        tools=None,
+        tool_choice=None,
     ) -> ProviderResponse:
         self.calls.append(
             {
                 "messages": list(messages),
                 "model": model,
                 "response_format": response_format,
+                "tools": list(tools or []),
+                "tool_choice": tool_choice,
             }
         )
         if not self._responses:
             raise RuntimeError("ScriptedLLMProvider has no responses left")
-        text = self._responses.pop(0)
-        return ProviderResponse(
-            text=text,
-            model=model,
-            finish_reason="stop",
-            usage={"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
-        )
+        return self._to_provider_response(self._responses.pop(0), model)
 
     async def stream(self, messages, *, model, temperature, max_tokens, timeout):
         if not self._responses:
             raise RuntimeError("ScriptedLLMProvider has no responses left")
-        text = self._responses.pop(0)
-        for token in text.split():
+        item = self._responses.pop(0)
+        response = self._to_provider_response(item, model)
+        for token in response.text.split():
             yield token + " "
 
     async def close(self) -> None:
@@ -88,7 +154,7 @@ class FakeToolInvoker(ToolInvoker):
         return ToolResult(content=value)
 
 
-def fake_llm(responses: Sequence[str], *, enabled: bool = True) -> LLMService:
+def fake_llm(responses: Sequence[Any], *, enabled: bool = True) -> LLMService:
     from dw_sdk.config.schemas import LLMSettings
 
     return LLMService(

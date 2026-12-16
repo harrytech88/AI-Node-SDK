@@ -7,12 +7,13 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Mapping
 from typing import Any, Protocol
 
 import httpx
 from pydantic import BaseModel, Field
 
-from dw_sdk.config.schemas import MCPSettings
+from dw_sdk.config.schemas import MCPServerSettings
 from dw_sdk.errors.base import (
     ErrorCategory,
     TechnicalError,
@@ -20,6 +21,7 @@ from dw_sdk.errors.base import (
     tool_error,
 )
 from dw_sdk.observability.telemetry import Telemetry
+from dw_sdk.tools import ToolSpec
 
 
 class ToolResult(BaseModel):
@@ -69,7 +71,7 @@ class MCPToolClient:
 
     def __init__(
         self,
-        settings: MCPSettings,
+        settings: MCPServerSettings,
         *,
         telemetry: Telemetry | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
@@ -90,6 +92,10 @@ class MCPToolClient:
         self._mcp_initialized = False
         self._mcp_lock = asyncio.Lock()
         self._rpc_id = 0
+
+    @property
+    def allowed_tools(self) -> frozenset[str]:
+        return frozenset(self._allowed)
 
     async def invoke(
         self,
@@ -316,6 +322,68 @@ class MCPToolClient:
                 }
             },
         )
+
+    async def list_tools(
+        self,
+        *,
+        timeout: float | None = None,
+        allowed_only: bool = True,
+    ) -> list[ToolSpec]:
+        """Discover MCP tools through ``tools/list`` (Streamable HTTP transport).
+
+        ``platform_http`` has no discovery contract; declare ToolSpecs locally
+        for that transport. By default only tools in ``allowed_tools`` are
+        returned. Pass ``allowed_only=False`` for configuration discovery.
+        """
+
+        if self._settings.transport != "mcp_streamable_http":
+            raise TechnicalError(
+                ErrorCategory.TOOL,
+                "Tool discovery requires the mcp_streamable_http transport.",
+                details={"transport": self._settings.transport},
+                retryable=False,
+                code="TOOL_LIST_UNSUPPORTED",
+            )
+        deadline = (
+            min(self._settings.timeout_seconds, timeout)
+            if timeout
+            else self._settings.timeout_seconds
+        )
+        await self._ensure_mcp_initialized(deadline)
+        specs: list[ToolSpec] = []
+        cursor: str | None = None
+        while True:
+            params: dict[str, Any] = {} if cursor is None else {"cursor": cursor}
+            result = await self._rpc("tools/list", params, deadline)
+            raw_tools = result.get("tools") or []
+            if not isinstance(raw_tools, list):
+                raise tool_error("MCP tools/list returned an invalid tools payload.")
+            for item in raw_tools:
+                if not isinstance(item, Mapping) or not item.get("name"):
+                    raise tool_error("MCP tools/list returned an invalid tool entry.")
+                schema = item.get("inputSchema") or {"type": "object", "properties": {}}
+                if not isinstance(schema, Mapping):
+                    raise tool_error(
+                        "MCP tool inputSchema must be a JSON object.",
+                        tool=str(item["name"]),
+                    )
+                schema_dict = dict(schema)
+                schema_dict.setdefault("type", "object")
+                specs.append(
+                    ToolSpec(
+                        name=str(item["name"]),
+                        description=str(item.get("description") or ""),
+                        input_schema=schema_dict,
+                        metadata={"mcp": {"title": item.get("title")}},
+                    )
+                )
+            next_cursor = result.get("nextCursor")
+            if not next_cursor:
+                break
+            cursor = str(next_cursor)
+        if allowed_only:
+            specs = [spec for spec in specs if spec.name in self._allowed]
+        return specs
 
     async def close(self) -> None:
         await self._client.aclose()

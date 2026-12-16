@@ -33,9 +33,11 @@ DW packages may depend on these imports and behaviours.
 
 ### Services and protocols
 
-- `dw_sdk.LLMService`
+- `dw_sdk.LLMService` (including tool calling via `generate(..., tools=...)`)
 - `dw_sdk.OpenAIProvider`
-- `dw_sdk.MCPToolClient`
+- `dw_sdk.ToolCall`
+- `dw_sdk.MCPToolClient` (including Streamable HTTP `list_tools()`)
+- `dw_sdk.MCPToolRouter`
 - `dw_sdk.ToolResult`
 - `dw_sdk.ArtifactStore`
 - `dw_sdk.ArtifactRef`
@@ -70,6 +72,11 @@ DW packages may depend on these imports and behaviours.
 - `dw_sdk.JSONParser`
 - `dw_sdk.AIJudge`
 - `dw_sdk.JudgeVerdict`
+- `dw_sdk.ToolSpec`
+- `dw_sdk.ToolCatalog`
+- `dw_sdk.run_agent_loop`
+- `dw_sdk.AgentLoopResult`
+- `dw_sdk.ToolExecution`
 - `dw_sdk.testing.fakes.FakeToolInvoker`
 - `dw_sdk.testing.fakes.ScriptedLLMProvider`
 - `dw_sdk.testing.NodeTestHarness`

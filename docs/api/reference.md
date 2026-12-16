@@ -7,6 +7,29 @@
 Digital Worker AI Node SDK public API (deliberately small).
 
 
+## `dw_sdk.agent`
+
+Agentic tool-calling loop helper built on NodeContext and ToolSpec.
+
+### `AgentLoopResult`
+
+_class_
+
+Final answer plus the tool-call transcript.
+
+### `ToolExecution`
+
+_class_
+
+Record of one tool call made by the agent loop.
+
+### `run_agent_loop(*, context: 'NodeContext', catalog: 'ToolCatalog | Sequence[ToolSpec]', messages: 'Sequence[Mapping[str, Any]] | str', max_steps: 'int' = 6, model: 'str | None' = None, temperature: 'float | None' = None, max_tokens: 'int | None' = None, tool_choice: 'str | dict[str, Any] | None' = None, operation_prefix: 'str' = 'agent', tool_error_mode: "Literal['raise', 'return']" = 'raise') -> 'AgentLoopResult'`
+
+_function_
+
+Run an LLM tool-calling loop inside one Node.
+
+
 ## `dw_sdk.contracts.envelopes`
 
 Public data contracts shared by SDK, service, adapters, and DW packages.
@@ -419,9 +442,9 @@ _class_
 
 Deterministic provider for unit tests and offline evaluation.
 
-Methods: `chat(self, messages, *, model, temperature, max_tokens, response_format, timeout) -> 'ProviderResponse'`, `close(self) -> 'None'`, `stream(self, messages, *, model, temperature, max_tokens, timeout)`
+Methods: `chat(self, messages, *, model, temperature, max_tokens, response_format, timeout, tools=None, tool_choice=None) -> 'ProviderResponse'`, `close(self) -> 'None'`, `stream(self, messages, *, model, temperature, max_tokens, timeout)`
 
-### `fake_llm(responses: 'Sequence[str]', *, enabled: 'bool' = True) -> 'LLMService'`
+### `fake_llm(responses: 'Sequence[Any]', *, enabled: 'bool' = True) -> 'LLMService'`
 
 _function_
 
@@ -451,7 +474,7 @@ Provider-neutral LLM contract and OpenAI-compatible adapter.
 
 _class_
 
-Methods: `chat(self, messages: 'Sequence[Message]', *, model: 'str', temperature: 'float', max_tokens: 'int', response_format: 'dict[str, Any] | None', timeout: 'float | None') -> 'ProviderResponse'`, `close(self) -> 'None'`, `stream(self, messages: 'Sequence[Message]', *, model: 'str', temperature: 'float', max_tokens: 'int', timeout: 'float | None') -> 'AsyncIterator[str]'`
+Methods: `chat(self, messages: 'Sequence[Message]', *, model: 'str', temperature: 'float', max_tokens: 'int', response_format: 'dict[str, Any] | None', timeout: 'float | None', tools: 'Sequence[dict[str, Any]] | None' = None, tool_choice: 'str | dict[str, Any] | None' = None) -> 'ProviderResponse'`, `close(self) -> 'None'`, `stream(self, messages: 'Sequence[Message]', *, model: 'str', temperature: 'float', max_tokens: 'int', timeout: 'float | None') -> 'AsyncIterator[str]'`
 
 ### `LLMResponse`
 
@@ -463,7 +486,7 @@ _class_
 
 Stable developer API: text, structured output, streaming, telemetry.
 
-Methods: `close(self) -> 'None'`, `generate(self, messages: 'Sequence[Message] | str', *, model: 'str | None' = None, temperature: 'float | None' = None, max_tokens: 'int | None' = None, timeout: 'float | None' = None, metadata: 'dict[str, Any] | None' = None) -> 'LLMResponse'`, `generate_structured(self, messages: 'Sequence[Message] | str', schema: 'type[TModel]', *, model: 'str | None' = None, temperature: 'float | None' = None, max_tokens: 'int | None' = None, timeout: 'float | None' = None, metadata: 'dict[str, Any] | None' = None) -> 'StructuredResponse'`, `stream(self, messages: 'Sequence[Message] | str', *, model: 'str | None' = None, temperature: 'float | None' = None, max_tokens: 'int | None' = None, timeout: 'float | None' = None) -> 'AsyncIterator[str]'`
+Methods: `close(self) -> 'None'`, `generate(self, messages: 'Sequence[Message] | str', *, model: 'str | None' = None, temperature: 'float | None' = None, max_tokens: 'int | None' = None, timeout: 'float | None' = None, metadata: 'dict[str, Any] | None' = None, tools: 'Sequence[ToolSpec | Mapping[str, Any]] | None' = None, tool_choice: 'str | dict[str, Any] | None' = None) -> 'LLMResponse'`, `generate_structured(self, messages: 'Sequence[Message] | str', schema: 'type[TModel]', *, model: 'str | None' = None, temperature: 'float | None' = None, max_tokens: 'int | None' = None, timeout: 'float | None' = None, metadata: 'dict[str, Any] | None' = None) -> 'StructuredResponse'`, `stream(self, messages: 'Sequence[Message] | str', *, model: 'str | None' = None, temperature: 'float | None' = None, max_tokens: 'int | None' = None, timeout: 'float | None' = None) -> 'AsyncIterator[str]'`
 
 ### `LLMUsage`
 
@@ -475,15 +498,19 @@ _class_
 
 OpenAI Python SDK against any OpenAI-compatible gateway.
 
-Methods: `chat(self, messages: 'Sequence[Message]', *, model: 'str', temperature: 'float', max_tokens: 'int', response_format: 'dict[str, Any] | None', timeout: 'float | None') -> 'ProviderResponse'`, `close(self) -> 'None'`, `stream(self, messages: 'Sequence[Message]', *, model: 'str', temperature: 'float', max_tokens: 'int', timeout: 'float | None') -> 'AsyncIterator[str]'`
+Methods: `chat(self, messages: 'Sequence[Message]', *, model: 'str', temperature: 'float', max_tokens: 'int', response_format: 'dict[str, Any] | None', timeout: 'float | None', tools: 'Sequence[dict[str, Any]] | None' = None, tool_choice: 'str | dict[str, Any] | None' = None) -> 'ProviderResponse'`, `close(self) -> 'None'`, `stream(self, messages: 'Sequence[Message]', *, model: 'str', temperature: 'float', max_tokens: 'int', timeout: 'float | None') -> 'AsyncIterator[str]'`
 
 ### `ProviderResponse`
 
 _class_
 
-ProviderResponse(text: 'str', model: 'str', finish_reason: 'str | None' = None, usage: 'dict[str, int | None]' = <factory>, metadata: 'dict[str, Any]' = <factory>)
+ProviderResponse(text: 'str', model: 'str', finish_reason: 'str | None' = None, usage: 'dict[str, int | None]' = <factory>, metadata: 'dict[str, Any]' = <factory>, tool_calls: 'list[ToolCall]' = <factory>)
 
 ### `StructuredResponse`
+
+_class_
+
+### `ToolCall`
 
 _class_
 
@@ -514,7 +541,7 @@ _class_
 
 Calls only tools explicitly declared by the package and allowed by policy.
 
-Methods: `close(self) -> 'None'`, `invoke(self, tool: 'str', arguments: 'dict[str, Any]', *, idempotency_key: 'str | None' = None, timeout: 'float | None' = None) -> 'ToolResult'`
+Methods: `close(self) -> 'None'`, `invoke(self, tool: 'str', arguments: 'dict[str, Any]', *, idempotency_key: 'str | None' = None, timeout: 'float | None' = None) -> 'ToolResult'`, `list_tools(self, *, timeout: 'float | None' = None, allowed_only: 'bool' = True) -> 'list[ToolSpec]'`
 
 ### `ToolInvoker`
 
@@ -525,6 +552,25 @@ Methods: `invoke(self, tool: 'str', arguments: 'dict[str, Any]', *, idempotency_
 ### `ToolResult`
 
 _class_
+
+
+## `dw_sdk.mcp.router`
+
+Route MCP tool calls across multiple configured servers.
+
+### `MCPToolRouter`
+
+_class_
+
+ToolInvoker that routes each allowed tool name to one MCP server.
+
+Methods: `close(self) -> 'None'`, `invoke(self, tool: 'str', arguments: 'dict[str, Any]', *, idempotency_key: 'str | None' = None, timeout: 'float | None' = None) -> 'ToolResult'`, `list_tools(self, *, timeout: 'float | None' = None, allowed_only: 'bool' = True) -> 'list[ToolSpec]'`, `server_for(self, tool: 'str') -> 'str | None'`
+
+### `create_mcp_tool_invoker(settings: 'MCPSettings', *, telemetry: 'Telemetry | None' = None) -> 'ToolInvoker'`
+
+_function_
+
+Create a single-server client or a multi-server router from settings.
 
 
 ## `dw_sdk.artifacts.store`
@@ -574,6 +620,27 @@ Methods: `info(self, ref: 'ArtifactRef') -> 'ArtifactInfo'`, `read(self, ref: 'A
 ### `create_artifact_store(settings: 'ArtifactSettings') -> 'ArtifactStore'`
 
 _function_
+
+
+## `dw_sdk.tools`
+
+Package-local tool specifications and lightweight catalog helpers.
+
+### `ToolCatalog`
+
+_class_
+
+Package-local collection of ToolSpec objects used for LLM tool calling.
+
+Methods: `all(self) -> 'list[ToolSpec]'`, `get(self, name: 'str') -> 'ToolSpec | None'`, `llm_names(self) -> 'list[str]'`, `names(self) -> 'list[str]'`, `openai_tools(self) -> 'list[dict[str, Any]]'`, `resolve(self, name: 'str') -> 'ToolSpec | None'`, `select(self, names: 'Iterable[str]') -> 'ToolCatalog'`
+
+### `ToolSpec`
+
+_class_
+
+Description of one tool exposed to an LLM and dispatched by a DW package.
+
+Methods: `argument_schema(self) -> 'dict[str, Any]'`, `to_openai_tool(self) -> 'dict[str, Any]'`, `validate_arguments(self, arguments: 'Mapping[str, Any]') -> 'dict[str, Any]'`
 
 
 ## `dw_sdk.integrations.flowable.client`

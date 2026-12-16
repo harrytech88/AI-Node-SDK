@@ -25,6 +25,8 @@ Start with the map, then use the normative document for the question you have.
 - [`guides/dw-starter.md`](guides/dw-starter.md) — build a DW package.
 - [`guides/unit-testing-nodes.md`](guides/unit-testing-nodes.md) — test one Node in
   isolation with `NodeTestHarness`.
+- [`guides/agentic-tools.md`](guides/agentic-tools.md) — ToolSpec, LLM tool calling,
+  agent loop, MCP `tools/list` and multi-server routing.
 - [`guides/run-guide.md`](guides/run-guide.md) — Docker/local commands and scenarios.
 - [`guides/all-in-one-testing-guide.md`](guides/all-in-one-testing-guide.md) — full
   acceptance matrix.

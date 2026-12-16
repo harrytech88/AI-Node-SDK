@@ -52,7 +52,7 @@ class NodeTestHarness:
         *,
         package: DWPackage | None = None,
         resources: PackageResourceResolver | None = None,
-        llm_responses: Sequence[str] | str | None = None,
+        llm_responses: Sequence[Any] | str | None = None,
         llm_model: str = "test-model",
         tools: Mapping[str, Any] | FakeToolInvoker | None = None,
         artifacts: ArtifactStore | None = None,
@@ -130,7 +130,7 @@ class NodeTestHarness:
 
     def _build_llm(
         self,
-        llm_responses: Sequence[str] | str | None,
+        llm_responses: Sequence[Any] | str | None,
         llm_model: str,
     ) -> LLMService:
         if llm_responses is None:

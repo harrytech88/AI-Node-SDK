@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol, TypeVar
 
@@ -18,15 +18,22 @@ from dw_sdk.config.schemas import LLMSettings
 from dw_sdk.errors.base import TechnicalError, llm_error, normalize_exception, redact_mapping
 from dw_sdk.observability.telemetry import Telemetry
 from dw_sdk.observability.tracing import TraceRecorder
+from dw_sdk.tools import ToolSpec
 
 TModel = TypeVar("TModel", bound=BaseModel)
-Message = dict[str, str]
+Message = dict[str, Any]
 
 
 class LLMUsage(BaseModel):
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
     total_tokens: int | None = None
+
+
+class ToolCall(BaseModel):
+    id: str = ""
+    name: str
+    arguments: dict[str, Any] = Field(default_factory=dict)
 
 
 class LLMResponse(BaseModel):
@@ -36,6 +43,7 @@ class LLMResponse(BaseModel):
     usage: LLMUsage = Field(default_factory=LLMUsage)
     latency_ms: float | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
+    tool_calls: list[ToolCall] = Field(default_factory=list)
 
 
 class StructuredResponse(BaseModel):
@@ -50,6 +58,7 @@ class ProviderResponse:
     finish_reason: str | None = None
     usage: dict[str, int | None] = field(default_factory=dict)
     metadata: dict[str, Any] = field(default_factory=dict)
+    tool_calls: list[ToolCall] = field(default_factory=list)
 
 
 class LLMProvider(Protocol):
@@ -62,6 +71,8 @@ class LLMProvider(Protocol):
         max_tokens: int,
         response_format: dict[str, Any] | None,
         timeout: float | None,
+        tools: Sequence[dict[str, Any]] | None = None,
+        tool_choice: str | dict[str, Any] | None = None,
     ) -> ProviderResponse: ...
 
     def stream(
@@ -104,6 +115,8 @@ class OpenAIProvider:
         max_tokens: int,
         response_format: dict[str, Any] | None,
         timeout: float | None,
+        tools: Sequence[dict[str, Any]] | None = None,
+        tool_choice: str | dict[str, Any] | None = None,
     ) -> ProviderResponse:
         kwargs: dict[str, Any] = {
             "model": model,
@@ -113,11 +126,57 @@ class OpenAIProvider:
         }
         if response_format is not None:
             kwargs["response_format"] = response_format
+        if tools is not None:
+            kwargs["tools"] = list(tools)
+            if tool_choice is not None:
+                kwargs["tool_choice"] = tool_choice
         if timeout is not None:
             kwargs["timeout"] = timeout
         completion = await self._client.chat.completions.create(**kwargs)
         choice = completion.choices[0]
         usage = completion.usage
+        tool_calls: list[ToolCall] = []
+        for index, raw in enumerate(getattr(choice.message, "tool_calls", None) or []):
+            function = getattr(raw, "function", None)
+            name = str(
+                getattr(function, "name", None)
+                or getattr(raw, "name", None)
+                or ""
+            )
+            if not name:
+                raise llm_error(
+                    "Provider returned a tool call without a name",
+                    retryable=True,
+                )
+            raw_arguments = getattr(function, "arguments", None)
+            if raw_arguments is None:
+                raw_arguments = getattr(raw, "arguments", "{}")
+            if isinstance(raw_arguments, str):
+                try:
+                    parsed = json.loads(raw_arguments or "{}")
+                except json.JSONDecodeError as exc:
+                    raise llm_error(
+                        "Provider returned tool arguments that are not valid JSON",
+                        retryable=True,
+                        tool=name,
+                    ) from exc
+            elif isinstance(raw_arguments, Mapping):
+                parsed = dict(raw_arguments)
+            else:
+                parsed = {}
+            if not isinstance(parsed, dict):
+                raise llm_error(
+                    "Provider returned tool arguments that are not a JSON object",
+                    retryable=True,
+                    tool=name,
+                )
+            tool_calls.append(
+                ToolCall(
+                    id=str(getattr(raw, "id", None) or f"call-{index}"),
+                    name=name,
+                    arguments=parsed,
+                )
+            )
         return ProviderResponse(
             text=choice.message.content or "",
             model=completion.model or model,
@@ -137,6 +196,7 @@ class OpenAIProvider:
                 }.items()
                 if value is not None
             },
+            tool_calls=tool_calls,
         )
 
     async def stream(
@@ -193,9 +253,12 @@ class LLMService:
         max_tokens: int | None = None,
         timeout: float | None = None,
         metadata: dict[str, Any] | None = None,
+        tools: Sequence[ToolSpec | Mapping[str, Any]] | None = None,
+        tool_choice: str | dict[str, Any] | None = None,
     ) -> LLMResponse:
         self._check_enabled()
         normalized = self._normalize_messages(messages)
+        normalized_tools = self._normalize_tools(tools)
         model_name = model or self._settings.model
         deadline = min(self._settings.timeout_seconds, timeout) if timeout else self._settings.timeout_seconds
         started = time.perf_counter()
@@ -210,13 +273,20 @@ class LLMService:
             attempt = 0
             while True:
                 try:
+                    chat_kwargs: dict[str, Any] = {
+                        "model": model_name,
+                        "temperature": self._settings.temperature if temperature is None else temperature,
+                        "max_tokens": self._settings.max_tokens if max_tokens is None else max_tokens,
+                        "response_format": None,
+                        "timeout": deadline,
+                    }
+                    if normalized_tools is not None:
+                        chat_kwargs["tools"] = normalized_tools
+                        if tool_choice is not None:
+                            chat_kwargs["tool_choice"] = tool_choice
                     provider_response = await self._provider.chat(  # type: ignore[union-attr]
                         normalized,
-                        model=model_name,
-                        temperature=self._settings.temperature if temperature is None else temperature,
-                        max_tokens=self._settings.max_tokens if max_tokens is None else max_tokens,
-                        response_format=None,
-                        timeout=deadline,
+                        **chat_kwargs,
                     )
                     response = LLMResponse(
                         text=provider_response.text,
@@ -225,6 +295,7 @@ class LLMService:
                         usage=LLMUsage(**provider_response.usage),
                         latency_ms=(time.perf_counter() - started) * 1000.0,
                         metadata=redact_mapping(dict(provider_response.metadata or {})),
+                        tool_calls=list(provider_response.tool_calls),
                     )
                     self._telemetry.record_histogram(
                         "llm.request.duration",
@@ -371,6 +442,22 @@ class LLMService:
         if isinstance(messages, str):
             return [{"role": "user", "content": messages}]
         return [dict(message) for message in messages]
+
+    @staticmethod
+    def _normalize_tools(
+        tools: Sequence[ToolSpec | Mapping[str, Any]] | None,
+    ) -> list[dict[str, Any]] | None:
+        if not tools:
+            return None
+        normalized: list[dict[str, Any]] = []
+        for tool in tools:
+            if isinstance(tool, ToolSpec):
+                normalized.append(tool.to_openai_tool())
+            elif isinstance(tool, Mapping):
+                normalized.append(dict(tool))
+            else:
+                raise TypeError("tools must contain ToolSpec or mapping definitions")
+        return normalized
 
     async def close(self) -> None:
         if self._provider is not None:

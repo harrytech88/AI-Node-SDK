@@ -280,6 +280,37 @@ llm = fake_llm(['{"answer": "ok"}'])
 empty_tools = fake_tools({})
 ```
 
+### Agentic tool-call turns
+
+`llm_responses` also accepts mapping entries with `tool_calls`, so agent loops
+can be tested without a real model:
+
+```python
+with NodeTestHarness(
+    llm_responses=[
+        {
+            "tool_calls": [
+                {
+                    "id": "call-1",
+                    "name": "crm_lookup",  # provider-safe name
+                    "arguments": {"customer_id": "c1"},
+                }
+            ]
+        },
+        "Customer c1 is active.",
+    ],
+    tools={"crm.lookup": {"status": "active"}},
+) as harness:
+    context = harness.make_scope().context_for("agent")
+    result = await run_agent_loop(
+        context=context,
+        catalog=ToolCatalog([ToolSpec(name="crm.lookup", input_model=CustomerLookup)]),
+        messages="Check customer c1",
+    )
+```
+
+See [`agentic-tools.md`](agentic-tools.md) for the full API.
+
 ## 8. What to unit test per Node
 
 At minimum, for each AI Node:

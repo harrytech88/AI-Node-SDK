@@ -10,7 +10,7 @@ from ai_node_service.runtime.recovery import RecoveryWorker
 from ai_node_service.runtime.service import ServiceRuntime
 from ai_node_service.settings import load_app_settings
 from dw_sdk.artifacts.store import DisabledArtifactStore
-from dw_sdk.config.schemas import ConfigError
+from dw_sdk.config.schemas import ConfigError, MCPServerSettings, MCPSettings
 from dw_sdk.errors.base import TechnicalError
 from dw_sdk.execution.memory import MemoryExecutionStore
 from dw_sdk.execution.models import (
@@ -20,6 +20,7 @@ from dw_sdk.execution.models import (
     ExecutionStatus,
 )
 from dw_sdk.mcp.client import DisabledToolInvoker
+from dw_sdk.mcp.router import MCPToolRouter
 from dw_sdk.observability.telemetry import Telemetry
 from sample_dw.main import create_package
 
@@ -74,6 +75,28 @@ def test_enabled_integrations_require_explicit_endpoints():
 
     configured.mcp.enabled = False
     assert isinstance(runtime._build_tools(), DisabledToolInvoker)
+
+
+async def test_multi_server_mcp_settings_build_router():
+    configured = settings()
+    configured.mcp = MCPSettings(
+        enabled=True,
+        servers={
+            "crm": MCPServerSettings(
+                base_url="http://crm",
+                allowed_tools=["crm.lookup"],
+            ),
+            "kb": MCPServerSettings(
+                base_url="http://kb",
+                allowed_tools=["kb.search"],
+            ),
+        },
+    )
+    runtime = ServiceRuntime(configured)
+    tools = runtime._build_tools()
+    assert isinstance(tools, MCPToolRouter)
+    assert tools.routes == {"crm.lookup": "crm", "kb.search": "kb"}
+    await tools.close()
 
 
 def test_feature_flags_disable_tools_and_artifacts():

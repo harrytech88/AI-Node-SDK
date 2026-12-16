@@ -110,6 +110,100 @@ async def test_mcp_streamable_http_parses_sse_response():
     await client.close()
 
 
+async def test_mcp_streamable_http_lists_tools_with_pagination_and_allowlist():
+    calls: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        payload = json.loads(request.content)
+        calls.append(payload)
+        if payload["method"] == "initialize":
+            return httpx.Response(
+                200,
+                json={
+                    "jsonrpc": "2.0",
+                    "id": payload["id"],
+                    "result": {"protocolVersion": "2025-03-26", "capabilities": {}},
+                },
+                headers={"mcp-session-id": "list-session"},
+            )
+        if payload["method"] == "notifications/initialized":
+            return httpx.Response(202)
+        if payload["method"] == "tools/list":
+            cursor = payload.get("params", {}).get("cursor")
+            if cursor is None:
+                result = {
+                    "tools": [
+                        {
+                            "name": "allowed.tool",
+                            "description": "Allowed tool",
+                            "inputSchema": {
+                                "type": "object",
+                                "properties": {"x": {"type": "string"}},
+                            },
+                        },
+                        {
+                            "name": "hidden.tool",
+                            "description": "Hidden tool",
+                        },
+                    ],
+                    "nextCursor": "page-2",
+                }
+            else:
+                assert cursor == "page-2"
+                result = {
+                    "tools": [
+                        {
+                            "name": "second.tool",
+                            "description": "Second tool",
+                            "inputSchema": {"type": "object", "properties": {}},
+                        }
+                    ]
+                }
+            return httpx.Response(
+                200,
+                json={"jsonrpc": "2.0", "id": payload["id"], "result": result},
+            )
+        raise AssertionError(payload["method"])
+
+    client = MCPToolClient(
+        MCPSettings(
+            base_url="http://mcp",
+            transport="mcp_streamable_http",
+            allowed_tools=["allowed.tool", "second.tool"],
+        ),
+        transport=httpx.MockTransport(handler),
+    )
+    tools = await client.list_tools()
+    assert [tool.name for tool in tools] == ["allowed.tool", "second.tool"]
+    assert tools[0].description == "Allowed tool"
+    assert tools[0].argument_schema()["properties"]["x"]["type"] == "string"
+    assert [call["method"] for call in calls] == [
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/list",
+    ]
+
+    all_tools = await client.list_tools(allowed_only=False)
+    assert [tool.name for tool in all_tools] == [
+        "allowed.tool",
+        "hidden.tool",
+        "second.tool",
+    ]
+    await client.close()
+
+
+async def test_platform_http_list_tools_is_explicitly_unsupported():
+    client = MCPToolClient(
+        MCPSettings(base_url="http://mcp", allowed_tools=["t"]),
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json={})),
+    )
+    with pytest.raises(TechnicalError) as error:
+        await client.list_tools()
+    assert error.value.code == "TOOL_LIST_UNSUPPORTED"
+    await client.close()
+
+
 async def test_mcp_streamable_http_rejects_error_result():
     def handler(request: httpx.Request) -> httpx.Response:
         payload = json.loads(request.content)

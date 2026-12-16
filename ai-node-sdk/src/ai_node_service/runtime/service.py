@@ -19,7 +19,8 @@ from dw_sdk.execution.scope import GraphServices
 from dw_sdk.integrations.flowable.client import FlowableClient
 from dw_sdk.integrations.flowable.worker import FlowableWorker
 from dw_sdk.llm.service import LLMService, OpenAIProvider
-from dw_sdk.mcp.client import DisabledToolInvoker, MCPToolClient, ToolInvoker
+from dw_sdk.mcp.client import DisabledToolInvoker, ToolInvoker
+from dw_sdk.mcp.router import create_mcp_tool_invoker
 from dw_sdk.observability.telemetry import Telemetry, configure_logging, setup_telemetry
 from dw_sdk.package import DWPackage
 from dw_sdk.runtime.concurrency import ConcurrencyLimiter, GracefulStop
@@ -260,9 +261,9 @@ class ServiceRuntime:
     def _build_tools(self) -> ToolInvoker:
         if not self.settings.mcp.enabled:
             return DisabledToolInvoker()
-        if not self.settings.mcp.base_url.strip():
+        if not self.settings.mcp.servers and not self.settings.mcp.base_url.strip():
             raise ConfigError("mcp.base_url is required when mcp.enabled=true")
-        return MCPToolClient(self.settings.mcp, telemetry=self.telemetry)
+        return create_mcp_tool_invoker(self.settings.mcp, telemetry=self.telemetry)
 
     def _build_artifacts(self) -> ArtifactStore:
         return create_artifact_store(self.settings.artifacts)

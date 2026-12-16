@@ -7,6 +7,7 @@ from __future__ import annotations
 
 __version__ = "1.0.0"
 
+from dw_sdk.agent import AgentLoopResult, ToolExecution, run_agent_loop
 from dw_sdk.artifacts.store import (
     ArtifactStore,
     HttpArtifactStore,
@@ -36,17 +37,20 @@ from dw_sdk.integrations.langgraph.interrupts import (
     request_human_decision,
     suspend,
 )
-from dw_sdk.llm.service import LLMService, OpenAIProvider
+from dw_sdk.llm.service import LLMService, OpenAIProvider, ToolCall
 from dw_sdk.mcp.client import MCPToolClient, ToolResult
+from dw_sdk.mcp.router import MCPToolRouter
 from dw_sdk.node.base import BaseNode, FunctionNode, NodeHooks, NodeRetryPolicy
 from dw_sdk.node.runner import run_node
 from dw_sdk.observability.telemetry import Telemetry, setup_telemetry
 from dw_sdk.package import DWPackage, GraphSpec, ResourceRef
 from dw_sdk.resources.manifest import PackageResourceResolver
+from dw_sdk.tools import ToolCatalog, ToolSpec
 
 __all__ = [
     "__version__",
     "AIJudge",
+    "AgentLoopResult",
     "ArtifactRef",
     "ArtifactStore",
     "BaseNode",
@@ -72,6 +76,7 @@ __all__ = [
     "HttpArtifactStore",
     "create_artifact_store",
     "MCPToolClient",
+    "MCPToolRouter",
     "NodeContext",
     "OpenAIProvider",
     "PackageResourceResolver",
@@ -85,9 +90,14 @@ __all__ = [
     "SuspensionRequest",
     "TechnicalError",
     "Telemetry",
+    "ToolCall",
+    "ToolCatalog",
+    "ToolExecution",
     "ToolResult",
+    "ToolSpec",
     "load_settings",
     "request_human_decision",
+    "run_agent_loop",
     "run_node",
     "setup_telemetry",
     "suspend",

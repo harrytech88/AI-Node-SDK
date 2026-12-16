@@ -94,9 +94,7 @@ class LLMSettings(_Model):
     structured_mode: Literal["json_object", "json_schema"] = "json_object"
 
 
-class MCPSettings(_Model):
-    # Disabled and unconfigured by default: deployments must opt in explicitly.
-    enabled: bool = False
+class MCPServerSettings(_Model):
     transport: Literal["platform_http", "mcp_streamable_http"] = "platform_http"
     base_url: str = ""
     token: SecretStr | None = None
@@ -104,6 +102,38 @@ class MCPSettings(_Model):
     timeout_seconds: float = Field(default=30.0, gt=0)
     max_retries: int = Field(default=1, ge=0, le=3)
     protocol_version: str = "2024-11-05"
+
+
+class MCPSettings(MCPServerSettings):
+    # Disabled and unconfigured by default: deployments must opt in explicitly.
+    enabled: bool = False
+    servers: dict[str, MCPServerSettings] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _validate_servers(self) -> MCPSettings:
+        if not self.servers:
+            return self
+        if self.base_url.strip() or self.allowed_tools or self.token is not None:
+            raise ValueError(
+                "mcp.servers cannot be combined with legacy "
+                "mcp.base_url/mcp.allowed_tools/mcp.token"
+            )
+        routes: dict[str, str] = {}
+        for name, server in self.servers.items():
+            if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", name):
+                raise ValueError(
+                    "MCP server names must use lowercase letters, digits, dash or underscore"
+                )
+            if not server.base_url.strip():
+                raise ValueError(f"mcp.servers.{name}.base_url is required")
+            for tool in server.allowed_tools:
+                if tool in routes:
+                    raise ValueError(
+                        f"tool {tool!r} is routed to multiple MCP servers: "
+                        f"{routes[tool]}, {name}"
+                    )
+                routes[tool] = name
+        return self
 
 
 class ArtifactSettings(_Model):

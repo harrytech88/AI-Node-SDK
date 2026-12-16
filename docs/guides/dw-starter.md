@@ -145,6 +145,9 @@ Lower-level fakes (`FakeToolInvoker`, `ScriptedLLMProvider`, `fake_llm`,
 [`unit-testing-nodes.md`](unit-testing-nodes.md) for the full guide. Use the
 all-in-one stack for event/Flowable/DB integration tests.
 
+For agentic tool calling (`ToolSpec`, `run_agent_loop`, MCP `tools/list` and
+multi-server routing), see [`agentic-tools.md`](agentic-tools.md).
+
 ## 5. Local stack
 
 ```bash

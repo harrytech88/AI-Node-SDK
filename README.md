@@ -46,6 +46,10 @@ checkpoints. The SDK/service never implements a second workflow or Graph engine.
 >
 > **Node unit testing:** [`docs/guides/unit-testing-nodes.md`](docs/guides/unit-testing-nodes.md)
 > shows how to test one AI Node in isolation with `NodeTestHarness`.
+>
+> **Agentic tools and MCP:** [`docs/guides/agentic-tools.md`](docs/guides/agentic-tools.md)
+> covers `ToolSpec`, LLM tool calling, `run_agent_loop`, MCP tool discovery and
+> multi-server routing.
 
 ---
 
@@ -74,8 +78,8 @@ docker-compose.yml
 ```
 
 The package entry point is `sample_dw.main:create_package`. It owns the explicit
-`graph_id` → Graph builder mapping. There is **no SDK Graph registry and no
-Component/Tool registry**.
+`graph_id` → Graph builder mapping. There is **no central SDK Graph, Component or
+Tool registry**; `ToolCatalog` is a package-local helper for LLM tool calling.
 
 ### 1.1 Implemented capabilities
 
@@ -85,6 +89,7 @@ Component/Tool registry**.
 | Durable execution | Postgres execution ledger, attempt IDs, atomic resume claims, event inbox, recovery/expiry |
 | Suspension/resume | LangGraph checkpoints, event resume, Flowable-triggered resume, HITL |
 | Integrations | OpenAI-compatible LLM, MCP tool gateway, artifacts, external DB tool calls, KB/RAG retrieval, Flowable 7.1 |
+| Agentic tools | `ToolSpec`/`ToolCatalog`, LLM tool calling, bounded `run_agent_loop`, MCP `tools/list`, multi-server `MCPToolRouter` |
 | Observability | OpenTelemetry traces/metrics, structured safe logs, evaluation outbox |
 | Evaluation | Offline runner, golden/error datasets, `AIJudge` structured scoring |
 | Sample | 6 native LangGraph Graphs, 5 capability resource bundles, chat/email/DB/KB scenarios |
@@ -849,7 +854,7 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
 
 ## 9. Verification snapshot
 
-- `209 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests tools/create-dw/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
+- `225 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests tools/create-dw/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
 - Ruff: pass; mypy: pass.
 - Docker smoke: Postgres checkpointer, mock LLM/MCP/workspace/DB/KB, AI Node Service.
 - E2E verified: document review, HITL, chat resume, email resume, product advisor

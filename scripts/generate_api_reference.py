@@ -13,6 +13,7 @@ from pathlib import Path
 
 MODULES = [
     "dw_sdk",
+    "dw_sdk.agent",
     "dw_sdk.contracts.envelopes",
     "dw_sdk.errors.base",
     "dw_sdk.execution.models",
@@ -25,7 +26,9 @@ MODULES = [
     "dw_sdk.testing.harness",
     "dw_sdk.llm.service",
     "dw_sdk.mcp.client",
+    "dw_sdk.mcp.router",
     "dw_sdk.artifacts.store",
+    "dw_sdk.tools",
     "dw_sdk.integrations.flowable.client",
     "dw_sdk.integrations.flowable.worker",
     "dw_sdk.observability.telemetry",

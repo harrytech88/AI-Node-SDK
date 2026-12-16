@@ -14,6 +14,13 @@ All notable changes to this repository are documented here.
   remains the default.
 - `dw_sdk.testing.NodeTestHarness` for isolated, network-free Node unit tests,
   plus the `docs/guides/unit-testing-nodes.md` guide.
+- Package-local `ToolSpec`/`ToolCatalog` contracts and OpenAI-compatible LLM tool
+  calling in `LLMService.generate()`.
+- `run_agent_loop()` bounded agentic tool loop with per-step idempotency,
+  safe tool-error mode and transcript records.
+- MCP Streamable HTTP `tools/list` discovery and multi-server `MCPToolRouter`
+  configured through `mcp.servers`.
+- Agentic tools guide at `docs/guides/agentic-tools.md`.
 
 ### Changed
 
