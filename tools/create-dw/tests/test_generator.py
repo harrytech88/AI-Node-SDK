@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -247,6 +248,7 @@ def test_cli_vendored_warns_and_generates(tmp_path: Path) -> None:
             "--no-git",
             "--no-install",
         ],
+        env={"COLUMNS": "200", "NO_COLOR": "1"},
     )
     assert result.exit_code == 0, result.output
     assert "WARNING" in result.output
@@ -258,11 +260,12 @@ def test_cli_vendored_requires_sdk_path(tmp_path: Path) -> None:
     result = runner.invoke(
         app,
         [str(tmp_path / "bad-vendor-dw"), "--sdk-mode", "vendored", "--no-input"],
+        env={"COLUMNS": "200", "NO_COLOR": "1"},
     )
     assert result.exit_code != 0
-    # Rich may wrap the error panel differently depending on terminal width.
-    assert "--sdk-path" in result.output
-    assert "required" in result.output
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+    assert "--sdk-path" in plain
+    assert "required" in plain
 
 
 def test_dry_run_writes_nothing(tmp_path: Path) -> None:
