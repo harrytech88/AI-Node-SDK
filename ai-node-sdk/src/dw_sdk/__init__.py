@@ -40,6 +40,15 @@ from dw_sdk.integrations.langgraph.interrupts import (
 from dw_sdk.llm.service import LLMService, OpenAIProvider, ToolCall
 from dw_sdk.mcp.client import MCPToolClient, ToolResult
 from dw_sdk.mcp.router import MCPToolRouter
+from dw_sdk.memory import (
+    InMemoryMemoryStore,
+    MemoryContext,
+    MemoryEntry,
+    MemoryQuery,
+    MemoryScope,
+    MemoryService,
+    MemoryStore,
+)
 from dw_sdk.node.base import BaseNode, FunctionNode, NodeHooks, NodeRetryPolicy
 from dw_sdk.node.runner import run_node
 from dw_sdk.observability.telemetry import Telemetry, setup_telemetry
@@ -79,6 +88,7 @@ __all__ = [
     "GraphResult",
     "GraphSpec",
     "InboundEvent",
+    "InMemoryMemoryStore",
     "JSONParser",
     "JudgeVerdict",
     "LLMService",
@@ -87,6 +97,12 @@ __all__ = [
     "create_artifact_store",
     "MCPToolClient",
     "MCPToolRouter",
+    "MemoryContext",
+    "MemoryEntry",
+    "MemoryQuery",
+    "MemoryScope",
+    "MemoryService",
+    "MemoryStore",
     "NodeContext",
     "OpenAIProvider",
     "PackageResourceResolver",

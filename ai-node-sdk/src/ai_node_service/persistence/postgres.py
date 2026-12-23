@@ -180,6 +180,35 @@ CREATE INDEX IF NOT EXISTS dw_pending_invocations_claim_idx
   ON dw_pending_invocations(status, next_attempt_at, created_at);
 """
 
+_MEMORY_SCHEMA = """
+CREATE TABLE IF NOT EXISTS dw_memory_entries (
+  id text PRIMARY KEY,
+  package_id text NOT NULL,
+  scope_id text NOT NULL,
+  namespace text NOT NULL DEFAULT 'default',
+  kind text NOT NULL,
+  content text NOT NULL,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  tags jsonb NOT NULL DEFAULT '[]'::jsonb,
+  importance double precision NOT NULL DEFAULT 0.5,
+  source_execution_id text,
+  source_node_id text,
+  dedupe_key text,
+  created_at timestamptz NOT NULL,
+  updated_at timestamptz NOT NULL,
+  expires_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS dw_memory_entries_scope_idx
+  ON dw_memory_entries(package_id, scope_id, created_at);
+CREATE INDEX IF NOT EXISTS dw_memory_entries_scope_kind_idx
+  ON dw_memory_entries(package_id, scope_id, kind);
+CREATE INDEX IF NOT EXISTS dw_memory_entries_expiry_idx
+  ON dw_memory_entries(expires_at);
+CREATE UNIQUE INDEX IF NOT EXISTS dw_memory_entries_dedupe_idx
+  ON dw_memory_entries(package_id, scope_id, namespace, dedupe_key)
+  WHERE dedupe_key IS NOT NULL;
+"""
+
 # Ordered, additive schema migrations. Never edit an already-released entry;
 # append a new tuple instead. Every migration runs once inside the bootstrap
 # advisory lock and is recorded in dw_schema_migrations.
@@ -187,6 +216,7 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
     (1, _BASE_SCHEMA),
     (2, _ADDITIVE_MIGRATIONS),
     (3, _ASYNC_INVOCATION_QUEUE),
+    (4, _MEMORY_SCHEMA),
 )
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 

@@ -12,7 +12,8 @@ Use explicit Graph Nodes for deterministic workflows. Use the agent loop when th
 model should choose which tool to call and how many steps to take.
 
 For package skills and `AGENTS.md` instructions used by Nodes/agent loops, see
-[`skills-and-agents-md.md`](skills-and-agents-md.md).
+[`skills-and-agents-md.md`](skills-and-agents-md.md). For shared process memory
+across multiple Flowable AI Nodes, see [`process-memory.md`](process-memory.md).
 
 ## 1. ToolSpec and ToolCatalog
 

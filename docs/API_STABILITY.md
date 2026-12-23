@@ -86,6 +86,14 @@ DW packages may depend on these imports and behaviours.
 - `dw_sdk.NodeContext.skills`
 - `dw_sdk.NodeContext.agents_md`
 - `dw_sdk.NodeContext.agent_instructions`
+- `dw_sdk.MemoryScope`
+- `dw_sdk.MemoryEntry`
+- `dw_sdk.MemoryQuery`
+- `dw_sdk.MemoryContext`
+- `dw_sdk.MemoryStore`
+- `dw_sdk.MemoryService`
+- `dw_sdk.InMemoryMemoryStore`
+- `dw_sdk.NodeContext.memory`
 - `dw_sdk.testing.fakes.FakeToolInvoker`
 - `dw_sdk.testing.fakes.ScriptedLLMProvider`
 - `dw_sdk.testing.NodeTestHarness`
@@ -101,7 +109,9 @@ DW packages may depend on these imports and behaviours.
 - Resource manifest `apiVersion: dw-sdk/v1`.
 - `DWPackage.skills` / `DWPackage.agents_md` are included in the compatibility
   fingerprint and exposed through `NodeContext`.
-- Config keys documented in `dw_sdk.config.schemas`.
+- Process memory scope resolution: explicit `memory_scope` →
+  `flowable_process_instance_id` → `execution_id`.
+- Config keys documented in `dw_sdk.config.schemas`, including `memory.*`.
 
 ## Beta API
 

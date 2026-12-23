@@ -9,10 +9,10 @@ End-to-end implementation of the design in [`docs/`](docs/):
 - **AI Node Service** — FastAPI event ingress, Graph dispatch, durable attempts,
   atomic resume claims, recovery/expiry loops, health/readiness and Flowable
   External Worker lifecycle.
-- **`sample_dw`** — a runnable Digital Worker package with six native LangGraph
+- **`sample_dw`** — a runnable Digital Worker package with seven native LangGraph
   Graphs, Pydantic contracts, versioned resources, HITL, chat/email event resume,
   an agentic product advisor with AI-as-Judge, an external-DB + KB/RAG support
-  flow, Flowable resume and Business/Technical error demos.
+  flow, process-scoped memory, Flowable resume and Business/Technical error demos.
 - **Mock platform services** — deterministic OpenAI-compatible LLM, an authorized
   MCP tool endpoint, a mock **chat web app + email inbox**, a mock **external
   business DB**, and a mock **knowledge base / RAG** service.
@@ -53,6 +53,9 @@ checkpoints. The SDK/service never implements a second workflow or Graph engine.
 >
 > **Skills and AGENTS.md:** [`docs/guides/skills-and-agents-md.md`](docs/guides/skills-and-agents-md.md)
 > covers `SKILL.md` loading, hierarchical `AGENTS.md` and `NodeContext` instructions.
+>
+> **Process memory:** [`docs/guides/process-memory.md`](docs/guides/process-memory.md)
+> covers shared memory across Flowable AI Nodes with in-memory/Postgres stores.
 
 ---
 
@@ -94,6 +97,7 @@ Tool registry**; `ToolCatalog` is a package-local helper for LLM tool calling.
 | Integrations | OpenAI-compatible LLM, MCP tool gateway, artifacts, external DB tool calls, KB/RAG retrieval, Flowable 7.1 |
 | Agentic tools | `ToolSpec`/`ToolCatalog`, LLM tool calling, bounded `run_agent_loop`, MCP `tools/list`, multi-server `MCPToolRouter` |
 | Skills & instructions | `SKILL.md` loader/`SkillCatalog`, hierarchical `AGENTS.md`, `NodeContext.agent_instructions()` |
+| Process memory | Flowable process-scoped `NodeContext.memory`, in-memory/Postgres stores, dedupe, retention, budgeted context |
 | Observability | OpenTelemetry traces/metrics, structured safe logs, evaluation outbox |
 | Evaluation | Offline runner, golden/error datasets, `AIJudge` structured scoring |
 | Sample | 6 native LangGraph Graphs, 5 capability resource bundles, chat/email/DB/KB scenarios |
@@ -109,6 +113,7 @@ Tool registry**; `ToolCatalog` is a package-local helper for LLM tool calling.
 | Email follow-up | `email-followup` | Email send, inbox reply, event resume |
 | Product advisor | `product-advisor` | Classification, tool use, AI reasoning, AI-as-Judge, refinement loop, chat |
 | Order support | `order-support` | External business DB, knowledge-base RAG, citations, chat answer |
+| Process memory | `process-memory` | Shared fact between two Nodes through `NodeContext.memory` |
 | Failure mapping | `failure-demo` | BusinessError vs TechnicalError mapping |
 
 `product-advisor` and `order-support` use the mock chat to make agentic behavior
@@ -858,7 +863,7 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
 
 ## 9. Verification snapshot
 
-- `230 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests tools/create-dw/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
+- `239 passed, 23 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests tools/create-dw/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
 - Ruff: pass; mypy: pass.
 - Docker smoke: Postgres checkpointer, mock LLM/MCP/workspace/DB/KB, AI Node Service.
 - E2E verified: document review, HITL, chat resume, email resume, product advisor

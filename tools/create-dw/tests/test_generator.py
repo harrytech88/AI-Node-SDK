@@ -64,6 +64,7 @@ def test_generated_config_disables_optional_integrations(tmp_path: Path) -> None
     assert parsed["llm"]["model"] == ""
     assert parsed["mcp"]["enabled"] is False
     assert parsed["mcp"]["allowed_tools"] == []
+    assert parsed["memory"]["enabled"] is False
 
 
 def test_minimal_generation_validates_and_tests(tmp_path: Path) -> None:

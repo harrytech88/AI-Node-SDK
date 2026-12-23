@@ -19,6 +19,7 @@ from dw_sdk.contracts.envelopes import ArtifactRef
 from dw_sdk.execution.memory import MemoryExecutionStore
 from dw_sdk.execution.scope import GraphServices
 from dw_sdk.llm.service import LLMService
+from dw_sdk.memory.store import InMemoryMemoryStore
 from dw_sdk.observability.telemetry import Telemetry
 from dw_sdk.testing.fakes import FakeToolInvoker, ScriptedLLMProvider
 from langgraph.checkpoint.memory import InMemorySaver
@@ -154,6 +155,8 @@ def engine_factory(tmp_path):
             config={},
             skills=package.skills,
             agents_md=package.agents_md,
+            memory=InMemoryMemoryStore() if settings.memory.enabled else None,
+            memory_settings=settings.memory,
         )
         saver = InMemorySaver()
         compiled = {gid: spec.builder(services, saver) for gid, spec in package.graphs.items()}

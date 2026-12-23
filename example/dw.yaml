@@ -90,6 +90,15 @@ checkpoint:
 database:
   dsn: ""
 
+memory:
+  enabled: true
+  backend: memory
+  dsn: ""
+  max_entries: 100
+  max_context_chars: 20000
+  max_entry_chars: 4000
+  retention_days: 30
+
 service:
   host: 0.0.0.0
   port: 8000

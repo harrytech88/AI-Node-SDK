@@ -64,9 +64,10 @@ tests, lint, git, install
 
 Docker and CI are opt-in.
 
-Generated `dw.yaml` keeps `llm.enabled` and `mcp.enabled` false with empty
-endpoint/model values. Enable them explicitly and provide real endpoints before
-using Graphs that call LLM or MCP. No mock endpoint is configured by default.
+Generated `dw.yaml` keeps `llm.enabled`, `mcp.enabled` and `memory.enabled`
+false with empty endpoint/model values. Enable them explicitly and provide real
+endpoints before using Graphs that call LLM/MCP or process memory. No mock
+endpoint is configured by default.
 
 ## Templates
 

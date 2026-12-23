@@ -157,7 +157,8 @@ all-in-one stack for event/Flowable/DB integration tests.
 For agentic tool calling (`ToolSpec`, `run_agent_loop`, MCP `tools/list` and
 multi-server routing), see [`agentic-tools.md`](agentic-tools.md). For package
 skills and `AGENTS.md`, see
-[`skills-and-agents-md.md`](skills-and-agents-md.md).
+[`skills-and-agents-md.md`](skills-and-agents-md.md). For process-scoped memory
+shared across Flowable AI Nodes, see [`process-memory.md`](process-memory.md).
 
 ## 5. Local stack
 

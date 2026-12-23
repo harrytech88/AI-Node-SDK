@@ -11,10 +11,11 @@ from pathlib import Path
 from typing import Any
 
 from dw_sdk.artifacts.store import ArtifactStore, LocalArtifactStore
-from dw_sdk.config.schemas import ArtifactSettings, LLMSettings
+from dw_sdk.config.schemas import ArtifactSettings, LLMSettings, MemorySettings
 from dw_sdk.contracts.envelopes import ArtifactRef, ExecutionMetadata
 from dw_sdk.execution.scope import AttemptScope, GraphServices
 from dw_sdk.llm.service import LLMService
+from dw_sdk.memory.store import InMemoryMemoryStore, MemoryStore
 from dw_sdk.node.base import BaseNode, NodeContext, NodeHooks
 from dw_sdk.node.runner import run_node
 from dw_sdk.observability.telemetry import Telemetry
@@ -63,6 +64,8 @@ class NodeTestHarness:
         node_hooks: NodeHooks | None = None,
         skills: SkillCatalog | None = None,
         agents_md: AgentsInstructions | None = None,
+        memory: MemoryStore | None = None,
+        memory_settings: MemorySettings | None = None,
         execution_id: str = "test-execution",
         attempt_id: str = "test-attempt",
         graph_id: str = "node-test",
@@ -104,6 +107,12 @@ class NodeTestHarness:
             if agents_md is not None
             else (package.agents_md if package is not None else AgentsInstructions())
         )
+        if memory_settings is None:
+            memory_settings = MemorySettings(enabled=memory is not None)
+        if memory is None and memory_settings.enabled:
+            memory = InMemoryMemoryStore()
+        self.memory = memory
+        self.memory_settings = memory_settings
         self.services = GraphServices(
             llm=self.llm,
             tools=self.tools,
@@ -114,6 +123,8 @@ class NodeTestHarness:
             node_hooks=node_hooks,
             skills=self.skills,
             agents_md=self.agents_md,
+            memory=self.memory,
+            memory_settings=self.memory_settings,
         )
         self.scope: AttemptScope | None = None
         self.context: NodeContext | None = None

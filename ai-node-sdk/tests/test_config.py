@@ -145,6 +145,27 @@ def test_cross_field_artifact_prefix_validation():
     assert settings.artifacts.allowed_uri_prefixes == ["file://inputs"]
 
 
+def test_memory_defaults_and_postgres_dsn_validation():
+    settings = CoreSettings()
+    assert settings.memory.enabled is False
+    assert settings.memory.backend == "memory"
+    with pytest.raises(ConfigError):
+        ConfigLoader(
+            env={
+                "DW_MEMORY__ENABLED": "true",
+                "DW_MEMORY__BACKEND": "postgres",
+            }
+        ).load(CoreSettings)
+    configured = ConfigLoader(
+        env={
+            "DW_MEMORY__ENABLED": "true",
+            "DW_MEMORY__BACKEND": "postgres",
+            "DW_DATABASE__DSN": "postgresql://example/db",
+        }
+    ).load(CoreSettings)
+    assert configured.memory.backend == "postgres"
+
+
 def test_async_webhook_requires_allowlist():
     with pytest.raises(ConfigError):
         ConfigLoader(env={"DW_RUNTIME__ASYNC_WEBHOOK_ENABLED": "true"}).load(

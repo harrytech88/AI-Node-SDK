@@ -23,6 +23,15 @@ runtime:
 database:
   dsn: ${DW_DATABASE_DSN}
 
+memory:
+  enabled: false
+  backend: memory
+  dsn: ""
+  max_entries: 100
+  max_context_chars: 20000
+  max_entry_chars: 4000
+  retention_days: 30
+
 checkpoint:
   backend: postgres
   dsn: ${DW_DATABASE_DSN}

@@ -15,7 +15,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from dw_sdk.artifacts.store import ArtifactStore
-from dw_sdk.config.schemas import EvaluationSettings
+from dw_sdk.config.schemas import EvaluationSettings, MemorySettings
 from dw_sdk.contracts.envelopes import (
     EvaluationEvent,
     ExecutionMetadata,
@@ -26,6 +26,7 @@ from dw_sdk.execution.models import ExecutionStore, OutboxStatus
 from dw_sdk.execution.scope import AttemptScope, GraphServices
 from dw_sdk.llm.service import LLMService
 from dw_sdk.mcp.client import ToolInvoker
+from dw_sdk.memory.store import MemoryStore
 from dw_sdk.node.base import BaseNode
 from dw_sdk.node.runner import run_node
 from dw_sdk.observability.telemetry import Telemetry
@@ -164,6 +165,8 @@ async def run_node_case(
     deadline_seconds: float = 30.0,
     skills: SkillCatalog | None = None,
     agents_md: AgentsInstructions | None = None,
+    memory: MemoryStore | None = None,
+    memory_settings: MemorySettings | None = None,
 ) -> CaseResult:
     started = time.perf_counter()
     telemetry = telemetry or Telemetry(enabled=False)
@@ -176,6 +179,8 @@ async def run_node_case(
         config=config or {},
         skills=skills or SkillCatalog(),
         agents_md=agents_md or AgentsInstructions(),
+        memory=memory,
+        memory_settings=memory_settings or MemorySettings(),
     )
     scope = AttemptScope(
         execution=execution,

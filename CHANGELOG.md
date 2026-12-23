@@ -28,6 +28,13 @@ All notable changes to this repository are documented here.
 - `DWPackage.skills` / `DWPackage.agents_md` exposed on `NodeContext` with
   `context.agent_instructions()`, plus sample DW skill/AGENTS.md and guide at
   `docs/guides/skills-and-agents-md.md`.
+- Process-scoped AI memory: `MemoryScope`, `MemoryEntry`, `MemoryContext`,
+  `MemoryStore`, `InMemoryMemoryStore`, `MemoryService` and
+  `NodeContext.memory`, with Flowable process-instance scope resolution.
+- `PostgresMemoryStore` plus additive `dw_memory_entries` migration, retention
+  pruning in the recovery worker, and `memory.*` settings (disabled by default).
+- `process-memory` sample Graph, memory guide at
+  `docs/guides/process-memory.md`, unit/Postgres conformance tests.
 
 ### Changed
 

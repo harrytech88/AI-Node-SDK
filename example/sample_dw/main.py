@@ -26,6 +26,8 @@ from sample_dw.graphs import (
     FollowupOutput,
     OrderSupportInput,
     OrderSupportOutput,
+    ProcessMemoryInput,
+    ProcessMemoryOutput,
     ReviewInput,
     ReviewOutput,
     build_document_review,
@@ -33,6 +35,7 @@ from sample_dw.graphs import (
     build_employee_followup,
     build_failure_demo,
     build_order_support,
+    build_process_memory,
     build_product_advisor,
 )
 from sample_dw.version import PACKAGE_ID, PACKAGE_VERSION
@@ -95,6 +98,14 @@ def create_package() -> DWPackage:
             description="Agentic product consultation: classify, search catalog, reason, "
             "self-judge, refine once, ask the customer for a reason in chat, then final judge.",
             allowed_resume_modes=frozenset({ResumeMode.EVENT, ResumeMode.FLOWABLE}),
+        ),
+        "process-memory": GraphSpec(
+            graph_id="process-memory",
+            builder=build_process_memory,
+            input_model=ProcessMemoryInput,
+            output_model=ProcessMemoryOutput,
+            description="Remember a fact and recall it through process-scoped memory.",
+            allowed_resume_modes=frozenset({ResumeMode.FLOWABLE}),
         ),
         "failure-demo": GraphSpec(
             graph_id="failure-demo",

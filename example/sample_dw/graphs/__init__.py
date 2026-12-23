@@ -22,6 +22,11 @@ from sample_dw.graphs.order_support import (
     OrderSupportOutput,
     build_order_support,
 )
+from sample_dw.graphs.process_memory import (
+    ProcessMemoryInput,
+    ProcessMemoryOutput,
+    build_process_memory,
+)
 from sample_dw.graphs.product_advisor import (
     AdvisorInput,
     AdvisorOutput,
@@ -39,11 +44,14 @@ __all__ = [
     "FollowupOutput",
     "OrderSupportInput",
     "OrderSupportOutput",
+    "ProcessMemoryInput",
+    "ProcessMemoryOutput",
     "ReviewInput",
     "ReviewOutput",
     "build_document_review",
     "build_email_followup",
     "build_order_support",
+    "build_process_memory",
     "build_product_advisor",
     "build_employee_followup",
     "build_failure_demo",

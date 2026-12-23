@@ -21,6 +21,7 @@ from dw_sdk.execution.models import (
 )
 from dw_sdk.mcp.client import DisabledToolInvoker
 from dw_sdk.mcp.router import MCPToolRouter
+from dw_sdk.memory.store import InMemoryMemoryStore
 from dw_sdk.observability.telemetry import Telemetry
 from sample_dw.main import create_package
 
@@ -99,6 +100,19 @@ async def test_multi_server_mcp_settings_build_router():
     await tools.close()
 
 
+def test_memory_backend_local_only_for_in_memory():
+    configured = settings()
+    configured.memory.enabled = True
+    configured.memory.backend = "memory"
+    configured.environment = "local"
+    runtime = ServiceRuntime(configured)
+    assert isinstance(runtime._build_memory_store(), InMemoryMemoryStore)
+
+    configured.environment = "production"
+    with pytest.raises(ConfigError):
+        runtime._build_memory_store()
+
+
 def test_feature_flags_disable_tools_and_artifacts():
     configured = settings()
     configured.mcp.enabled = False
@@ -137,11 +151,13 @@ async def test_readiness_reports_both_store_and_checkpointer():
     runtime.ready = True
     runtime.store = MemoryExecutionStore()
     await runtime.store.initialize()
+    runtime.memory_store = InMemoryMemoryStore()
     runtime.checkpointer = _FakeCheckpointer()
     ready, details = await runtime.readiness()
     assert ready is True
     assert details["store"] is True
     assert details["checkpointer"] is True
+    assert details["memory"] is True
 
     runtime.checkpointer = _FakeCheckpointer(fail=True)
     ready, details = await runtime.readiness()

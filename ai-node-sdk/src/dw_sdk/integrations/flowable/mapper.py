@@ -65,6 +65,8 @@ def parse_flowable_task(task: FlowableTask) -> FlowableInvocation:
         raise validation_error("Flowable task is missing graph_id")
     execution_id = merged.get("execution_id")
     metadata = _as_dict(merged.get("metadata"), "metadata")
+    if merged.get("memory_scope") is not None and "memory_scope" not in metadata:
+        metadata["memory_scope"] = str(merged["memory_scope"])
     metadata.update(
         {
             "flowable_task_id": task.id,

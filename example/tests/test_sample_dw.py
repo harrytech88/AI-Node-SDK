@@ -5,11 +5,12 @@ import json
 
 import pytest
 from dw_sdk.artifacts.store import LocalArtifactStore
-from dw_sdk.config.schemas import ArtifactSettings, LLMSettings
+from dw_sdk.config.schemas import ArtifactSettings, LLMSettings, MemorySettings
 from dw_sdk.contracts.envelopes import ExecutionMetadata
 from dw_sdk.evaluation.runner import EvaluationCase, run_graph_cases
 from dw_sdk.execution.scope import AttemptScope, GraphServices
 from dw_sdk.llm.service import LLMService
+from dw_sdk.memory.store import InMemoryMemoryStore
 from dw_sdk.observability.telemetry import Telemetry
 from dw_sdk.runtime.concurrency import CancellationHandle, Deadline
 from dw_sdk.testing.fakes import FakeToolInvoker, ScriptedLLMProvider
@@ -53,6 +54,8 @@ async def sample_harness(tmp_path):
         config={},
         skills=package.skills,
         agents_md=package.agents_md,
+        memory=InMemoryMemoryStore(),
+        memory_settings=MemorySettings(enabled=True),
     )
     saver = InMemorySaver()
     compiled = {gid: spec.builder(services, saver) for gid, spec in package.graphs.items()}
@@ -64,6 +67,41 @@ async def test_sample_package_loads_skills_and_agents_md():
     assert "product-advisor" in package.skills.names()
     assert package.skills.require("product-advisor").allowed_tools == ("catalog.search",)
     assert "Sample DW Agent Instructions" in package.agents_md.render()
+
+
+async def test_sample_process_memory_graph(sample_harness):
+    package, services, compiled, artifacts = sample_harness
+    spec = package.graphs["process-memory"]
+    case = EvaluationCase(
+        id="memory-1",
+        input={"customer_id": "c1", "note": "Customer prefers email contact."},
+    )
+
+    def config_factory(case, thread_id):
+        scope = AttemptScope(
+            execution=ExecutionMetadata(
+                package_id=package.package_id,
+                package_version=package.version,
+                graph_id="process-memory",
+                execution_id=thread_id,
+                attempt_id="attempt-1",
+            ),
+            services=services,
+            deadline=Deadline.after(30),
+            cancellation=CancellationHandle(),
+        )
+        return {"configurable": {"thread_id": thread_id, "dw_scope": scope}}
+
+    report = await run_graph_cases(
+        compiled["process-memory"],
+        [case],
+        output_model=spec.output_model,
+        config_factory=config_factory,
+    )
+    assert report.passed
+    output = report.results[0].output
+    assert output["scope"].startswith("execution:")
+    assert "Customer prefers email contact." in output["memory"]
 
 
 async def test_sample_package_has_two_graphs_and_resources(sample_package):

@@ -10,10 +10,14 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from dw_sdk.artifacts.store import ArtifactStore
+from dw_sdk.config.schemas import MemorySettings
 from dw_sdk.contracts.envelopes import ArtifactRef, ExecutionMetadata
 from dw_sdk.errors.base import concurrency_error
 from dw_sdk.llm.service import LLMService, TracedLLMService
 from dw_sdk.mcp.client import ToolInvoker
+from dw_sdk.memory.models import MemoryScope
+from dw_sdk.memory.service import MemoryService
+from dw_sdk.memory.store import MemoryStore
 from dw_sdk.node.base import BaseNode, NodeContext, NodeHooks
 from dw_sdk.observability.telemetry import Telemetry, logger_for
 from dw_sdk.observability.tracing import NoopTracer, TraceRecorder
@@ -35,6 +39,8 @@ class GraphServices:
     node_hooks: NodeHooks | None = None
     skills: SkillCatalog = field(default_factory=SkillCatalog)
     agents_md: AgentsInstructions = field(default_factory=AgentsInstructions)
+    memory: MemoryStore | None = None
+    memory_settings: MemorySettings = field(default_factory=MemorySettings)
 
 
 class AttemptScope:
@@ -49,6 +55,7 @@ class AttemptScope:
         cancellation: CancellationHandle,
         input_artifacts: Sequence[ArtifactRef] | None = None,
         tracer: TraceRecorder | None = None,
+        memory_scope: MemoryScope | None = None,
     ) -> None:
         self.execution = execution
         self.services = services
@@ -56,6 +63,7 @@ class AttemptScope:
         self.cancellation = cancellation
         self.input_artifacts = list(input_artifacts or [])
         self.tracer = tracer or NoopTracer()
+        self.memory_scope = memory_scope or MemoryScope.from_execution(execution)
         self._used_nodes: list[str] = []
 
     def context_for(self, node: BaseNode | str) -> NodeContext:
@@ -71,6 +79,14 @@ class AttemptScope:
         llm: LLMService = self.services.llm
         if not isinstance(self.tracer, NoopTracer):
             llm = TracedLLMService(llm, self.tracer, node_id)
+        memory = MemoryService(
+            self.services.memory,
+            scope=self.memory_scope,
+            settings=self.services.memory_settings,
+            telemetry=self.services.telemetry,
+            source_execution_id=self.execution.execution_id,
+            source_node_id=node_id,
+        )
         return NodeContext(
             node_id=node_id,
             execution=self.execution,
@@ -94,6 +110,7 @@ class AttemptScope:
             hooks=self.services.node_hooks,
             skills=self.services.skills,
             agents_md=self.services.agents_md,
+            memory=memory,
         )
 
 

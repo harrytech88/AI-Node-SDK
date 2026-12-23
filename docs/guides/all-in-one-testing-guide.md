@@ -2,7 +2,7 @@
 
 **Mục đích:** hướng dẫn test end-to-end toàn bộ stack bằng `docker-compose.all.yml`.  
 **Phạm vi:** AI Node Service, 6 sample Graphs, chat/email, external DB, knowledge base/RAG, Flowable và DW Debugger.  
-**Cập nhật:** 2026-12-23.
+**Cập nhật:** 2026-12-24.
 
 Tài liệu này độc lập với run guide. Dùng khi cần verify một build, kiểm tra regression,
 hoặc demo toàn bộ năng lực của repo.
@@ -827,5 +827,5 @@ uv run pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-deb
 Kỳ vọng hiện tại:
 
 ```text
-230 passed, 21 skipped
+239 passed, 23 skipped
 ```

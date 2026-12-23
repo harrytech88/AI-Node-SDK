@@ -235,6 +235,21 @@ class DatabaseSettings(_Model):
         return self.dsn.get_secret_value()
 
 
+class MemorySettings(_Model):
+    # Disabled by default; enable explicitly for process-shared AI memory.
+    enabled: bool = False
+    backend: Literal["memory", "postgres"] = "memory"
+    dsn: SecretStr = SecretStr("")
+    max_entries: int = Field(default=100, ge=1, le=1000)
+    max_context_chars: int = Field(default=20_000, ge=1)
+    max_entry_chars: int = Field(default=4_000, ge=1)
+    retention_days: int = Field(default=30, ge=1)
+
+    @property
+    def dsn_value(self) -> str:
+        return self.dsn.get_secret_value()
+
+
 class CoreSettings(_Model):
     environment: str = "local"
     log_level: str = "INFO"
@@ -249,6 +264,7 @@ class CoreSettings(_Model):
     flowable: FlowableSettings = Field(default_factory=FlowableSettings)
     checkpoint: CheckpointSettings = Field(default_factory=CheckpointSettings)
     database: DatabaseSettings = Field(default_factory=DatabaseSettings)
+    memory: MemorySettings = Field(default_factory=MemorySettings)
 
     @model_validator(mode="after")
     def _cross_field_constraints(self) -> CoreSettings:
@@ -284,6 +300,12 @@ class CoreSettings(_Model):
         ):
             raise ValueError(
                 "checkpoint.backend=postgres requires checkpoint.dsn or database.dsn"
+            )
+        if self.memory.enabled and self.memory.backend == "postgres" and not (
+            self.memory.dsn_value or self.database.dsn_value
+        ):
+            raise ValueError(
+                "memory.backend=postgres requires memory.dsn or database.dsn"
             )
         if self.artifacts.allowed_uri_prefixes:
             allowed_schemes: tuple[str, ...]

@@ -21,6 +21,7 @@ from dw_sdk.integrations.flowable.worker import FlowableWorker
 from dw_sdk.llm.service import LLMService, OpenAIProvider
 from dw_sdk.mcp.client import DisabledToolInvoker, ToolInvoker
 from dw_sdk.mcp.router import create_mcp_tool_invoker
+from dw_sdk.memory.store import InMemoryMemoryStore, MemoryStore
 from dw_sdk.observability.telemetry import Telemetry, configure_logging, setup_telemetry
 from dw_sdk.package import DWPackage
 from dw_sdk.runtime.concurrency import ConcurrencyLimiter, GracefulStop
@@ -29,6 +30,7 @@ from ai_node_service.events.ingress import EventIngress
 from ai_node_service.metrics import MetricsRegistry
 from ai_node_service.package import load_package
 from ai_node_service.persistence.checkpoint import create_checkpointer
+from ai_node_service.persistence.memory import PostgresMemoryStore
 from ai_node_service.persistence.postgres import PostgresExecutionStore
 from ai_node_service.runtime.async_invocation import AsyncInvocationWorker
 from ai_node_service.runtime.engine import ExecutionEngine
@@ -50,6 +52,7 @@ class ServiceRuntime:
         llm: LLMService | None = None,
         tools: ToolInvoker | None = None,
         artifacts: ArtifactStore | None = None,
+        memory: MemoryStore | None = None,
         telemetry: Telemetry | None = None,
         metrics: MetricsRegistry | None = None,
         start_workers: bool = True,
@@ -61,12 +64,14 @@ class ServiceRuntime:
         self._llm_override = llm
         self._tools_override = tools
         self._artifacts_override = artifacts
+        self._memory_override = memory
         self._telemetry_override = telemetry
         self.metrics = metrics or MetricsRegistry()
         self._start_workers = start_workers
 
         self.package: DWPackage | None = None
         self.store: ExecutionStore | None = None
+        self.memory_store: MemoryStore | None = None
         self.checkpointer: Any | None = None
         self.telemetry: Telemetry = telemetry or Telemetry(enabled=False)
         self.services: GraphServices | None = None
@@ -84,6 +89,7 @@ class ServiceRuntime:
         self._stop = GracefulStop()
         self._checkpointer_manager: Any | None = None
         self._owns_store = store is None
+        self._owns_memory = memory is None
         self._owns_clients: list[Any] = []
         self.ready = False
         self.startup_error: str | None = None
@@ -123,6 +129,16 @@ class ServiceRuntime:
         if not await self.store.ping():
             raise checkpoint_error("Execution store is not reachable")
 
+        self.memory_store = (
+            self._memory_override
+            if self._memory_override is not None
+            else self._build_memory_store()
+        )
+        if self.memory_store is not None:
+            await self.memory_store.initialize()
+            if not await self.memory_store.ping():
+                raise checkpoint_error("Memory store is not reachable")
+
         if self._checkpointer_override is not None:
             self.checkpointer = self._checkpointer_override
         else:
@@ -155,6 +171,8 @@ class ServiceRuntime:
             config=config_snapshot,
             skills=self.package.skills,
             agents_md=self.package.agents_md,
+            memory=self.memory_store,
+            memory_settings=settings.memory,
         )
 
         compiled: dict[str, Any] = {}
@@ -270,6 +288,34 @@ class ServiceRuntime:
     def _build_artifacts(self) -> ArtifactStore:
         return create_artifact_store(self.settings.artifacts)
 
+    def _build_memory_store(self) -> MemoryStore | None:
+        memory = self.settings.memory
+        if not memory.enabled:
+            return None
+        if memory.backend == "memory":
+            environment = self.settings.environment.lower()
+            if environment not in {"local", "test", "dev", "development"}:
+                raise ConfigError(
+                    "memory.backend=memory is only allowed in local/test; "
+                    "use memory.backend=postgres for durable process memory"
+                )
+            logger.warning("Using non-durable in-memory process memory store")
+            return InMemoryMemoryStore()
+        dsn = memory.dsn_value or self.settings.database.dsn_value
+        if not dsn:
+            raise ConfigError(
+                "memory.backend=postgres requires memory.dsn or database.dsn"
+            )
+        return PostgresMemoryStore(
+            dsn,
+            min_size=self.settings.database.pool_min_size,
+            max_size=self.settings.database.pool_max_size,
+            command_timeout=self.settings.database.command_timeout_seconds,
+            schema_name=self.settings.database.schema_name,
+            metrics=self.metrics,
+            telemetry=self.telemetry,
+        )
+
     def _start_background_workers(self) -> None:
         if self.settings.service.start_recovery_worker and self.recovery is None:
             self.recovery = RecoveryWorker(
@@ -279,6 +325,7 @@ class ServiceRuntime:
                 telemetry=self.telemetry,
                 evaluation_publisher=self.evaluation_publisher,
                 checkpointer=self.checkpointer,
+                memory_store=self.memory_store,
             )
             self._tasks.append(asyncio.create_task(self.recovery.run(), name="dw-recovery"))
         if (
@@ -369,6 +416,9 @@ class ServiceRuntime:
                     await close_artifacts()
                 except Exception:
                     logger.debug("artifact store close failed", exc_info=True)
+        if self.memory_store is not None and self._owns_memory:
+            await self.memory_store.close()
+        self.memory_store = None
         if self.store is not None and self._owns_store:
             await self.store.close()
         if self._checkpointer_manager is not None:
@@ -387,7 +437,16 @@ class ServiceRuntime:
             return False, details
         details["store"] = await self.store.ping()
         details["checkpointer"] = await self._checkpointer_ready()
-        return bool(details["store"] and details["checkpointer"]), details
+        if self.settings.memory.enabled:
+            details["memory"] = (
+                await self.memory_store.ping()
+                if self.memory_store is not None
+                else False
+            )
+        ready = bool(details["store"] and details["checkpointer"])
+        if self.settings.memory.enabled:
+            ready = ready and bool(details.get("memory"))
+        return ready, details
 
     async def _checkpointer_ready(self) -> bool:
         if self.checkpointer is None:

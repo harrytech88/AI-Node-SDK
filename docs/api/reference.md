@@ -620,6 +620,76 @@ _function_
 Create a single-server client or a multi-server router from settings.
 
 
+## `dw_sdk.memory.models`
+
+Memory scope, entry, query and rendered-context models.
+
+### `MemoryContext`
+
+_class_
+
+Selected memory entries plus prompt-ready text.
+
+Methods: `render(self) -> 'str'`
+
+### `MemoryEntry`
+
+_class_
+
+One durable memory item.
+
+Methods: `is_expired(self, now: 'datetime | None' = None) -> 'bool'`
+
+### `MemoryQuery`
+
+_class_
+
+Filter/order controls for loading memory entries.
+
+### `MemoryScope`
+
+_class_
+
+Identity for a shared memory namespace.
+
+
+## `dw_sdk.memory.store`
+
+MemoryStore protocol and an in-memory implementation for tests/local use.
+
+### `InMemoryMemoryStore`
+
+_class_
+
+Non-durable memory store for unit tests and local development.
+
+Methods: `close(self) -> 'None'`, `forget(self, scope: 'MemoryScope', entry_id: 'str') -> 'bool'`, `initialize(self) -> 'None'`, `load(self, scope: 'MemoryScope', query: 'MemoryQuery | None' = None) -> 'list[MemoryEntry]'`, `ping(self) -> 'bool'`, `prune(self, *, retention_days: 'int') -> 'int'`, `remember(self, entry: 'MemoryEntry') -> 'MemoryEntry'`
+
+### `MemoryStore`
+
+_class_
+
+Methods: `close(self) -> 'None'`, `forget(self, scope: 'MemoryScope', entry_id: 'str') -> 'bool'`, `initialize(self) -> 'None'`, `load(self, scope: 'MemoryScope', query: 'MemoryQuery | None' = None) -> 'list[MemoryEntry]'`, `ping(self) -> 'bool'`, `prune(self, *, retention_days: 'int') -> 'int'`, `remember(self, entry: 'MemoryEntry') -> 'MemoryEntry'`
+
+
+## `dw_sdk.memory.service`
+
+Scope-bound memory service used by NodeContext.
+
+### `MemoryService`
+
+_class_
+
+Scoped read/write API exposed as ``NodeContext.memory``.
+
+Methods: `forget(self, entry_id: 'str') -> 'bool'`, `load(self, *, kinds: 'Sequence[str] | None' = None, tags: 'Sequence[str] | None' = None, namespace: 'str | None' = None, query: 'str | None' = None, limit: 'int | None' = None, max_chars: 'int | None' = None) -> 'MemoryContext'`, `remember(self, content: 'str', *, kind: 'str' = 'note', key: 'str | None' = None, metadata: 'Mapping[str, Any] | None' = None, tags: 'Sequence[str]' = (), importance: 'float' = 0.5, namespace: 'str' = 'default', expires_at: 'datetime | None' = None, dedupe_key: 'str | None' = None) -> 'MemoryEntry'`
+
+
+## `dw_sdk.memory`
+
+Process/execution-scoped AI memory contracts and helpers.
+
+
 ## `dw_sdk.artifacts.store`
 
 Authorized artifact references and a local object-store adapter.

@@ -29,6 +29,8 @@ Start with the map, then use the normative document for the question you have.
   agent loop, MCP `tools/list` and multi-server routing.
 - [`guides/skills-and-agents-md.md`](guides/skills-and-agents-md.md) — package-local
   skills, `SKILL.md` loading, AGENTS.md hierarchy and NodeContext integration.
+- [`guides/process-memory.md`](guides/process-memory.md) — process-scoped AI
+  memory for Flowable multi-Node flows.
 - [`guides/run-guide.md`](guides/run-guide.md) — Docker/local commands and scenarios.
 - [`guides/all-in-one-testing-guide.md`](guides/all-in-one-testing-guide.md) — full
   acceptance matrix.

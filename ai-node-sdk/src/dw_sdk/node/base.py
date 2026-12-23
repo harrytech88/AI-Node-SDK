@@ -12,10 +12,13 @@ from dataclasses import dataclass
 from typing import Any, Generic, Protocol, TypeVar
 
 from dw_sdk.artifacts.store import ArtifactStore
+from dw_sdk.config.schemas import MemorySettings
 from dw_sdk.contracts.envelopes import ArtifactRef, ExecutionMetadata
 from dw_sdk.errors.base import TechnicalError, normalize_exception
 from dw_sdk.llm.service import LLMService
 from dw_sdk.mcp.client import ToolInvoker
+from dw_sdk.memory.models import MemoryScope
+from dw_sdk.memory.service import MemoryService
 from dw_sdk.observability.telemetry import Telemetry
 from dw_sdk.observability.tracing import TraceRecorder
 from dw_sdk.resources.manifest import PackageResourceResolver
@@ -78,6 +81,7 @@ class NodeContext:
         "hooks",
         "skills",
         "agents_md",
+        "memory",
     )
 
     def __init__(
@@ -99,6 +103,7 @@ class NodeContext:
         hooks: NodeHooks | None = None,
         skills: SkillCatalog | None = None,
         agents_md: AgentsInstructions | None = None,
+        memory: MemoryService | None = None,
     ) -> None:
         self.node_id = node_id
         self.execution = execution
@@ -116,6 +121,11 @@ class NodeContext:
         self.hooks = hooks
         self.skills = skills or SkillCatalog()
         self.agents_md = agents_md or AgentsInstructions()
+        self.memory = memory or MemoryService(
+            None,
+            scope=MemoryScope.from_execution(execution),
+            settings=MemorySettings(),
+        )
 
     def check_active(self) -> None:
         self.cancellation.check()

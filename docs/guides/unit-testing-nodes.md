@@ -29,7 +29,8 @@ not a substitute for network-free Node UT.
 - a `FakeToolInvoker` with scripted results and call recording;
 - a local artifact store (temporary by default, or `artifacts_dir`);
 - optional package resources (`package=` or `resources=`);
-- package skills/AGENTS.md (`package=` or explicit `skills=` / `agents_md=`).
+- package skills/AGENTS.md (`package=` or explicit `skills=` / `agents_md=`);
+- optional process memory (`memory=` store or `memory_settings=`).
 
 With no LLM responses or tools, the harness leaves LLM disabled and tools empty,
 so accidental external calls fail explicitly.

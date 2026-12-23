@@ -13,6 +13,7 @@ from typing import Any
 
 from dw_sdk.evaluation.runner import EvaluationPublisher
 from dw_sdk.execution.models import ExecutionStatus, ExecutionStore
+from dw_sdk.memory.store import MemoryStore
 from dw_sdk.observability.telemetry import Telemetry
 from dw_sdk.runtime.concurrency import GracefulStop
 
@@ -32,6 +33,7 @@ class RecoveryWorker:
         telemetry: Telemetry,
         evaluation_publisher: EvaluationPublisher | None = None,
         checkpointer: Any | None = None,
+        memory_store: MemoryStore | None = None,
     ) -> None:
         self._settings = settings
         self._store = store
@@ -39,6 +41,7 @@ class RecoveryWorker:
         self._telemetry = telemetry
         self._evaluation_publisher = evaluation_publisher
         self._checkpointer = checkpointer
+        self._memory_store = memory_store
         self.last_orphan_count = 0
         self.last_orphan_deleted = 0
         self._last_retention_cleanup = 0.0
@@ -145,6 +148,10 @@ class RecoveryWorker:
             execution_retention_days=self._settings.runtime.execution_retention_days,
             trace_retention_days=self._settings.debug.retention_days,
         )
+        if self._settings.memory.enabled and self._memory_store is not None:
+            pruned["memory_entries"] = await self._memory_store.prune(
+                retention_days=self._settings.memory.retention_days
+            )
         if any(pruned.values()):
             self._telemetry.increment("recovery.retention_pruned")
             logger.info("retention cleanup", extra=pruned)

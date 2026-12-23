@@ -454,6 +454,11 @@ class ExecutionEngine:
             trigger=trigger,
             correlation_id=claim.execution.correlation_id,
             deadline_at=deadline.deadline_at,
+            flowable_process_instance_id=claim.execution.metadata.get(
+                "flowable_process_instance_id"
+            ),
+            flowable_task_id=claim.execution.metadata.get("flowable_task_id"),
+            external_task_id=claim.execution.metadata.get("external_task_id"),
             metadata=claim.execution.metadata,
         )
         scope = AttemptScope(
