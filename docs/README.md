@@ -27,6 +27,8 @@ Start with the map, then use the normative document for the question you have.
   isolation with `NodeTestHarness`.
 - [`guides/agentic-tools.md`](guides/agentic-tools.md) — ToolSpec, LLM tool calling,
   agent loop, MCP `tools/list` and multi-server routing.
+- [`guides/skills-and-agents-md.md`](guides/skills-and-agents-md.md) — package-local
+  skills, `SKILL.md` loading, AGENTS.md hierarchy and NodeContext integration.
 - [`guides/run-guide.md`](guides/run-guide.md) — Docker/local commands and scenarios.
 - [`guides/all-in-one-testing-guide.md`](guides/all-in-one-testing-guide.md) — full
   acceptance matrix.

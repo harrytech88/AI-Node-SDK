@@ -28,7 +28,8 @@ not a substitute for network-free Node UT.
 - a deterministic `ScriptedLLMProvider` when `llm_responses` is given;
 - a `FakeToolInvoker` with scripted results and call recording;
 - a local artifact store (temporary by default, or `artifacts_dir`);
-- optional package resources (`package=` or `resources=`).
+- optional package resources (`package=` or `resources=`);
+- package skills/AGENTS.md (`package=` or explicit `skills=` / `agents_md=`).
 
 With no LLM responses or tools, the harness leaves LLM disabled and tools empty,
 so accidental external calls fail explicitly.

@@ -343,7 +343,7 @@ _class_
 
 A fresh context per Node execution.
 
-Methods: `call_tool(self, tool: 'str', arguments: 'dict[str, Any]', *, operation: 'str | None' = None, idempotency_key: 'str | None' = None, timeout: 'float | None' = None)`, `check_active(self) -> 'None'`, `scoped_correlation_id(self, external_id: 'str') -> 'str'`, `side_effect_key(self, operation: 'str') -> 'str'`
+Methods: `agent_instructions(self, *, skills: 'Sequence[str]' = ()) -> 'str'`, `call_tool(self, tool: 'str', arguments: 'dict[str, Any]', *, operation: 'str | None' = None, idempotency_key: 'str | None' = None, timeout: 'float | None' = None)`, `check_active(self) -> 'None'`, `scoped_correlation_id(self, external_id: 'str') -> 'str'`, `side_effect_key(self, operation: 'str') -> 'str'`
 
 ### `NodeHooks`
 
@@ -368,7 +368,7 @@ Package entry-point contracts owned by the DW package (not a registry).
 
 _class_
 
-DWPackage(package_id: 'str', version: 'str', graphs: 'dict[str, GraphSpec]', resources: 'PackageResourceResolver', api_version: 'str' = 'dw-sdk/v1', requires_sdk: 'str' = '>=1.0,<2.0', description: 'str | None' = None, compatibility_id: 'str | None' = None, config: 'Mapping[str, Any]' = <factory>)
+DWPackage(package_id: 'str', version: 'str', graphs: 'dict[str, GraphSpec]', resources: 'PackageResourceResolver', api_version: 'str' = 'dw-sdk/v1', requires_sdk: 'str' = '>=1.0,<2.0', description: 'str | None' = None, compatibility_id: 'str | None' = None, config: 'Mapping[str, Any]' = <factory>, skills: 'SkillCatalog' = <factory>, agents_md: 'AgentsInstructions' = <factory>)
 
 Methods: `compute_compatibility_id(self) -> 'str'`, `validate(self) -> 'None'`, `validate_sdk(self, current_version: 'str') -> 'None'`
 
@@ -424,6 +424,53 @@ _class_
 ### `load_manifest(path: 'str | Path') -> 'CapabilityManifest'`
 
 _function_
+
+
+## `dw_sdk.skills`
+
+Package-local skill and AGENTS.md loading.
+
+### `AgentsDocument`
+
+_class_
+
+One AGENTS.md file loaded for a scope.
+
+### `AgentsInstructions`
+
+_class_
+
+Ordered AGENTS.md documents, from broadest scope to most specific.
+
+Methods: `fingerprint(self) -> 'str'`, `render(self) -> 'str'`
+
+### `SkillCatalog`
+
+_class_
+
+Package-local collection of loaded SkillSpec objects.
+
+Methods: `all(self) -> 'list[SkillSpec]'`, `fingerprint(self) -> 'str'`, `get(self, name: 'str') -> 'SkillSpec | None'`, `names(self) -> 'list[str]'`, `render(self, names: 'Iterable[str] | None' = None) -> 'str'`, `require(self, name: 'str') -> 'SkillSpec'`, `select(self, names: 'Iterable[str]') -> 'SkillCatalog'`
+
+### `SkillSpec`
+
+_class_
+
+Definition of one package-local skill loaded from ``SKILL.md``.
+
+Methods: `render(self) -> 'str'`
+
+### `load_agents_md(root: 'str | Path', *, target: 'str | Path | None' = None, missing_ok: 'bool' = True) -> 'AgentsInstructions'`
+
+_function_
+
+Load hierarchical ``AGENTS.md`` instructions from root down to target.
+
+### `load_skills(root: 'str | Path', *, directories: 'Sequence[str | Path] | None' = None, missing_ok: 'bool' = True) -> 'SkillCatalog'`
+
+_function_
+
+Discover and load package-local skills from ``SKILL.md`` files.
 
 
 ## `dw_sdk.testing.fakes`

@@ -21,6 +21,7 @@ from dw_sdk.observability.telemetry import Telemetry
 from dw_sdk.package import DWPackage
 from dw_sdk.resources.manifest import PackageResourceResolver
 from dw_sdk.runtime.concurrency import CancellationHandle, Deadline
+from dw_sdk.skills import AgentsInstructions, SkillCatalog
 from dw_sdk.testing.fakes import FakeToolInvoker, ScriptedLLMProvider
 
 
@@ -60,6 +61,8 @@ class NodeTestHarness:
         config: Mapping[str, Any] | None = None,
         telemetry: Telemetry | None = None,
         node_hooks: NodeHooks | None = None,
+        skills: SkillCatalog | None = None,
+        agents_md: AgentsInstructions | None = None,
         execution_id: str = "test-execution",
         attempt_id: str = "test-attempt",
         graph_id: str = "node-test",
@@ -91,6 +94,16 @@ class NodeTestHarness:
             tools if isinstance(tools, FakeToolInvoker) else FakeToolInvoker(dict(tools or {}))
         )
         self.artifacts = artifacts or self._default_artifacts(artifacts_dir)
+        self.skills = (
+            skills
+            if skills is not None
+            else (package.skills if package is not None else SkillCatalog())
+        )
+        self.agents_md = (
+            agents_md
+            if agents_md is not None
+            else (package.agents_md if package is not None else AgentsInstructions())
+        )
         self.services = GraphServices(
             llm=self.llm,
             tools=self.tools,
@@ -99,6 +112,8 @@ class NodeTestHarness:
             telemetry=self.telemetry,
             config=dict(config or {}),
             node_hooks=node_hooks,
+            skills=self.skills,
+            agents_md=self.agents_md,
         )
         self.scope: AttemptScope | None = None
         self.context: NodeContext | None = None

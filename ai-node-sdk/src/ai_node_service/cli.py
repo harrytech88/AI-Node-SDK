@@ -160,6 +160,8 @@ def eval_command(
             resources=pkg.resources,
             telemetry=telemetry,
             config=settings.model_dump(mode="json"),
+            skills=pkg.skills,
+            agents_md=pkg.agents_md,
         )
         from langgraph.checkpoint.memory import InMemorySaver
 
@@ -247,6 +249,8 @@ def eval_node_command(
                 resources=pkg.resources,
                 config=settings.model_dump(mode="json"),
                 telemetry=telemetry,
+                skills=pkg.skills,
+                agents_md=pkg.agents_md,
             )
             results.append(result)
         passed = sum(1 for item in results if item.passed)

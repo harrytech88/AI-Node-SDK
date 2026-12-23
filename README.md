@@ -50,6 +50,9 @@ checkpoints. The SDK/service never implements a second workflow or Graph engine.
 > **Agentic tools and MCP:** [`docs/guides/agentic-tools.md`](docs/guides/agentic-tools.md)
 > covers `ToolSpec`, LLM tool calling, `run_agent_loop`, MCP tool discovery and
 > multi-server routing.
+>
+> **Skills and AGENTS.md:** [`docs/guides/skills-and-agents-md.md`](docs/guides/skills-and-agents-md.md)
+> covers `SKILL.md` loading, hierarchical `AGENTS.md` and `NodeContext` instructions.
 
 ---
 
@@ -90,6 +93,7 @@ Tool registry**; `ToolCatalog` is a package-local helper for LLM tool calling.
 | Suspension/resume | LangGraph checkpoints, event resume, Flowable-triggered resume, HITL |
 | Integrations | OpenAI-compatible LLM, MCP tool gateway, artifacts, external DB tool calls, KB/RAG retrieval, Flowable 7.1 |
 | Agentic tools | `ToolSpec`/`ToolCatalog`, LLM tool calling, bounded `run_agent_loop`, MCP `tools/list`, multi-server `MCPToolRouter` |
+| Skills & instructions | `SKILL.md` loader/`SkillCatalog`, hierarchical `AGENTS.md`, `NodeContext.agent_instructions()` |
 | Observability | OpenTelemetry traces/metrics, structured safe logs, evaluation outbox |
 | Evaluation | Offline runner, golden/error datasets, `AIJudge` structured scoring |
 | Sample | 6 native LangGraph Graphs, 5 capability resource bundles, chat/email/DB/KB scenarios |
@@ -854,7 +858,7 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
 
 ## 9. Verification snapshot
 
-- `225 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests tools/create-dw/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
+- `230 passed, 21 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests tools/create-dw/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
 - Ruff: pass; mypy: pass.
 - Docker smoke: Postgres checkpointer, mock LLM/MCP/workspace/DB/KB, AI Node Service.
 - E2E verified: document review, HITL, chat resume, email resume, product advisor

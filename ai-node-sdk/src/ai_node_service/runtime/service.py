@@ -153,6 +153,8 @@ class ServiceRuntime:
             resources=self.package.resources,
             telemetry=self.telemetry,
             config=config_snapshot,
+            skills=self.package.skills,
+            agents_md=self.package.agents_md,
         )
 
         compiled: dict[str, Any] = {}

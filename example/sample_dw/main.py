@@ -13,6 +13,7 @@ from pathlib import Path
 from dw_sdk.contracts.envelopes import ArtifactRef, ResumeMode
 from dw_sdk.package import DWPackage, GraphSpec, ResourceRef
 from dw_sdk.resources.manifest import PackageResourceResolver
+from dw_sdk.skills import load_agents_md, load_skills
 
 from sample_dw.graphs import (
     AdvisorInput,
@@ -112,4 +113,6 @@ def create_package() -> DWPackage:
         graphs=graphs,
         resources=resolver,
         description="Digital Worker SDK sample package",
+        skills=load_skills(root),
+        agents_md=load_agents_md(root),
     )

@@ -45,12 +45,22 @@ from dw_sdk.node.runner import run_node
 from dw_sdk.observability.telemetry import Telemetry, setup_telemetry
 from dw_sdk.package import DWPackage, GraphSpec, ResourceRef
 from dw_sdk.resources.manifest import PackageResourceResolver
+from dw_sdk.skills import (
+    AgentsDocument,
+    AgentsInstructions,
+    SkillCatalog,
+    SkillSpec,
+    load_agents_md,
+    load_skills,
+)
 from dw_sdk.tools import ToolCatalog, ToolSpec
 
 __all__ = [
     "__version__",
     "AIJudge",
     "AgentLoopResult",
+    "AgentsDocument",
+    "AgentsInstructions",
     "ArtifactRef",
     "ArtifactStore",
     "BaseNode",
@@ -85,6 +95,8 @@ __all__ = [
     "ResumeRequest",
     "ResourceRef",
     "ResultStatus",
+    "SkillCatalog",
+    "SkillSpec",
     "SuspensionMode",
     "SuspensionReceipt",
     "SuspensionRequest",
@@ -95,7 +107,9 @@ __all__ = [
     "ToolExecution",
     "ToolResult",
     "ToolSpec",
+    "load_agents_md",
     "load_settings",
+    "load_skills",
     "request_human_decision",
     "run_agent_loop",
     "run_node",

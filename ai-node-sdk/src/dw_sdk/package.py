@@ -18,6 +18,7 @@ from pydantic import BaseModel
 
 from dw_sdk.contracts.envelopes import ArtifactRef, ResumeMode
 from dw_sdk.resources.manifest import PackageResourceResolver
+from dw_sdk.skills import AgentsInstructions, SkillCatalog
 
 
 @dataclass(frozen=True)
@@ -57,6 +58,8 @@ class DWPackage:
     description: str | None = None
     compatibility_id: str | None = None
     config: Mapping[str, Any] = field(default_factory=dict)
+    skills: SkillCatalog = field(default_factory=SkillCatalog)
+    agents_md: AgentsInstructions = field(default_factory=AgentsInstructions)
 
     def compute_compatibility_id(self) -> str:
         if self.compatibility_id:
@@ -68,7 +71,8 @@ class DWPackage:
         raw = (
             f"{self.package_id}:{self.version}:{self.api_version}:"
             f"{self.requires_sdk}:{graph_ids}:"
-            f"{self.resources.fingerprint()}:{config_fingerprint}"
+            f"{self.resources.fingerprint()}:{self.skills.fingerprint()}:"
+            f"{self.agents_md.fingerprint()}:{config_fingerprint}"
         ).encode()
         return hashlib.sha256(raw).hexdigest()[:32]
 

@@ -20,6 +20,7 @@ from dw_sdk.observability.telemetry import Telemetry
 from dw_sdk.observability.tracing import TraceRecorder
 from dw_sdk.resources.manifest import PackageResourceResolver
 from dw_sdk.runtime.concurrency import CancellationHandle, Deadline
+from dw_sdk.skills import AgentsInstructions, SkillCatalog
 
 InputT = TypeVar("InputT")
 OutputT = TypeVar("OutputT")
@@ -75,6 +76,8 @@ class NodeContext:
         "deadline",
         "cancellation",
         "hooks",
+        "skills",
+        "agents_md",
     )
 
     def __init__(
@@ -94,6 +97,8 @@ class NodeContext:
         deadline: Deadline,
         cancellation: CancellationHandle,
         hooks: NodeHooks | None = None,
+        skills: SkillCatalog | None = None,
+        agents_md: AgentsInstructions | None = None,
     ) -> None:
         self.node_id = node_id
         self.execution = execution
@@ -109,6 +114,8 @@ class NodeContext:
         self.deadline = deadline
         self.cancellation = cancellation
         self.hooks = hooks
+        self.skills = skills or SkillCatalog()
+        self.agents_md = agents_md or AgentsInstructions()
 
     def check_active(self) -> None:
         self.cancellation.check()
@@ -130,6 +137,21 @@ class NodeContext:
         if not external_id:
             raise ValueError("external correlation id must not be empty")
         return f"{self.execution.execution_id}:{external_id}"
+
+    def agent_instructions(self, *, skills: Sequence[str] = ()) -> str:
+        """Render package AGENTS.md instructions and selected skills.
+
+        Selected skills are appended in the order provided. Unknown skill names
+        raise ``KeyError``.
+        """
+
+        blocks: list[str] = []
+        agents_text = self.agents_md.render()
+        if agents_text:
+            blocks.append(agents_text)
+        if skills:
+            blocks.append(self.skills.render(skills))
+        return "\n\n".join(blocks)
 
     async def call_tool(
         self,

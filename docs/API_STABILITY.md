@@ -77,6 +77,15 @@ DW packages may depend on these imports and behaviours.
 - `dw_sdk.run_agent_loop`
 - `dw_sdk.AgentLoopResult`
 - `dw_sdk.ToolExecution`
+- `dw_sdk.SkillSpec`
+- `dw_sdk.SkillCatalog`
+- `dw_sdk.load_skills`
+- `dw_sdk.AgentsDocument`
+- `dw_sdk.AgentsInstructions`
+- `dw_sdk.load_agents_md`
+- `dw_sdk.NodeContext.skills`
+- `dw_sdk.NodeContext.agents_md`
+- `dw_sdk.NodeContext.agent_instructions`
 - `dw_sdk.testing.fakes.FakeToolInvoker`
 - `dw_sdk.testing.fakes.ScriptedLLMProvider`
 - `dw_sdk.testing.NodeTestHarness`
@@ -90,6 +99,8 @@ DW packages may depend on these imports and behaviours.
 - Error taxonomy: `category`, `code`, `retryable`.
 - Flowable variables: existing names and meaning; new variables are additive.
 - Resource manifest `apiVersion: dw-sdk/v1`.
+- `DWPackage.skills` / `DWPackage.agents_md` are included in the compatibility
+  fingerprint and exposed through `NodeContext`.
 - Config keys documented in `dw_sdk.config.schemas`.
 
 ## Beta API

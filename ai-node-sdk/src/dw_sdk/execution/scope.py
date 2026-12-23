@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from dw_sdk.artifacts.store import ArtifactStore
@@ -19,6 +19,7 @@ from dw_sdk.observability.telemetry import Telemetry, logger_for
 from dw_sdk.observability.tracing import NoopTracer, TraceRecorder
 from dw_sdk.resources.manifest import PackageResourceResolver
 from dw_sdk.runtime.concurrency import CancellationHandle, Deadline
+from dw_sdk.skills import AgentsInstructions, SkillCatalog
 
 
 @dataclass
@@ -32,6 +33,8 @@ class GraphServices:
     telemetry: Telemetry
     config: Mapping[str, Any]
     node_hooks: NodeHooks | None = None
+    skills: SkillCatalog = field(default_factory=SkillCatalog)
+    agents_md: AgentsInstructions = field(default_factory=AgentsInstructions)
 
 
 class AttemptScope:
@@ -89,6 +92,8 @@ class AttemptScope:
             deadline=self.deadline,
             cancellation=self.cancellation,
             hooks=self.services.node_hooks,
+            skills=self.services.skills,
+            agents_md=self.services.agents_md,
         )
 
 

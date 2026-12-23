@@ -21,6 +21,13 @@ All notable changes to this repository are documented here.
 - MCP Streamable HTTP `tools/list` discovery and multi-server `MCPToolRouter`
   configured through `mcp.servers`.
 - Agentic tools guide at `docs/guides/agentic-tools.md`.
+- Package-local skills: `SkillSpec`, `SkillCatalog`, `load_skills()` with
+  `SKILL.md` YAML frontmatter, file inventory and checksums.
+- Hierarchical `AGENTS.md` loading through `AgentsDocument`,
+  `AgentsInstructions` and `load_agents_md()`.
+- `DWPackage.skills` / `DWPackage.agents_md` exposed on `NodeContext` with
+  `context.agent_instructions()`, plus sample DW skill/AGENTS.md and guide at
+  `docs/guides/skills-and-agents-md.md`.
 
 ### Changed
 
@@ -30,6 +37,8 @@ All notable changes to this repository are documented here.
   leave unused integration env references unresolved.
 - `ConfigLoader` no longer treats env vars used only as `${VAR}` references as
   top-level configuration overrides (fixes `DW_*` reference names).
+- `DWPackage.compute_compatibility_id()` now includes skill and AGENTS.md
+  fingerprints.
 - Project license changed from proprietary to MIT, including package metadata.
 - Documentation audit: compressed the tech-debt register to current status,
   moved the historical implementation plan out of the shipped docs, updated

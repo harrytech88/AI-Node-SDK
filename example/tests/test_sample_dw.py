@@ -51,10 +51,19 @@ async def sample_harness(tmp_path):
         resources=package.resources,
         telemetry=Telemetry(enabled=False),
         config={},
+        skills=package.skills,
+        agents_md=package.agents_md,
     )
     saver = InMemorySaver()
     compiled = {gid: spec.builder(services, saver) for gid, spec in package.graphs.items()}
     return package, services, compiled, artifacts
+
+
+async def test_sample_package_loads_skills_and_agents_md():
+    package = create_package()
+    assert "product-advisor" in package.skills.names()
+    assert package.skills.require("product-advisor").allowed_tools == ("catalog.search",)
+    assert "Sample DW Agent Instructions" in package.agents_md.render()
 
 
 async def test_sample_package_has_two_graphs_and_resources(sample_package):

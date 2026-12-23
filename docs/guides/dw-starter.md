@@ -24,7 +24,14 @@ Minimal path for a team building a Digital Worker on `dw-sdk`.
 ```python
 from pathlib import Path
 
-from dw_sdk import DWPackage, GraphSpec, PackageResourceResolver, ResumeMode
+from dw_sdk import (
+    DWPackage,
+    GraphSpec,
+    PackageResourceResolver,
+    ResumeMode,
+    load_agents_md,
+    load_skills,
+)
 
 def create_package() -> DWPackage:
     root = Path(__file__).parent
@@ -46,6 +53,8 @@ def create_package() -> DWPackage:
             )
         },
         resources=resolver,
+        skills=load_skills(root),
+        agents_md=load_agents_md(root),
     )
 ```
 
@@ -146,7 +155,9 @@ Lower-level fakes (`FakeToolInvoker`, `ScriptedLLMProvider`, `fake_llm`,
 all-in-one stack for event/Flowable/DB integration tests.
 
 For agentic tool calling (`ToolSpec`, `run_agent_loop`, MCP `tools/list` and
-multi-server routing), see [`agentic-tools.md`](agentic-tools.md).
+multi-server routing), see [`agentic-tools.md`](agentic-tools.md). For package
+skills and `AGENTS.md`, see
+[`skills-and-agents-md.md`](skills-and-agents-md.md).
 
 ## 5. Local stack
 

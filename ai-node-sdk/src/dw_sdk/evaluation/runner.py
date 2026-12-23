@@ -31,6 +31,7 @@ from dw_sdk.node.runner import run_node
 from dw_sdk.observability.telemetry import Telemetry
 from dw_sdk.resources.manifest import PackageResourceResolver
 from dw_sdk.runtime.concurrency import CancellationHandle, Deadline
+from dw_sdk.skills import AgentsInstructions, SkillCatalog
 
 
 class EvaluationCase(BaseModel):
@@ -161,6 +162,8 @@ async def run_node_case(
     config: Mapping[str, Any] | None = None,
     telemetry: Telemetry | None = None,
     deadline_seconds: float = 30.0,
+    skills: SkillCatalog | None = None,
+    agents_md: AgentsInstructions | None = None,
 ) -> CaseResult:
     started = time.perf_counter()
     telemetry = telemetry or Telemetry(enabled=False)
@@ -171,6 +174,8 @@ async def run_node_case(
         resources=resources,
         telemetry=telemetry,
         config=config or {},
+        skills=skills or SkillCatalog(),
+        agents_md=agents_md or AgentsInstructions(),
     )
     scope = AttemptScope(
         execution=execution,

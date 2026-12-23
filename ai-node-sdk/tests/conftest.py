@@ -152,6 +152,8 @@ def engine_factory(tmp_path):
             resources=package.resources,
             telemetry=Telemetry(enabled=False),
             config={},
+            skills=package.skills,
+            agents_md=package.agents_md,
         )
         saver = InMemorySaver()
         compiled = {gid: spec.builder(services, saver) for gid, spec in package.graphs.items()}
