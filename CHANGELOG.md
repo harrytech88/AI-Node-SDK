@@ -46,6 +46,10 @@ All notable changes to this repository are documented here.
   top-level configuration overrides (fixes `DW_*` reference names).
 - `DWPackage.compute_compatibility_id()` now includes skill and AGENTS.md
   fingerprints.
+- Skills are now manifest-declared `ResourceKind.SKILL` resources under
+  `resources/<capability>/skills/`; `load_skills()` prefers resources and keeps
+  legacy `skills/` / `.agents/skills/` fallback. Sample skill moved into the
+  product-advisor capability resources.
 - Project license changed from proprietary to MIT, including package metadata.
 - Documentation audit: compressed the tech-debt register to current status,
   moved the historical implementation plan out of the shipped docs, updated

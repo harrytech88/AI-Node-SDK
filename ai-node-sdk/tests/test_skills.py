@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 import pytest
@@ -176,3 +177,41 @@ def test_node_context_exposes_skills_and_agents_md(tmp_path: Path) -> None:
     )
     package.skills = SkillCatalog([load_skills(tmp_path).require("refund")])
     assert package.compute_compatibility_id() != baseline
+
+
+def test_skills_load_from_resources_with_legacy_fallback(tmp_path: Path) -> None:
+    skill_dir = write_skill(
+        tmp_path,
+        "resources/demo/skills/refund",
+        "name: refund\ndescription: Manifest-declared skill.\n",
+        "Resource skill instructions.",
+    )
+    digest = hashlib.sha256((skill_dir / "SKILL.md").read_bytes()).hexdigest()
+    capability = tmp_path / "resources" / "demo"
+    (capability / "manifest.yaml").write_text(
+        "apiVersion: dw-sdk/v1\n"
+        "kind: Capability\n"
+        "metadata:\n"
+        "  id: demo\n"
+        "resources:\n"
+        "  skills/refund:\n"
+        "    path: skills/refund/SKILL.md\n"
+        '    version: "1.0"\n'
+        f"    sha256: {digest}\n"
+        "    media_type: text/markdown\n",
+        encoding="utf-8",
+    )
+    resolver = PackageResourceResolver(tmp_path / "resources")
+    resolver.load_all()
+    resource_skill = resolver.get_skill("demo", "skills/refund", "1.0")
+    assert resource_skill.instructions == "Resource skill instructions."
+    assert [skill.name for skill in resolver.list_skills("demo")] == ["refund"]
+
+    write_skill(tmp_path, "skills/legacy", "name: legacy\n", "Legacy skill.")
+    catalog = load_skills(tmp_path)
+    assert catalog.names() == ["legacy", "refund"]
+    assert catalog.require("refund").instructions == "Resource skill instructions."
+
+    write_skill(tmp_path, "skills/refund", "name: refund\n", "Legacy duplicate.")
+    catalog = load_skills(tmp_path)
+    assert catalog.require("refund").instructions == "Resource skill instructions."

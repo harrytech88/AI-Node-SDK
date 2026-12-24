@@ -10,22 +10,47 @@ marketplace. Files travel with the DW package, just like resources.
 
 ### Skills
 
-By default `load_skills()` searches:
+Skills are **capability resources**. Preferred layout is manifest-declared
+`skills/...` resources under `resources/`:
 
 ```text
 <package>/
-├── skills/
-│   └── <skill-name>/
-│       ├── SKILL.md
-│       ├── references/
-│       └── scripts/
-└── .agents/
-    └── skills/
-        └── <skill-name>/
-            └── SKILL.md
+└── resources/
+    └── <capability>/
+        ├── manifest.yaml
+        └── skills/
+            └── <skill-name>/
+                ├── SKILL.md
+                ├── references/
+                └── scripts/
 ```
 
-Use `directories=[...]` for another location (for example `.opencode/skills`).
+Manifest entry:
+
+```yaml
+resources:
+  skills/<skill-name>:
+    path: skills/<skill-name>/SKILL.md
+    version: "1.0"
+    sha256: "<sha256 của SKILL.md>"
+    media_type: text/markdown
+```
+
+`PackageResourceResolver.get_skill(capability, "skills/<skill-name>", version)`
+and `list_skills()` load these as `SkillSpec`; the whole skill directory is
+included in `files`/checksum.
+
+Legacy filesystem locations remain supported as fallback:
+
+```text
+<package>/
+├── skills/<skill-name>/SKILL.md
+└── .agents/skills/<skill-name>/SKILL.md
+```
+
+If the same skill name exists both in resources and legacy directories, the
+manifest-declared resource wins. Use `directories=[...]` to explicitly scan
+another location (for example `.opencode/skills`).
 
 ### AGENTS.md
 
@@ -96,7 +121,9 @@ print(skill.allowed_tools)
 print(skill.files)
 ```
 
-Explicit directory:
+`load_skills(package_root)` first loads manifest-declared `skills/...`
+resources from `package_root/resources`. If none are found, it falls back to
+legacy `skills/` and `.agents/skills/`. Explicit directory:
 
 ```python
 skills = load_skills(package_root, directories=[".opencode/skills"])
@@ -209,6 +236,8 @@ def create_package() -> DWPackage:
     )
 ```
 
+`load_skills(root)` auto-discovers manifest-declared skills under
+`resources/` first, then falls back to legacy `skills/`/`.agents/skills/`.
 `DWPackage.compute_compatibility_id()` includes skill and AGENTS.md fingerprints,
 so changing instructions changes the compatibility fingerprint.
 
@@ -269,7 +298,8 @@ result = await run_agent_loop(
 ## 7. Testing
 
 The sample DW includes `example/sample_dw/AGENTS.md` and
-`example/sample_dw/skills/product-advisor/SKILL.md` as a working reference.
+`example/sample_dw/resources/product-advisor/skills/product-advisor/SKILL.md`
+(declared in the product-advisor capability manifest) as a working reference.
 
 `NodeTestHarness` automatically exposes package skills and AGENTS.md:
 
@@ -297,13 +327,14 @@ Both can coexist:
 
 | Mechanism | Best for | Versioning |
 |---|---|---|
-| `resources/` manifest | Prompts, templates, schemas, samples with explicit `sha256` and version pinning | Manifest version + hash |
-| `skills/` / `.agents/skills/` | Task-specific agent instructions, references and scripts | Skill directory checksum + package fingerprint |
+| `resources/` manifest | Prompts, templates, schemas, samples and manifest-declared `skills/...` | Manifest version + `SKILL.md` hash; package fingerprint covers whole skill directory |
+| Legacy `skills/` / `.agents/skills/` | Backward-compatible filesystem skill folders | Skill directory checksum + package fingerprint |
 | `AGENTS.md` | Package/repository-wide agent rules and directory-specific overrides | File checksum + package fingerprint |
 
-If content must be pinned by a resource version in `GraphSpec` or
-`PackageResourceResolver`, keep it under `resources/`. Use skills/AGENTS.md for
-agent-facing instructions selected by Nodes or agent loops.
+Prefer manifest-declared skills under `resources/<capability>/skills/<name>/`
+so skills follow the same capability/versioning model as prompts/templates.
+Legacy root `skills/` remains a fallback. `AGENTS.md` stays hierarchical at the
+package root/nested directories and is not a capability resource.
 
 ## 9. Security notes
 

@@ -199,19 +199,29 @@ def _parse_allowed_tools(value: Any) -> tuple[str, ...]:
     return (str(value),)
 
 
-def _skill_checksum(skill_dir: Path, files: Sequence[str]) -> str:
+def _skill_checksum(
+    skill_dir: Path,
+    files: Sequence[str],
+    *,
+    skill_md_content: str | None = None,
+) -> str:
     digest = hashlib.sha256()
     for relative in sorted(files):
         digest.update(relative.encode("utf-8"))
         digest.update(b"\0")
-        digest.update((skill_dir / relative).read_bytes())
+        if relative == "SKILL.md" and skill_md_content is not None:
+            digest.update(skill_md_content.encode("utf-8"))
+        else:
+            digest.update((skill_dir / relative).read_bytes())
         digest.update(b"\0")
     return digest.hexdigest()
 
 
-def _load_skill_file(skill_md: Path) -> SkillSpec:
-    skill_dir = skill_md.parent.resolve()
-    text = skill_md.read_text(encoding="utf-8")
+def skill_from_text(text: str, skill_md: Path) -> SkillSpec:
+    """Build a SkillSpec from SKILL.md text and its path (used by resources)."""
+
+    skill_md = skill_md.resolve()
+    skill_dir = skill_md.parent
     frontmatter, instructions = _split_frontmatter(text, path=skill_md)
     name = str(frontmatter.get("name") or skill_dir.name).strip()
     description = str(frontmatter.get("description") or "").strip()
@@ -238,8 +248,12 @@ def _load_skill_file(skill_md: Path) -> SkillSpec:
         allowed_tools=allowed_tools,
         metadata=metadata,
         files=files,
-        checksum=_skill_checksum(skill_dir, files),
+        checksum=_skill_checksum(skill_dir, files, skill_md_content=text),
     )
+
+
+def _load_skill_file(skill_md: Path) -> SkillSpec:
+    return skill_from_text(skill_md.read_text(encoding="utf-8"), skill_md)
 
 
 def load_skills(
@@ -250,10 +264,12 @@ def load_skills(
 ) -> SkillCatalog:
     """Discover and load package-local skills from ``SKILL.md`` files.
 
-    By default checks ``<root>/skills`` and ``<root>/.agents/skills``. Pass
-    ``directories`` to override the search locations. A directory may contain
-    nested skill folders; every ``SKILL.md`` found is loaded and must have a
-    unique skill name.
+    Preferred source is manifest-declared ``skills/...`` resources under
+    ``<root>/resources``. Legacy filesystem directories ``<root>/skills`` and
+    ``<root>/.agents/skills`` remain supported as fallback. Pass ``directories``
+    to override the search locations. A directory may contain nested skill
+    folders; every ``SKILL.md`` found is loaded and must have a unique skill
+    name.
     """
 
     root_path = Path(root).expanduser().resolve()
@@ -261,6 +277,20 @@ def load_skills(
         raise FileNotFoundError(f"skills root does not exist: {root_path}")
     if not root_path.is_dir():
         raise NotADirectoryError(f"skills root must be a directory: {root_path}")
+
+    resource_skills: list[SkillSpec] = []
+    if directories is None:
+        resources_root = root_path / "resources"
+        has_manifest = resources_root.is_dir() and (
+            (resources_root / "manifest.yaml").is_file()
+            or any(resources_root.glob("*/manifest.yaml"))
+        )
+        if has_manifest:
+            from dw_sdk.resources.manifest import PackageResourceResolver
+
+            resolver = PackageResourceResolver(resources_root)
+            resolver.load_all()
+            resource_skills = resolver.list_skills()
 
     if directories is None:
         candidates = [root_path / item for item in DEFAULT_SKILL_DIRECTORIES]
@@ -287,10 +317,21 @@ def load_skills(
             resolved = path.resolve()
             skill_files[resolved] = resolved
 
-    if not skill_files and not missing_ok:
+    resource_names = {skill.name for skill in resource_skills}
+    legacy_skills = [
+        _load_skill_file(path)
+        for path in sorted(skill_files)
+    ]
+    combined = list(resource_skills)
+    for skill in legacy_skills:
+        if skill.name in resource_names:
+            continue
+        combined.append(skill)
+
+    if not combined and not missing_ok:
         raise FileNotFoundError(f"no SKILL.md files found under {root_path}")
 
-    return SkillCatalog(_load_skill_file(path) for path in sorted(skill_files))
+    return SkillCatalog(combined)
 
 
 def load_agents_md(

@@ -38,3 +38,9 @@ resources:
       sha256: 163541cb294c0562d32c03cb9167a1e40e43ac8be1f7e14a7c6df78eb24a35fc
       version: "1.0"
       media_type: application/json
+  skills:
+    product-advisor:
+      path: skills/product-advisor/SKILL.md
+      sha256: eedaa107c06121dde856b3c63f453b748ba5b38cf8928bff1df13257b47d9470
+      version: "1.0"
+      media_type: text/markdown

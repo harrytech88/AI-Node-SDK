@@ -279,7 +279,7 @@ Priority notation: **MUST** = required for MVP; **SHOULD** = expected unless a d
 
 | ID | Requirement | Priority | Acceptance criteria |
 |---|---|---|---|
-| FR-SK-001 | SDK MUST load package-local skills from `SKILL.md` files with optional YAML frontmatter. | MUST | SkillSpec/SkillCatalog load name, description, instructions, files, checksum and allowed-tools metadata. |
+| FR-SK-001 | SDK MUST load package-local skills from manifest-declared `resources/.../skills/` `SKILL.md` resources (with legacy filesystem fallback) and optional YAML frontmatter. | MUST | `ResourceKind.SKILL`/`get_skill()`/`load_skills()` load name, description, instructions, files, checksum and allowed-tools metadata. |
 | FR-SK-002 | SDK MUST load `AGENTS.md` hierarchically from root to a target directory. | MUST | Root and nested AGENTS.md load in broad-to-specific order with scope. |
 | FR-SK-003 | `DWPackage` MUST expose loaded skills and AGENTS.md through `NodeContext`. | MUST | `context.skills`, `context.agents_md` and `context.agent_instructions()` are available to Nodes. |
 | FR-SK-004 | Skill and AGENTS.md content MUST be included in package compatibility fingerprints. | MUST | Changing skill/AGENTS.md content changes `compute_compatibility_id()`. |

@@ -17,6 +17,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from dw_sdk.errors.base import resource_error
+from dw_sdk.skills import SkillSpec, skill_from_text
 
 TModel = TypeVar("TModel", bound=BaseModel)
 
@@ -27,6 +28,7 @@ class ResourceKind(str, Enum):
     TEMPLATE = "template"
     SCHEMA = "schema"
     SAMPLE = "sample"
+    SKILL = "skill"
 
     @classmethod
     def from_resource_id(cls, resource_id: str) -> ResourceKind:
@@ -42,11 +44,13 @@ class ResourceKind(str, Enum):
             "schemas": cls.SCHEMA,
             "sample": cls.SAMPLE,
             "samples": cls.SAMPLE,
+            "skill": cls.SKILL,
+            "skills": cls.SKILL,
         }
         if head not in mapping:
             raise ValueError(
                 f"Resource id {resource_id!r} must start with one of: "
-                "instruction, prompts, templates, schemas, samples"
+                "instruction, prompts, templates, schemas, samples, skills"
             )
         return mapping[head]
 
@@ -349,6 +353,45 @@ class PackageResourceResolver:
         self, capability_id: str, resource_id: str, version: str | None = None
     ) -> str:
         return self.get(capability_id, resource_id, version).content
+
+    def get_skill(
+        self,
+        capability_id: str,
+        resource_id: str,
+        version: str | None = None,
+    ) -> SkillSpec:
+        """Resolve a manifest-declared ``skills/...`` resource as a SkillSpec."""
+
+        resource = self.get(capability_id, resource_id, version)
+        if resource.kind is not ResourceKind.SKILL:
+            raise resource_error(
+                "Resource is not a skill",
+                capability=capability_id,
+                resource=resource_id,
+            )
+        self._ensure_loaded()
+        manifest = self._manifests[capability_id]
+        entry = manifest.resources[resource_id]
+        skill_md = (self._capability_dirs[capability_id] / entry.path).resolve()
+        return skill_from_text(resource.content, skill_md)
+
+    def list_skills(self, capability_id: str | None = None) -> list[SkillSpec]:
+        """Load all manifest-declared skills, optionally for one capability."""
+
+        self._ensure_loaded()
+        if capability_id is not None:
+            if capability_id not in self._manifests:
+                raise resource_error("Unknown capability", capability=capability_id)
+            capability_ids = [capability_id]
+        else:
+            capability_ids = self.capability_ids()
+        skills: list[SkillSpec] = []
+        for cap in capability_ids:
+            manifest = self._manifests[cap]
+            for resource_id in sorted(manifest.resources):
+                if ResourceKind.from_resource_id(resource_id) is ResourceKind.SKILL:
+                    skills.append(self.get_skill(cap, resource_id))
+        return sorted(skills, key=lambda skill: skill.name)
 
     def get_json(
         self, capability_id: str, resource_id: str, version: str | None = None

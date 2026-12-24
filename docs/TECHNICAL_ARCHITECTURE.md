@@ -101,9 +101,6 @@ dw-package/
 ├── graphs/
 │   ├── document_review.py
 │   └── employee_followup.py
-├── skills/
-│   └── product-advisor/
-│       └── SKILL.md
 ├── resources/
 │   └── document-review/
 │       ├── manifest.yaml
@@ -111,7 +108,10 @@ dw-package/
 │       ├── prompts/
 │       ├── templates/
 │       ├── schemas/
-│       └── samples/
+│       ├── samples/
+│       └── skills/
+│           └── product-advisor/
+│               └── SKILL.md
 └── tests/
 ```
 
@@ -497,8 +497,10 @@ LangGraph owns Graph state, checkpointing, and interrupt/resume. The SDK does no
 
 ### 13.1 Skills and AGENTS.md
 
-- `skills/<name>/SKILL.md` (or `.agents/skills/...`) defines package-local agent skills with optional YAML frontmatter (`name`, `description`, `allowed-tools`, metadata), Markdown instructions, references/scripts and a content checksum.
-- `AGENTS.md` files are loaded hierarchically from package root to a target directory and rendered in broad-to-specific order.
+- Skills are capability resources: manifest-declared `skills/<name>` entries under `resources/<capability>/skills/<name>/SKILL.md` with optional YAML frontmatter (`name`, `description`, `allowed-tools`, metadata), Markdown instructions, references/scripts and a content checksum.
+- `PackageResourceResolver.get_skill()`/`list_skills()` resolve manifest-declared skills; `ResourceKind.SKILL` is a first-class resource kind.
+- Legacy filesystem layouts (`skills/<name>/SKILL.md` and `.agents/skills/...`) remain supported as fallback; resource skills take precedence on duplicate names.
+- `AGENTS.md` files are loaded hierarchically from package root to a target directory and rendered in broad-to-specific order. They are instruction hierarchy, not capability resources.
 - `DWPackage` records loaded `SkillCatalog` and `AgentsInstructions` and exposes them through `NodeContext.skills`, `NodeContext.agents_md` and `NodeContext.agent_instructions()`.
 - Skill/AGENTS files are package-local and filesystem-only. `allowed-tools` frontmatter is descriptive; actual tool execution still requires ToolCatalog/MCP allowlists.
 - Skill and AGENTS.md fingerprints are included in `DWPackage.compute_compatibility_id()`.

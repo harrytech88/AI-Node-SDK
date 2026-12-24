@@ -405,7 +405,7 @@ _class_
 
 Resolves resources only inside this DW package; never across packages.
 
-Methods: `capability_ids(self) -> 'list[str]'`, `fingerprint(self) -> 'str'`, `get(self, capability_id: 'str', resource_id: 'str', version: 'str | None' = None) -> 'Resource'`, `get_json(self, capability_id: 'str', resource_id: 'str', version: 'str | None' = None) -> 'Any'`, `get_model(self, capability_id: 'str', resource_id: 'str', model: 'type[TModel]', version: 'str | None' = None) -> 'TModel'`, `get_schema(self, capability_id: 'str', resource_id: 'str', version: 'str | None' = None) -> 'dict[str, Any]'`, `get_text(self, capability_id: 'str', resource_id: 'str', version: 'str | None' = None) -> 'str'`, `list_resources(self, capability_id: 'str') -> 'dict[str, ResourceEntry]'`, `load_all(self) -> 'dict[str, CapabilityManifest]'`, `validate_overrides(self) -> 'None'`, `with_overrides(self, overrides: 'Mapping[str, str]') -> 'PackageResourceResolver'`
+Methods: `capability_ids(self) -> 'list[str]'`, `fingerprint(self) -> 'str'`, `get(self, capability_id: 'str', resource_id: 'str', version: 'str | None' = None) -> 'Resource'`, `get_json(self, capability_id: 'str', resource_id: 'str', version: 'str | None' = None) -> 'Any'`, `get_model(self, capability_id: 'str', resource_id: 'str', model: 'type[TModel]', version: 'str | None' = None) -> 'TModel'`, `get_schema(self, capability_id: 'str', resource_id: 'str', version: 'str | None' = None) -> 'dict[str, Any]'`, `get_skill(self, capability_id: 'str', resource_id: 'str', version: 'str | None' = None) -> 'SkillSpec'`, `get_text(self, capability_id: 'str', resource_id: 'str', version: 'str | None' = None) -> 'str'`, `list_resources(self, capability_id: 'str') -> 'dict[str, ResourceEntry]'`, `list_skills(self, capability_id: 'str | None' = None) -> 'list[SkillSpec]'`, `load_all(self) -> 'dict[str, CapabilityManifest]'`, `validate_overrides(self) -> 'None'`, `with_overrides(self, overrides: 'Mapping[str, str]') -> 'PackageResourceResolver'`
 
 ### `Resource`
 
@@ -471,6 +471,12 @@ Load hierarchical ``AGENTS.md`` instructions from root down to target.
 _function_
 
 Discover and load package-local skills from ``SKILL.md`` files.
+
+### `skill_from_text(text: 'str', skill_md: 'Path') -> 'SkillSpec'`
+
+_function_
+
+Build a SkillSpec from SKILL.md text and its path (used by resources).
 
 
 ## `dw_sdk.testing.fakes`
