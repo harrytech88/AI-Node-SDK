@@ -1,0 +1,106 @@
+# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau)
+# SPDX-License-Identifier: MIT
+
+name: Publish create-dw to PyPI
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-create-dw-pypi-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      startsWith(github.event.release.tag_name, 'create-dw-v')
+    name: Test and build create-dw
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Verify release tag matches package version
+        if: github.event_name == 'release'
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python - <<'PY'
+          import os
+          import sys
+          import tomllib
+          from pathlib import Path
+
+          pyproject = tomllib.loads(
+              Path("tools/create-dw/pyproject.toml").read_text(encoding="utf-8")
+          )
+          version = pyproject["project"]["version"]
+          tag = os.environ["RELEASE_TAG"]
+          expected = f"create-dw-v{version}"
+          if tag != expected:
+              sys.exit(f"Release tag {tag!r} does not match package version {expected!r}")
+          PY
+
+      - name: Install workspace
+        run: uv sync --all-packages --frozen
+
+      - name: Lint and type check
+        run: |
+          uv run ruff check ai-node-sdk example mockup-services scripts tools
+          uv run mypy ai-node-sdk/src tools/create-dw/src --ignore-missing-imports
+
+      - name: Generated docs are current
+        run: |
+          uv run python scripts/generate_api_reference.py --check
+          uv run python scripts/export_openapi.py --check
+
+      - name: Tests
+        run: |
+          uv run pytest ai-node-sdk/tests example/tests mockup-services/tests \
+            tools/dw-debugger/tests tools/create-dw/tests -q
+
+      - name: Build sdist and wheel
+        run: uv build --package create-dw --out-dir dist
+
+      - name: Validate package metadata
+        run: uvx --from twine twine check dist/*
+
+      - name: Upload distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: create-dw-distributions
+          path: dist/
+
+  publish:
+    name: Publish create-dw to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/create-dw
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Download distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: create-dw-distributions
+          path: dist/
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
+          attestations: true

@@ -81,27 +81,39 @@ Verify:
 - [ ] Tag `vX.Y.Z` (and `create-dw-vX.Y.Z` for the scaffolding tool).
 - [ ] Publish release notes from `CHANGELOG.md` (GitHub Release on the tag).
 - [ ] Publish `dw-sdk` to PyPI through `.github/workflows/publish-pypi.yml`.
+- [ ] Publish `create-dw` to PyPI through
+      `.github/workflows/publish-create-dw-pypi.yml`.
 - [ ] Push tagged images to the deployment registry.
 - [ ] Update Kubernetes image tags.
 
 ### PyPI Trusted Publishing setup
 
-`.github/workflows/publish-pypi.yml` builds `dw-sdk` and publishes it on a
-published GitHub Release whose tag matches `v<package version>`, or on manual
-`workflow_dispatch`. It uses PyPI Trusted Publishing (OIDC) and stores no PyPI
-token in GitHub.
+Two workflows use PyPI Trusted Publishing (OIDC) and store no PyPI token in
+GitHub:
 
-One-time setup on PyPI (project `dw-sdk`, or a pending publisher before the
+| PyPI package | Workflow | Release tag | Environment |
+|---|---|---|---|
+| `dw-sdk` | `.github/workflows/publish-pypi.yml` | `v<version>` | `pypi` |
+| `create-dw` | `.github/workflows/publish-create-dw-pypi.yml` | `create-dw-v<version>` | `pypi` |
+
+Each workflow builds and tests its package on a published GitHub Release whose
+tag matches the package version, or on manual `workflow_dispatch`. The SDK
+workflow ignores `create-dw-v*` releases; the create-dw workflow ignores SDK
+releases.
+
+One-time setup on PyPI for each package (use a pending publisher before the
 first upload):
 
 - Owner: `harrytech88`
 - Repository: `AI-Node-SDK`
-- Workflow: `publish-pypi.yml`
+- Workflow:
+  - `publish-pypi.yml` for `dw-sdk`
+  - `publish-create-dw-pypi.yml` for `create-dw`
 - Environment: `pypi`
 
 The GitHub repository must have an environment named `pypi`. For release
 candidates or dry runs, use a separate package/version and TestPyPI publisher
-rather than uploading to `dw-sdk` on PyPI.
+rather than uploading to the production project names on PyPI.
 
 ## 6. Rollback
 

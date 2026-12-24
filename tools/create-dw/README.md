@@ -3,7 +3,8 @@
 Scaffold an independent Digital Worker project for `dw-sdk`.
 
 Latest release tag: `create-dw-v2.0.0`. Changes are listed in
-[`CHANGELOG.md`](CHANGELOG.md).
+[`CHANGELOG.md`](CHANGELOG.md). Releases are published to PyPI as `create-dw`
+through `.github/workflows/publish-create-dw-pypi.yml`.
 
 ```bash
 uvx create-dw my-dw
