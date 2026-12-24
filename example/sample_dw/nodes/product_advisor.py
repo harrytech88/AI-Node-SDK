@@ -65,7 +65,7 @@ class ClassifyNeedNode(BaseNode[ClassifyNeedInput, NeedClassification]):
     ) -> NeedClassification:
         system = context.resources.get_text("product-advisor", "prompts/system", "1.0")
         instruction = context.resources.get_text(
-            "product-advisor", "instruction", "1.0"
+            "product-advisor", "prompts/instructions/advisor", "1.0"
         )
         messages = PromptBuilder(system).user(
             ContextBuilder()

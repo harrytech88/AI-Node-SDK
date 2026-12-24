@@ -4,11 +4,6 @@ metadata:
   id: order-support
   description: Answer customer questions using an external business DB and knowledge-base RAG.
 resources:
-  instruction:
-    path: instructions/support.md
-    sha256: 6705d661939034b82c2c831fb5340f36e4e96201b94623f4c7d76e7054d66764
-    version: "1.0"
-    media_type: text/markdown
   prompts:
     system:
       path: prompts/system.md
@@ -18,6 +13,12 @@ resources:
       path: prompts/answer.md
       sha256: e23e4704aa7386c396ef05603a7e19a7aa7c03fc67f5f818de552d779bc2c776
       version: "1.0"
+    instructions:
+      support:
+        path: prompts/instructions/support.md
+        sha256: 6705d661939034b82c2c831fb5340f36e4e96201b94623f4c7d76e7054d66764
+        version: "1.0"
+        media_type: text/markdown
   templates:
     answer:
       path: templates/answer.md

@@ -104,7 +104,6 @@ dw-package/
 ├── resources/
 │   └── document-review/
 │       ├── manifest.yaml
-│       ├── instructions/
 │       ├── prompts/
 │       ├── templates/
 │       ├── schemas/
@@ -415,7 +414,6 @@ Resources are package-local and organized by business capability, not by file ty
 resources/
 └── document-review/
     ├── manifest.yaml
-    ├── instructions/
     ├── prompts/
     ├── templates/
     ├── schemas/
@@ -435,15 +433,16 @@ metadata:
   id: document-review
   description: Review and evaluate business documents
 resources:
-  instruction:
-    path: instructions/v1.2.md
-    sha256: "<64 lowercase hex characters>"
-    version: "1.2"
   prompts:
     system:
       path: prompts/system/v2.0.md
       sha256: "<64 lowercase hex characters>"
       version: "2.0"
+    instructions:
+      review:
+        path: prompts/instructions/v1.2.md
+        sha256: "<64 lowercase hex characters>"
+        version: "1.2"
   schemas:
     output:
       path: schemas/output/v1.0.json
@@ -451,7 +450,7 @@ resources:
       version: "1.0"
 ```
 
-MVP resource types: Instruction, Prompt, Template, Schema, Sample. Evaluation datasets may live under `tests/` and need not be production capability resources.
+MVP resource types: Prompt (including instruction text), Template, Schema, Sample and Skill. Evaluation datasets may live under `tests/` and need not be production capability resources.
 
 ### 11.3 Sources, resolution, and validation
 

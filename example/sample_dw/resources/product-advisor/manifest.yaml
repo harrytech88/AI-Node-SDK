@@ -4,11 +4,6 @@ metadata:
   id: product-advisor
   description: Classify a customer need, reason over a product catalog, use AI-as-Judge and ask the customer for their reason in chat.
 resources:
-  instruction:
-    path: instructions/advisor.md
-    sha256: 51d026c8d2fc810215771a0e9d11ab95b34428ea8225c03f6abf15f857183001
-    version: "1.0"
-    media_type: text/markdown
   prompts:
     system:
       path: prompts/system.md
@@ -26,6 +21,12 @@ resources:
       path: prompts/final_judge.md
       sha256: 81bbe3ddfc6c9898fe20f149f1735b6e5d4071838313d6573a9c558e04182d1e
       version: "1.0"
+    instructions:
+      advisor:
+        path: prompts/instructions/advisor.md
+        sha256: 51d026c8d2fc810215771a0e9d11ab95b34428ea8225c03f6abf15f857183001
+        version: "1.0"
+        media_type: text/markdown
   templates:
     recommendation:
       path: templates/recommendation.md
@@ -41,6 +42,6 @@ resources:
   skills:
     product-advisor:
       path: skills/product-advisor/SKILL.md
-      sha256: eedaa107c06121dde856b3c63f453b748ba5b38cf8928bff1df13257b47d9470
-      version: "1.0"
+      sha256: 981bc6c259aca08748391d9798d680d775fec275a7c854b3df0f009928b2e0c7
+      version: "1.1"
       media_type: text/markdown

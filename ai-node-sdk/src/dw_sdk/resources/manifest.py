@@ -23,7 +23,6 @@ TModel = TypeVar("TModel", bound=BaseModel)
 
 
 class ResourceKind(str, Enum):
-    INSTRUCTION = "instruction"
     PROMPT = "prompt"
     TEMPLATE = "template"
     SCHEMA = "schema"
@@ -34,8 +33,6 @@ class ResourceKind(str, Enum):
     def from_resource_id(cls, resource_id: str) -> ResourceKind:
         head = resource_id.split("/", 1)[0].lower()
         mapping = {
-            "instruction": cls.INSTRUCTION,
-            "instructions": cls.INSTRUCTION,
             "prompt": cls.PROMPT,
             "prompts": cls.PROMPT,
             "template": cls.TEMPLATE,
@@ -50,7 +47,7 @@ class ResourceKind(str, Enum):
         if head not in mapping:
             raise ValueError(
                 f"Resource id {resource_id!r} must start with one of: "
-                "instruction, prompts, templates, schemas, samples, skills"
+                "prompts, templates, schemas, samples, skills"
             )
         return mapping[head]
 

@@ -96,7 +96,7 @@ endpoint is configured by default.
 All generated projects include `scripts/hooks/pre-commit` and
 `scripts/install-git-hooks.sh`. The hook runs
 `uv run ai-node-service resources check --path <package>/resources`; if a prompt,
-instruction, template, schema, sample or resource skill changed without syncing
+template, schema, sample or resource skill changed without syncing
 the manifest, it prints a warning and blocks the commit until you run:
 
 ```bash

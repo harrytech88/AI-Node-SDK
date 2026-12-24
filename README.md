@@ -745,9 +745,10 @@ uses both styles.
 
 ### 5.3 Resources
 
-`resources/<capability>/manifest.yaml` declares Instruction, Prompt, Template,
-Schema and Sample resources with explicit immutable versions and a required
-`sha256` content hash. Resolution precedence is runtime override → package
+`resources/<capability>/manifest.yaml` declares Prompt (including instruction
+text), Template, Schema, Sample and Skill resources with explicit immutable
+versions and a required `sha256` content hash. Instruction-style prompts use
+the `prompts/instructions/<name>` namespace. Resolution precedence is runtime override → package
 resource → declared default (the sample always pins an explicit version).
 Missing resources/versions, hash mismatches and invalid JSON Schemas raise
 `RESOURCE_ERROR`; paths cannot escape the capability directory; cross-DW
@@ -876,7 +877,7 @@ register, [`docs/adr/0001-mvp-decisions.md`](docs/adr/0001-mvp-decisions.md) and
 
 ## 9. Verification snapshot
 
-- `244 passed, 23 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests tools/create-dw/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
+- `245 passed, 23 skipped` with `pytest ai-node-sdk/tests example/tests mockup-services/tests tools/dw-debugger/tests tools/create-dw/tests` (Postgres tests pass when `DW_TEST_POSTGRES_DSN` is set).
 - Ruff: pass; mypy: pass.
 - Docker smoke: Postgres checkpointer, mock LLM/MCP/workspace/DB/KB, AI Node Service.
 - E2E verified: document review, HITL, chat resume, email resume, product advisor

@@ -158,8 +158,8 @@ These are deliberate boundaries, not release blockers:
 
 ## Verification snapshot
 
-- Unit/integration: `244 passed, 23 skipped` without Postgres DSN;
-  `267 passed` with `DW_TEST_POSTGRES_DSN`.
+- Unit/integration: `245 passed, 23 skipped` without Postgres DSN;
+  `268 passed` with `DW_TEST_POSTGRES_DSN`.
 - Coverage: 75.58% (gate 65%).
 - Ruff and Mypy pass.
 - All-in-one and HA smoke pass on Docker Compose.

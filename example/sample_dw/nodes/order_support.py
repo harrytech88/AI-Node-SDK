@@ -141,7 +141,7 @@ class AnswerRagNode(BaseNode[AnswerRagInput, SupportAnswer]):
     async def execute(self, input: AnswerRagInput, context: NodeContext) -> SupportAnswer:
         system = context.resources.get_text("order-support", "prompts/system", "1.0")
         instruction = context.resources.get_text(
-            "order-support", "instruction", "1.0"
+            "order-support", "prompts/instructions/support", "1.0"
         )
         answer_format = context.resources.get_text(
             "order-support", "prompts/answer", "1.0"

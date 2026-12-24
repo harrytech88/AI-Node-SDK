@@ -111,9 +111,18 @@ resources:
       version: "1.0"
       sha256: "<64 lowercase hex characters>"
       media_type: text/markdown
+    instructions:
+      review:
+        path: prompts/instructions/review.md
+        version: "1.0"
+        sha256: "<64 lowercase hex characters>"
+        media_type: text/markdown
 ```
 
-After changing a prompt/instruction/template/schema/sample/skill, check and
+Instruction-style prompts live under `prompts/instructions/<name>` and use the
+same `prompts` resource type as system/answer prompts.
+
+After changing a prompt/template/schema/sample/skill, check and
 refresh manifest checksums:
 
 ```bash

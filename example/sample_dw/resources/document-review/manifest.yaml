@@ -4,17 +4,18 @@ metadata:
   id: document-review
   description: Review, assess and decide on business documents.
 resources:
-  instruction:
-    path: instructions/review.md
-    sha256: 7da26983eb09b62eb3b8bc4cfce46c332d1da4ff337cf7f128f38d06be8530af
-    version: "1.2"
-    media_type: text/markdown
   prompts:
     system:
       path: prompts/system.md
       sha256: 597399ad1bd104d9825a8b9297ef826ab6dc67e536b4b7ab2b30e3830fbd8933
       version: "2.0"
       media_type: text/markdown
+    instructions:
+      review:
+        path: prompts/instructions/review.md
+        sha256: 7da26983eb09b62eb3b8bc4cfce46c332d1da4ff337cf7f128f38d06be8530af
+        version: "1.2"
+        media_type: text/markdown
   templates:
     report:
       path: templates/report.md

@@ -30,6 +30,7 @@ The MVP does not implement a BPMN engine, Graph engine, SDK Graph Registry, Comp
 - **Execution:** one logical Graph run, potentially spanning multiple attempts and suspension/resume cycles.
 - **Attempt:** one concrete start or resume invocation of a Graph.
 - **Suspension:** durable pause after a LangGraph checkpoint, releasing the current worker resources.
+- **Prompt:** versioned model/instruction text under `resources/<capability>/prompts/`; prompt and instruction content share one resource type.
 - **Skill:** package-local `SKILL.md` instruction bundle with optional references/scripts and tool metadata.
 - **AGENTS.md:** package/repository-level instructions loaded hierarchically from root to a target directory.
 - **Process memory:** curated, durable AI context shared by executions in a process/execution `MemoryScope`; not Graph state or BPMN process variables.
@@ -171,7 +172,7 @@ Priority notation: **MUST** = required for MVP; **SHOULD** = expected unless a d
 | ID | Requirement | Priority | Acceptance criteria |
 |---|---|---|---|
 | FR-RS-001 | SDK MUST support capability-oriented package-local resources with `manifest.yaml`. | MUST | Sample capability manifest loads and validates. |
-| FR-RS-002 | MVP resource types MUST include Instruction, Prompt, Template, Schema and Sample. | MUST | Resolver loads each type in tests. |
+| FR-RS-002 | MVP resource types MUST include Prompt (including instruction text), Template, Schema, Sample and Skill. | MUST | Resolver loads each type in tests. |
 | FR-RS-003 | Resource identity, version and content MUST be distinct; published versions MUST be immutable by convention/enforcement. | MUST | Updating content requires a new version reference. |
 | FR-RS-004 | Resource versions MUST be independent of DW package version. | MUST | Test package pins resource versions independently. |
 | FR-RS-005 | Resolver MUST support package resources and explicit runtime overrides. | MUST | Override takes precedence without modifying package content. |

@@ -21,7 +21,7 @@ def resolver() -> PackageResourceResolver:
 
 
 def test_all_mvp_resource_types_load(resolver):
-    assert resolver.get_text("document-review", "instruction", "1.2").startswith("# Document review")
+    assert resolver.get_text("document-review", "prompts/instructions/review", "1.2").startswith("# Document review")
     assert "Digital Worker" in resolver.get_text("document-review", "prompts/system", "2.0")
     assert "Document review report" in resolver.get_text(
         "document-review", "templates/report", "1.0"
@@ -39,9 +39,9 @@ def test_missing_resource_and_version_fail_explicitly(resolver):
         resolver.get_text("document-review", "prompts/missing")
     assert missing.value.code == "RESOURCE_ERROR"
     with pytest.raises(TechnicalError):
-        resolver.get_text("document-review", "instruction", "9.9")
+        resolver.get_text("document-review", "prompts/instructions/review", "9.9")
     with pytest.raises(TechnicalError):
-        resolver.get_text("other-package", "instruction")
+        resolver.get_text("other-package", "prompts/instructions/review")
 
 
 def test_runtime_override_has_precedence_and_keeps_contract(resolver):
@@ -57,7 +57,7 @@ def test_override_must_target_declared_resource(resolver):
     with pytest.raises(TechnicalError):
         resolver.with_overrides({"document-review/prompts/unknown": "x"})
     with pytest.raises(TechnicalError):
-        resolver.with_overrides({"unknown/instruction": "x"})
+        resolver.with_overrides({"unknown/prompts/system": "x"})
 
 
 def test_capability_isolation(resolver):
@@ -69,12 +69,12 @@ def test_capability_isolation(resolver):
         "product-advisor",
     ]
     with pytest.raises(TechnicalError):
-        resolver.get_text("employee-followup", "instructions/not-there")
+        resolver.get_text("employee-followup", "prompts/instructions/not-there")
 
 
 def test_manifest_path_traversal_rejected(tmp_path):
     capability = tmp_path / "resources" / "bad"
-    (capability / "instructions").mkdir(parents=True)
+    (capability / "prompts").mkdir(parents=True)
     (tmp_path / "outside.md").write_text("secret", encoding="utf-8")
     (capability / "manifest.yaml").write_text(
         """
@@ -82,7 +82,8 @@ apiVersion: dw-sdk/v1
 kind: Capability
 metadata: {id: bad}
 resources:
-  instruction: {path: ../../outside.md, version: "1.0"}
+  prompts:
+    system: {path: ../../outside.md, version: "1.0"}
 """,
         encoding="utf-8",
     )
@@ -130,8 +131,8 @@ def test_package_compatibility_changes_with_resources(sample_package):
 
 def test_resource_hash_mismatch_is_rejected(tmp_path):
     capability = tmp_path / "resources" / "bad"
-    (capability / "instructions").mkdir(parents=True)
-    resource = capability / "instructions" / "a.md"
+    (capability / "prompts").mkdir(parents=True)
+    resource = capability / "prompts" / "a.md"
     resource.write_text("one", encoding="utf-8")
     import hashlib
 
@@ -142,10 +143,11 @@ apiVersion: dw-sdk/v1
 kind: Capability
 metadata: {{id: bad}}
 resources:
-  instruction:
-    path: instructions/a.md
-    sha256: {digest}
-    version: "1.0"
+  prompts:
+    system:
+      path: prompts/a.md
+      sha256: {digest}
+      version: "1.0"
 """,
         encoding="utf-8",
     )
@@ -161,3 +163,23 @@ def test_package_validates_pinned_schema_resource(sample_package):
     )
     with pytest.raises(TechnicalError):
         sample_package.validate()
+
+
+def test_instruction_is_not_a_separate_resource_kind(tmp_path):
+    with pytest.raises(ValueError, match="prompts, templates, schemas, samples, skills"):
+        ResourceKind.from_resource_id("instruction")
+    capability = tmp_path / "resources" / "bad"
+    capability.mkdir(parents=True)
+    (capability / "manifest.yaml").write_text(
+        """
+apiVersion: dw-sdk/v1
+kind: Capability
+metadata: {id: bad}
+resources:
+  instruction:
+    path: prompts/a.md
+""",
+        encoding="utf-8",
+    )
+    with pytest.raises(TechnicalError):
+        PackageResourceResolver(tmp_path / "resources").load_all()

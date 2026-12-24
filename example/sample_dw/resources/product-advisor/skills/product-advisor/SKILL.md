@@ -16,5 +16,5 @@ When a customer asks for product advice:
 5. Use the judge rubric to check the recommendation before sending it.
 6. Never invent product features, prices or availability.
 
-Use `resources/product-advisor/` prompts, instructions and templates for the
-exact response format.
+Use `resources/product-advisor/` prompts, templates and skills for the exact
+response format.

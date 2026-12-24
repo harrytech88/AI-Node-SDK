@@ -4,17 +4,18 @@ metadata:
   id: employee-followup
   description: Send an employee message and wait for a correlated reply.
 resources:
-  instruction:
-    path: instructions/followup.md
-    sha256: 2ea1f497fb024d2adb565ba398fd1341bdf8e88e44e083ef69bba28f576ccdd6
-    version: "1.0"
-    media_type: text/markdown
   prompts:
     system:
       path: prompts/system.md
       sha256: 30d9561d4cec3d290870975c64523569964c9df9399e3171a8933e80b46498de
       version: "1.0"
       media_type: text/markdown
+    instructions:
+      followup:
+        path: prompts/instructions/followup.md
+        sha256: 2ea1f497fb024d2adb565ba398fd1341bdf8e88e44e083ef69bba28f576ccdd6
+        version: "1.0"
+        media_type: text/markdown
   templates:
     message:
       path: templates/message.md

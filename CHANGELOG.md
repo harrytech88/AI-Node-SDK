@@ -42,6 +42,9 @@ All notable changes to this repository are documented here.
 
 ### Changed
 
+- Merged Instruction into Prompt as one resource kind; prompt/instruction content
+  now lives under `prompts/` (for example `prompts/instructions/<name>`), and
+  `ResourceKind.INSTRUCTION`/`instruction` resource ids were removed.
 - Safer defaults: `llm.enabled` and `mcp.enabled` now default to `false` with
   empty endpoint/model values; enabling them requires explicit configuration.
 - `create-dw` generated configs keep LLM/MCP disabled by default and no longer

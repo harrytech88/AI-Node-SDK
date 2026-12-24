@@ -1,6 +1,6 @@
 # Sample DW Agent Instructions
 
-- Use versioned package resources for prompts, instructions, templates and schemas.
+- Use versioned package resources for prompts, templates, schemas and skills.
 - Call side-effecting tools through `NodeContext.call_tool()` so cancellation fencing
   and idempotency keys are applied.
 - Keep business facts grounded in tool results or supplied artifacts.

@@ -67,7 +67,7 @@ flowchart LR
 - **Knowledge is layered.** Platform services provide LLM, MCP, event ingress and
   artifacts; the DW package owns business prompts, resources, skills, `AGENTS.md`
   and Graph logic.
-- **Skills/instructions are package-local.** `SKILL.md` files and hierarchical
+- **Skills are package-local.** `SKILL.md` files and hierarchical
   `AGENTS.md` feed `NodeContext`; they do not grant tool permissions.
 - **Process memory is curated context, not Graph state.** `NodeContext.memory` is
   scoped by package and Flowable process/execution, stored separately from

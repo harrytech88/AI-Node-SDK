@@ -55,7 +55,9 @@ class AnalyzeDocumentNode(BaseNode[AnalyzeDocumentInput, dict]):
 
     async def execute(self, input: AnalyzeDocumentInput, context: NodeContext) -> dict:
         system_prompt = context.resources.get_text("document-review", "prompts/system", "2.0")
-        instruction = context.resources.get_text("document-review", "instruction", "1.2")
+        instruction = context.resources.get_text(
+            "document-review", "prompts/instructions/review", "1.2"
+        )
         context_block = (
             ContextBuilder(max_chars=20_000)
             .add("Instruction", instruction)
