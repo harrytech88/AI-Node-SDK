@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -65,6 +66,31 @@ def test_generated_config_disables_optional_integrations(tmp_path: Path) -> None
     assert parsed["mcp"]["enabled"] is False
     assert parsed["mcp"]["allowed_tools"] == []
     assert parsed["memory"]["enabled"] is False
+
+
+def test_generated_project_checks_resource_hashes_on_commit(tmp_path: Path) -> None:
+    target = tmp_path / "hook-dw"
+    components = frozenset({"tests", "lint", "precommit", "git"})
+    generator = ProjectGenerator(
+        options(target, components=components, git=True)
+    )
+    generator.write()
+    messages = generator.post_actions()
+
+    hook = target / "scripts" / "hooks" / "pre-commit"
+    assert hook.is_file()
+    assert hook.stat().st_mode & 0o111
+    hook_text = hook.read_text()
+    assert 'resources check --path "hook_dw/resources"' in hook_text
+    assert "resources sync --path hook_dw/resources" in hook_text
+    install = target / "scripts" / "install-git-hooks.sh"
+    assert install.is_file()
+    assert install.stat().st_mode & 0o111
+    precommit = (target / ".pre-commit-config.yaml").read_text()
+    assert "id: resource-hashes" in precommit
+    if shutil.which("git"):
+        assert "installed resource checksum pre-commit hook" in messages
+        assert (target / ".git" / "hooks" / "pre-commit").is_file()
 
 
 def test_minimal_generation_validates_and_tests(tmp_path: Path) -> None:

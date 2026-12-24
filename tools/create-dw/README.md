@@ -87,11 +87,28 @@ endpoint is configured by default.
 | `ci` | GitHub Actions workflow |
 | `tests` | pytest unit tests |
 | `lint` | Ruff + mypy config in `pyproject.toml` |
-| `precommit` | `.pre-commit-config.yaml` |
+| `precommit` | `.pre-commit-config.yaml` including resource-hash check |
 | `vscode` | `.vscode/settings.json`, `extensions.json` |
 | `devcontainer` | `.devcontainer/devcontainer.json` |
-| `git` | `git init` |
+| `git` | `git init` + install pre-commit checksum hook |
 | `install` | `uv lock` / `uv sync` |
+
+All generated projects include `scripts/hooks/pre-commit` and
+`scripts/install-git-hooks.sh`. The hook runs
+`uv run ai-node-service resources check --path <package>/resources`; if a prompt,
+instruction, template, schema, sample or resource skill changed without syncing
+the manifest, it prints a warning and blocks the commit until you run:
+
+```bash
+uv run ai-node-service resources sync --path <package>/resources
+```
+
+The hook is installed automatically when the `git` component runs. If you
+create a project with `--no-git` and initialize git later, run:
+
+```bash
+bash scripts/install-git-hooks.sh
+```
 
 ## SDK modes
 

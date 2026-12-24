@@ -24,9 +24,82 @@ from dw_sdk.observability.telemetry import Telemetry, configure_logging
 
 from ai_node_service.app import create_app
 from ai_node_service.package import load_package
+from ai_node_service.resources import check_resource_manifests
 from ai_node_service.settings import AppSettings, load_app_settings
 
 app = typer.Typer(help="Digital Worker AI Node Service", no_args_is_help=True)
+resources_app = typer.Typer(
+    help="Resource manifest checksum tools.",
+    no_args_is_help=True,
+)
+app.add_typer(resources_app, name="resources")
+
+
+@resources_app.command("check")
+def resources_check(
+    paths: list[Path] = typer.Option(
+        [],
+        "--path",
+        "-p",
+        help="Manifest file or directory; defaults to current directory",
+    ),
+) -> None:
+    """Check resource manifest sha256 values without modifying files."""
+
+    try:
+        changes, manifests = check_resource_manifests(paths)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    if not manifests:
+        typer.echo("No capability manifest.yaml files found.", err=True)
+        raise typer.Exit(code=1)
+    if changes:
+        for change in changes:
+            typer.echo(
+                f"MISMATCH {change.manifest}: {change.resource_id} "
+                f"({change.path}) expected={change.new_sha256}"
+            )
+        typer.echo(
+            "WARNING: resource manifest checksum is stale. "
+            "Run: ai-node-service resources sync --path <resources-dir>",
+            err=True,
+        )
+        raise typer.Exit(code=1)
+    typer.echo(f"Resource manifests up to date ({len(manifests)} checked).")
+
+
+@resources_app.command("sync")
+def resources_sync(
+    paths: list[Path] = typer.Option(
+        [],
+        "--path",
+        "-p",
+        help="Manifest file or directory; defaults to current directory",
+    ),
+) -> None:
+    """Rewrite stale resource manifest sha256 values in place."""
+
+    try:
+        changes, manifests = check_resource_manifests(paths, write=True)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    if not manifests:
+        typer.echo("No capability manifest.yaml files found.", err=True)
+        raise typer.Exit(code=1)
+    for change in changes:
+        typer.echo(
+            f"Updated {change.manifest}: {change.resource_id} "
+            f"({change.path}) -> {change.new_sha256}"
+        )
+    if changes:
+        typer.echo(
+            f"Synced {len(changes)} resource hash(es). "
+            "Remember to bump resource version when content changes."
+        )
+    else:
+        typer.echo(f"Resource manifests already up to date ({len(manifests)} checked).")
 
 
 def _settings(config: list[str], overrides: dict | None = None) -> AppSettings:

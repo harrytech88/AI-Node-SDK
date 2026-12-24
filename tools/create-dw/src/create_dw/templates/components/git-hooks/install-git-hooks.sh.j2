@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+{# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau) #}
+{# SPDX-License-Identifier: MIT #}
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [[ ! -d "$ROOT/.git" ]]; then
+  echo "Not a git repository: $ROOT" >&2
+  exit 1
+fi
+
+mkdir -p "$ROOT/.git/hooks"
+cp "$ROOT/scripts/hooks/pre-commit" "$ROOT/.git/hooks/pre-commit"
+chmod +x "$ROOT/.git/hooks/pre-commit"
+echo "Installed resource checksum pre-commit hook."

@@ -35,6 +35,10 @@ All notable changes to this repository are documented here.
   pruning in the recovery worker, and `memory.*` settings (disabled by default).
 - `process-memory` sample Graph, memory guide at
   `docs/guides/process-memory.md`, unit/Postgres conformance tests.
+- `ai-node-service resources check|sync` commands to validate or rewrite stale
+  resource manifest checksums while preserving manifest formatting.
+- `create-dw` generated resource-checksum pre-commit hook and installer script;
+  the `precommit` component also runs the resource-hash check.
 
 ### Changed
 

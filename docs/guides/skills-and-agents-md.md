@@ -40,6 +40,18 @@ resources:
 and `list_skills()` load these as `SkillSpec`; the whole skill directory is
 included in `files`/checksum.
 
+After editing a manifest-declared skill, update the `SKILL.md` checksum in the
+manifest:
+
+```bash
+uv run ai-node-service resources check --path path/to/resources
+uv run ai-node-service resources sync --path path/to/resources
+```
+
+Bump the resource `version` when skill content changes. `check` fails on
+mismatch; `sync` rewrites only stale `sha256` values. `AGENTS.md` and legacy
+filesystem skills are not in `manifest.yaml`, so they need no manifest update.
+
 Legacy filesystem locations remain supported as fallback:
 
 ```text

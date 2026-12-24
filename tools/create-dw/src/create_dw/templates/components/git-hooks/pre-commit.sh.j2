@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+{# Copyright (c) 2026 Dau Ngoc Hoang (Harry Dau) #}
+{# SPDX-License-Identifier: MIT #}
+
+set -euo pipefail
+
+if ! command -v uv >/dev/null 2>&1; then
+  echo "WARNING: uv is not installed; skipping resource checksum check." >&2
+  exit 0
+fi
+
+if ! uv run ai-node-service resources check --path "{{ package_name }}/resources"; then
+  echo "WARNING: Resource manifest checksum mismatch." >&2
+  echo "Run: uv run ai-node-service resources sync --path {{ package_name }}/resources" >&2
+  exit 1
+fi

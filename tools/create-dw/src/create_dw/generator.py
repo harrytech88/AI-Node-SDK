@@ -200,6 +200,11 @@ class ProjectGenerator:
         add("base/package/main.py.j2", f"{package}/main.py")
         add("base/package/nodes/hello.py.j2", f"{package}/nodes/hello.py")
         add("base/package/graphs/hello.py.j2", f"{package}/graphs/hello.py")
+        add("components/git-hooks/pre-commit.sh.j2", "scripts/hooks/pre-commit")
+        add(
+            "components/git-hooks/install-git-hooks.sh.j2",
+            "scripts/install-git-hooks.sh",
+        )
 
         resources = [
             {
@@ -322,7 +327,7 @@ class ProjectGenerator:
                 destination = temporary / relative
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 destination.write_text(content, encoding="utf-8")
-                if destination.suffix == ".sh":
+                if destination.suffix == ".sh" or relative == "scripts/hooks/pre-commit":
                     destination.chmod(0o755)
             if self.vendor is not None:
                 ignore = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo")
@@ -363,6 +368,18 @@ class ProjectGenerator:
         if "git" in opt.components and opt.git and shutil.which("git"):
             subprocess.run(["git", "init"], cwd=opt.target, check=False, capture_output=True)
             messages.append("initialized git repository")
+            hook_result = subprocess.run(
+                ["bash", "scripts/install-git-hooks.sh"],
+                cwd=opt.target,
+                capture_output=True,
+                text=True,
+            )
+            if hook_result.returncode != 0:
+                raise RuntimeError(
+                    "git hook installation failed: "
+                    f"{hook_result.stderr.strip() or hook_result.stdout.strip()}"
+                )
+            messages.append("installed resource checksum pre-commit hook")
         if "install" in opt.components and opt.install and shutil.which("uv"):
             if opt.sdk_mode == "local":
                 result = subprocess.run(

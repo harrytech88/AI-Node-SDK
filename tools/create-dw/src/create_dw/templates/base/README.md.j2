@@ -27,6 +27,23 @@ configure their endpoints/credentials before using Graphs that need them.
 ```bash
 uv run pytest
 ```
+
+## Resource checksums
+
+After changing a prompt, instruction, template, schema, sample or skill:
+
+```bash
+uv run ai-node-service resources check --path {{ package_name }}/resources
+uv run ai-node-service resources sync --path {{ package_name }}/resources
+```
+
+`sync` rewrites stale `sha256` values in `manifest.yaml`; bump the resource
+`version` yourself when content changes. A pre-commit hook is installed when git
+is available; if you initialize git later:
+
+```bash
+bash scripts/install-git-hooks.sh
+```
 {% if sdk_mode == 'vendored' %}
 ## Vendored SDK
 
@@ -99,6 +116,23 @@ endpoint/credential trước khi dùng các Graph cần chúng.
 
 ```bash
 uv run pytest
+```
+
+## Kiểm tra checksum tài nguyên
+
+Sau khi sửa prompt, instruction, template, schema, sample hoặc skill:
+
+```bash
+uv run ai-node-service resources check --path {{ package_name }}/resources
+uv run ai-node-service resources sync --path {{ package_name }}/resources
+```
+
+`sync` ghi lại `sha256` mới trong `manifest.yaml`; hãy tự bump `version` của
+resource khi nội dung thay đổi. Pre-commit hook được cài khi có git; nếu sau này
+mới `git init`:
+
+```bash
+bash scripts/install-git-hooks.sh
 ```
 {% if sdk_mode == 'vendored' %}
 ## SDK nhúng trong project

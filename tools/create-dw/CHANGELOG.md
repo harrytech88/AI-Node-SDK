@@ -8,6 +8,9 @@
 - Vendored SDK mode copies `dw_sdk` and `ai_node_service`, removes the `dw-sdk`
   dependency, and generates provenance, an update script and a local-import test.
 - Warning and interactive confirmation when vendored mode is selected.
+- Generated resource-checksum pre-commit hook plus
+  `scripts/install-git-hooks.sh`; pre-commit framework config includes the
+  resource-hash local hook.
 
 ### Changed
 

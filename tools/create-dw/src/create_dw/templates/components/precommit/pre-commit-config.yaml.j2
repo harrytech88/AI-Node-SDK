@@ -16,3 +16,8 @@ repos:
         language: system
         pass_filenames: false
         types: [python]
+      - id: resource-hashes
+        name: resource manifest hashes
+        entry: uv run ai-node-service resources check --path {{ package_name }}/resources
+        language: system
+        pass_filenames: false
