@@ -124,7 +124,7 @@ Kỳ vọng:
 curl -s http://localhost:8000/v1/package | python3 -m json.tool
 ```
 
-Kỳ vọng có 6 Graph:
+Kỳ vọng có 7 Graph:
 
 ```text
 document-review
@@ -132,6 +132,7 @@ employee-followup
 email-followup
 product-advisor
 order-support
+process-memory
 failure-demo
 ```
 
@@ -810,7 +811,7 @@ docker compose -f docker-compose.all.yml down -v
 Một build được coi là pass all-in-one khi:
 
 - 10 service healthy/up.
-- 6 Graph invoke được.
+- 7 Graph invoke được.
 - HITL suspend/resume thành công.
 - Chat và email resume thành công.
 - Product advisor có AI judge + reason analysis.

@@ -3,7 +3,7 @@
 **Document ID:** DW-SDK-SRS  
 **Version:** 1.0  
 **Status:** 1.0 baseline (MVP scope)<br>
-**Date:** 2026-12-04
+**Date:** 2026-12-24
 **Related document:** `TECHNICAL_ARCHITECTURE.md`
 
 ## 1. Introduction
@@ -18,7 +18,7 @@ The product enables developers to build and operate AI capabilities inside isola
 
 ### 1.3 Out of scope
 
-The MVP does not implement a BPMN engine, Graph engine, SDK Graph Registry, Component Registry, MCP server or permission system, LLM billing/router gateway, custom memory/checkpoint engine, multi-tenant DW runtime, cross-DW communication, visual Graph editor, remote resource marketplace, or production evaluation dashboard.
+The MVP does not implement a BPMN engine, Graph engine, SDK Graph Registry, Component Registry, MCP server or permission system, LLM billing/router gateway, custom Graph-state/checkpoint engine, multi-tenant DW runtime, cross-DW communication, visual Graph editor, remote resource marketplace, or production evaluation dashboard. Process-scoped application memory for AI context is defined separately and does not replace Flowable process state or LangGraph checkpoints.
 
 ### 1.4 Normative terminology
 
@@ -30,6 +30,9 @@ The MVP does not implement a BPMN engine, Graph engine, SDK Graph Registry, Comp
 - **Execution:** one logical Graph run, potentially spanning multiple attempts and suspension/resume cycles.
 - **Attempt:** one concrete start or resume invocation of a Graph.
 - **Suspension:** durable pause after a LangGraph checkpoint, releasing the current worker resources.
+- **Skill:** package-local `SKILL.md` instruction bundle with optional references/scripts and tool metadata.
+- **AGENTS.md:** package/repository-level instructions loaded hierarchically from root to a target directory.
+- **Process memory:** curated, durable AI context shared by executions in a process/execution `MemoryScope`; not Graph state or BPMN process variables.
 
 ## 2. Overall description
 
@@ -272,6 +275,28 @@ Priority notation: **MUST** = required for MVP; **SHOULD** = expected unless a d
 | FR-EVQ-005 | Production evaluation events MUST use durable transport or outbox integration. | MUST | Restart test proves acknowledged events are not silently lost. |
 | FR-EVQ-006 | Production evaluation MUST support sampling and privacy controls. | MUST | Sampling and payload masking are configurable. |
 
+### 4.14 Skills and AGENTS.md
+
+| ID | Requirement | Priority | Acceptance criteria |
+|---|---|---|---|
+| FR-SK-001 | SDK MUST load package-local skills from `SKILL.md` files with optional YAML frontmatter. | MUST | SkillSpec/SkillCatalog load name, description, instructions, files, checksum and allowed-tools metadata. |
+| FR-SK-002 | SDK MUST load `AGENTS.md` hierarchically from root to a target directory. | MUST | Root and nested AGENTS.md load in broad-to-specific order with scope. |
+| FR-SK-003 | `DWPackage` MUST expose loaded skills and AGENTS.md through `NodeContext`. | MUST | `context.skills`, `context.agents_md` and `context.agent_instructions()` are available to Nodes. |
+| FR-SK-004 | Skill and AGENTS.md content MUST be included in package compatibility fingerprints. | MUST | Changing skill/AGENTS.md content changes `compute_compatibility_id()`. |
+| FR-SK-005 | Skill frontmatter `allowed-tools` MUST NOT grant tool execution permission by itself. | MUST | Tool calls still enforce ToolCatalog/MCP allowlist policy. |
+
+### 4.15 Process-scoped memory
+
+| ID | Requirement | Priority | Acceptance criteria |
+|---|---|---|
+| FR-MEM-001 | SDK MUST provide explicit memory entry/context APIs scoped by package and process/execution. | MUST | `NodeContext.memory.load()` and `remember()` work with `MemoryScope`. |
+| FR-MEM-002 | Memory scope MUST resolve `memory_scope` → `flowable_process_instance_id` → `execution_id`. | MUST | Multiple executions in one Flowable process share memory; other processes are isolated. |
+| FR-MEM-003 | Memory writes MUST support idempotent dedupe keys and source provenance. | MUST | Repeated writes with the same key upsert one entry. |
+| FR-MEM-004 | Memory MUST support Postgres persistence and a local/test in-memory store. | MUST | Postgres conformance tests cover dedupe, scope isolation, filtering and retention. |
+| FR-MEM-005 | Memory MUST be disabled by default and production must reject the in-memory backend. | MUST | `memory.enabled` defaults false; production startup fails for non-durable backend. |
+| FR-MEM-006 | Memory context MUST be bounded by entry/character budgets and support expiry/retention cleanup. | MUST | Oversized writes are rejected; `MemoryContext.truncated` reflects budget cuts; recovery prunes retention. |
+| FR-MEM-007 | Memory content MUST NOT be logged or traced by default. | MUST | Logs/traces contain metadata only. |
+
 ## 5. External interfaces
 
 ### 5.1 Flowable invocation envelope
@@ -389,6 +414,7 @@ No fixed throughput or latency SLA is specified in this SRS because deployment c
 | Artifacts | Platform object storage | External reference, access-controlled |
 | Logs/traces/metrics | OpenTelemetry backend | Configured retention; content minimized |
 | Evaluation events/results | Evaluation transport/worker | Durable asynchronous processing |
+| Process memory entries | AI Node Service memory store | Scoped by package/process/execution; dedupe, expiry, retention; disabled by default |
 
 ### 7.2 Required execution metadata
 

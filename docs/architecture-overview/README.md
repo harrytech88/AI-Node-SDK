@@ -31,6 +31,7 @@ flowchart LR
     subgraph Data["Durable state"]
         Ledger[("dw_* ledger\nPostgres")]
         Checkpoints[("LangGraph\ncheckpoints")]
+        Memory[("Process memory\ndw_memory_entries")]
         Artifacts[("Artifact storage")]
     end
 
@@ -44,6 +45,7 @@ flowchart LR
     API --> Engine
     Engine --> Ledger
     Engine --> Checkpoints
+    Engine --> Memory
     Engine --> LLM
     Engine --> MCP
     Engine --> Artifacts
@@ -63,7 +65,13 @@ flowchart LR
 - **Delivery is at-least-once, never exactly-once.** Every side effect needs a
   stable idempotency key; the ledger plus reconciliation closes the gap.
 - **Knowledge is layered.** Platform services provide LLM, MCP, event ingress and
-  artifacts; the DW package owns business prompts, resources and Graph logic.
+  artifacts; the DW package owns business prompts, resources, skills, `AGENTS.md`
+  and Graph logic.
+- **Skills/instructions are package-local.** `SKILL.md` files and hierarchical
+  `AGENTS.md` feed `NodeContext`; they do not grant tool permissions.
+- **Process memory is curated context, not Graph state.** `NodeContext.memory` is
+  scoped by package and Flowable process/execution, stored separately from
+  LangGraph checkpoints and the execution ledger.
 
 ## Maintaining this view
 

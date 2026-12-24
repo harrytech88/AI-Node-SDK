@@ -3,7 +3,7 @@
 **Document ID:** DW-SDK-ARCH  
 **Version:** 1.0  
 **Status:** 1.0 architecture baseline<br>
-**Date:** 2026-12-04
+**Date:** 2026-12-24
 **Language:** English (technical reference)
 
 ## 1. Purpose and scope
@@ -59,9 +59,10 @@ Digital Worker Platform
 │   └── secrets and configuration
 └── Kubernetes
     └── AI Node Service (one DW package per deployment)
-        ├── DW package: Nodes, Python Graph definitions, resources
+        ├── DW package: Nodes, Python Graph definitions, resources, skills, AGENTS.md
         ├── DW SDK
         ├── LangGraph
+        ├── process-scoped memory store (optional)
         └── persistent state / event-correlation integrations
 ```
 
@@ -69,9 +70,9 @@ Digital Worker Platform
 |---|---|
 | Flowable | Business workflow, routing, timers, escalation, BPMN human tasks, process variables and business-level retry |
 | LangGraph | Graph topology and execution, Graph state, interrupt/resume semantics and checkpoint integration |
-| DW SDK | Node contract/lifecycle, NodeContext, resource resolution, LLM application API, shared components, error normalization and technical instrumentation |
-| DW package | Business-specific Nodes, Python Graph definitions, capability manifests/resources and package configuration |
-| AI Node Service | Service lifecycle, Graph dispatch, execution identity/ledger integration, suspended-execution coordination, event correlation and resume dispatch |
+| DW SDK | Node contract/lifecycle, NodeContext, resource/skill/AGENTS.md loading, process-memory API/context rendering, LLM application API, shared components, error normalization and technical instrumentation |
+| DW package | Business-specific Nodes, Python Graph definitions, capability manifests/resources, skills, AGENTS.md and package configuration |
+| AI Node Service | Service lifecycle, Graph dispatch, execution identity/ledger integration, suspended-execution coordination, event correlation/resume dispatch and optional durable process-memory store |
 | Platform | LLM Gateway, MCP servers and permissions, credentials, event ingress, artifact storage and deployment governance |
 | OpenTelemetry ecosystem | Trace/metric/log transport and storage |
 | Evaluation worker/service | Asynchronous production evaluation processing |
@@ -93,12 +94,16 @@ Suggested package layout:
 ```text
 dw-package/
 ├── dw.yaml
+├── AGENTS.md
 ├── config/
 │   └── runtime.yaml
 ├── nodes/
 ├── graphs/
 │   ├── document_review.py
 │   └── employee_followup.py
+├── skills/
+│   └── product-advisor/
+│       └── SKILL.md
 ├── resources/
 │   └── document-review/
 │       ├── manifest.yaml
@@ -488,7 +493,25 @@ Avoid retry amplification. Errors carry retryability metadata only when it can b
 
 ## 13. Context, memory, and retrieval
 
-LangGraph owns Graph state, checkpointing, and interrupt/resume. The SDK does not build a separate Memory Manager, Checkpoint Manager, or Graph State Manager. SDK Context Builder utilities may assemble prompts/context within a Node. Knowledge retrieval/vector storage and RAG orchestration use Platform services and existing LangChain/LangGraph capabilities where appropriate. A generic Retriever abstraction is not required for MVP.
+LangGraph owns Graph state, checkpointing, and interrupt/resume. The SDK does not build a separate Graph State Manager or checkpoint engine. SDK Context Builder utilities may assemble prompts/context within a Node. Knowledge retrieval/vector storage and RAG orchestration use Platform services and existing LangChain/LangGraph capabilities where appropriate. A generic Retriever abstraction is not required for MVP.
+
+### 13.1 Skills and AGENTS.md
+
+- `skills/<name>/SKILL.md` (or `.agents/skills/...`) defines package-local agent skills with optional YAML frontmatter (`name`, `description`, `allowed-tools`, metadata), Markdown instructions, references/scripts and a content checksum.
+- `AGENTS.md` files are loaded hierarchically from package root to a target directory and rendered in broad-to-specific order.
+- `DWPackage` records loaded `SkillCatalog` and `AgentsInstructions` and exposes them through `NodeContext.skills`, `NodeContext.agents_md` and `NodeContext.agent_instructions()`.
+- Skill/AGENTS files are package-local and filesystem-only. `allowed-tools` frontmatter is descriptive; actual tool execution still requires ToolCatalog/MCP allowlists.
+- Skill and AGENTS.md fingerprints are included in `DWPackage.compute_compatibility_id()`.
+
+### 13.2 Process-scoped AI memory
+
+- Process memory is curated, durable AI context shared by multiple AI Nodes/Graph executions. It is separate from Flowable process variables, LangGraph Graph state/checkpoints and the execution ledger.
+- `MemoryScope` is isolated by `package_id + scope_id`. Scope resolution order is explicit `memory_scope` → `flowable_process_instance_id` (prefixed `process:`) → `execution_id` (prefixed `execution:`).
+- `MemoryEntry` stores text content, namespace, kind, tags, metadata, importance, provenance, dedupe key, timestamps and optional expiry.
+- `MemoryService` (`NodeContext.memory`) provides scoped `load()`/`remember()`/`forget()`; context is filtered and bounded by `max_entries`/`max_context_chars` and reports truncation.
+- Writes are idempotent through `key`/`dedupe_key` (with a deterministic fallback from execution/node/content on retries).
+- Reference stores: in-memory for local/test; Postgres `dw_memory_entries` for shared durable execution. Memory is disabled by default; production rejects the in-memory backend. Retention pruning runs in the recovery worker.
+- Memory content is not logged or traced by default. Semantic/vector retrieval and automatic LLM summarization are future adapters behind `MemoryStore`.
 
 ## 14. Tool and MCP integration
 

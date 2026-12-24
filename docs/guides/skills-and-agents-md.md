@@ -268,6 +268,9 @@ result = await run_agent_loop(
 
 ## 7. Testing
 
+The sample DW includes `example/sample_dw/AGENTS.md` and
+`example/sample_dw/skills/product-advisor/SKILL.md` as a working reference.
+
 `NodeTestHarness` automatically exposes package skills and AGENTS.md:
 
 ```python

@@ -12,7 +12,8 @@ End-to-end implementation of the design in [`docs/`](docs/):
 - **`sample_dw`** — a runnable Digital Worker package with seven native LangGraph
   Graphs, Pydantic contracts, versioned resources, HITL, chat/email event resume,
   an agentic product advisor with AI-as-Judge, an external-DB + KB/RAG support
-  flow, process-scoped memory, Flowable resume and Business/Technical error demos.
+  flow, `AGENTS.md` + `skills/product-advisor/SKILL.md`, process-scoped memory,
+  Flowable resume and Business/Technical error demos.
 - **Mock platform services** — deterministic OpenAI-compatible LLM, an authorized
   MCP tool endpoint, a mock **chat web app + email inbox**, a mock **external
   business DB**, and a mock **knowledge base / RAG** service.
@@ -100,7 +101,7 @@ Tool registry**; `ToolCatalog` is a package-local helper for LLM tool calling.
 | Process memory | Flowable process-scoped `NodeContext.memory`, in-memory/Postgres stores, dedupe, retention, budgeted context |
 | Observability | OpenTelemetry traces/metrics, structured safe logs, evaluation outbox |
 | Evaluation | Offline runner, golden/error datasets, `AIJudge` structured scoring |
-| Sample | 6 native LangGraph Graphs, 5 capability resource bundles, chat/email/DB/KB scenarios |
+| Sample | 7 native LangGraph Graphs, 5 capability resource bundles, `AGENTS.md` + `product-advisor` skill, process-memory demo, chat/email/DB/KB scenarios |
 | Debugging | Standalone DW Debugger: AI Node/graph trace, Graph state, Flowable activities/variables |
 | Operations | Docker Compose, Kubernetes manifests, health/readiness, graceful shutdown, runbooks |
 

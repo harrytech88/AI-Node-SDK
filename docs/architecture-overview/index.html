@@ -475,7 +475,7 @@
       <span class="chip"><strong>Release</strong> 1.0.0</span>
       <span class="chip"><strong>Status</strong> Stable</span>
       <span class="chip"><strong>Scope</strong> SDK + runtime</span>
-      <span class="chip"><strong>Updated</strong> 2026-12-04</span>
+      <span class="chip"><strong>Updated</strong> 2026-12-24</span>
     </div>
   </header>
 
@@ -521,7 +521,7 @@
         </div>
         <div class="box amber">
           <h4>DW package</h4>
-          <p>Business Nodes, Python Graph definitions, resources, configuration and package metadata.</p>
+          <p>Business Nodes, Python Graph definitions, resources, skills, AGENTS.md, configuration and package metadata.</p>
           <span class="tag">Business logic lives here</span>
         </div>
       </div>
@@ -535,6 +535,10 @@
         <div class="box red">
           <h4>LangGraph checkpoints</h4>
           <p>Graph state, interrupts and resume. The SDK never replaces this store.</p>
+        </div>
+        <div class="box red">
+          <h4>Process memory</h4>
+          <p>Curated AI context shared by Flowable process tasks; separate from Graph state and BPMN variables.</p>
         </div>
         <div class="box">
           <h4>Artifact storage</h4>
@@ -608,6 +612,8 @@
         <span>DWPackage</span><span>GraphSpec</span><span>ResourceRef</span>
         <span>PromptBuilder</span><span>ContextBuilder</span><span>JSONParser</span>
         <span>LLMService</span><span>MCPToolClient</span><span>ArtifactStore</span>
+        <span>ToolSpec / ToolCatalog</span><span>run_agent_loop</span>
+        <span>SkillCatalog</span><span>MemoryService</span>
         <span>AIJudge</span><span>Telemetry</span>
       </div>
 
@@ -617,13 +623,14 @@
         <span>InboundEvent</span><span>ResumeRequest</span><span>SuspensionReceipt</span>
         <span>ErrorInfo</span><span>BusinessError</span><span>TechnicalError</span>
         <span>AttemptScope</span><span>GraphServices</span><span>ExecutionStore</span>
+        <span>MemoryScope</span><span>MemoryEntry</span><span>MemoryContext</span>
       </div>
 
       <div class="layer-name">Integrations</div>
       <div class="layer integrations">
         <span>integrations.langgraph</span><span>integrations.flowable</span>
         <span>OpenAIProvider</span><span>MCP Streamable HTTP</span>
-        <span>LocalArtifactStore</span><span>HttpArtifactStore</span>
+        <span>MCPToolRouter</span><span>LocalArtifactStore</span><span>HttpArtifactStore</span>
         <span>observability.telemetry</span><span>testing.fakes</span>
       </div>
 
@@ -691,6 +698,7 @@
       <div class="tree"><span class="c">my-dw/</span>
 ├── <span class="d">dw.yaml</span>              <span class="c"># package + runtime config</span>
 ├── <span class="d">pyproject.toml</span>        <span class="c"># requires dw-sdk</span>
+├── <span class="d">AGENTS.md</span>             <span class="c"># package-level agent instructions</span>
 ├── <span class="c">config/</span>
 │   └── runtime.yaml
 ├── <span class="c">nodes/</span>
@@ -699,6 +707,9 @@
 │   └── respond.py
 ├── <span class="c">graphs/</span>
 │   └── support.py           <span class="c"># LangGraph builders</span>
+├── <span class="c">skills/</span>
+│   └── support/
+│       └── SKILL.md         <span class="c"># task instructions + metadata</span>
 ├── <span class="c">resources/</span>
 │   └── support/
 │       ├── manifest.yaml    <span class="c"># apiVersion + sha256</span>
