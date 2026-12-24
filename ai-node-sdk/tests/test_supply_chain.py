@@ -51,14 +51,19 @@ def test_workspace_versions_are_release_aligned():
         root / "example/pyproject.toml",
         root / "mockup-services/pyproject.toml",
         root / "tools/dw-debugger/pyproject.toml",
+        root / "tools/create-dw/pyproject.toml",
     ]:
         match = re.search(r'^version = "([^"]+)"', path.read_text(encoding="utf-8"), re.M)
         assert match is not None
         package_versions.append(match.group(1))
     assert len(set(package_versions)) == 1
-    assert package_versions[0] == "1.0.0"
+    assert package_versions[0] == "2.0.0"
 
     version_file = (root / "ai-node-sdk/src/dw_sdk/__init__.py").read_text(encoding="utf-8")
-    assert '__version__ = "1.0.0"' in version_file
+    assert '__version__ = "2.0.0"' in version_file
     sample_version = (root / "example/sample_dw/version.py").read_text(encoding="utf-8")
-    assert 'PACKAGE_VERSION = "1.0.0"' in sample_version
+    assert 'PACKAGE_VERSION = "2.0.0"' in sample_version
+    create_dw_version = (
+        root / "tools/create-dw/src/create_dw/__init__.py"
+    ).read_text(encoding="utf-8")
+    assert '__version__ = "2.0.0"' in create_dw_version

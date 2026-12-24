@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [2.0.0] — 2026-12-24
 
 ### Added
 
@@ -14,6 +14,8 @@
 
 ### Changed
 
+- Default `--sdk-range` is now `>=2.0,<3.0`, matching `dw-sdk` 2.0.0.
+- Generated Docker/Compose image tags use `2.0.0`.
 - Generated `dw.yaml` leaves LLM/MCP/memory disabled and unconfigured by default;
   no unused LLM/MCP/Flowable environment references remain in minimal templates.
 
@@ -35,3 +37,4 @@ First release of the Digital Worker scaffolding tool.
 - Runtime image excludes the `create-dw` package and templates.
 
 [1.0.0]: https://github.com/harrytech88/AI-Node-SDK/releases/tag/create-dw-v1.0.0
+[2.0.0]: https://github.com/harrytech88/AI-Node-SDK/releases/tag/create-dw-v2.0.0

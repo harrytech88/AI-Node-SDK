@@ -30,9 +30,9 @@ def create_pilot_package() -> DWPackage:
     resolver.load_all()
     return DWPackage(
         package_id="pilot-dw",
-        version="1.0.0",
+        version="2.0.0",
         api_version="dw-sdk/v1",
-        requires_sdk=">=1.0,<2.0",
+        requires_sdk=">=2.0,<3.0",
         graphs={
             "pilot": GraphSpec(
                 graph_id="pilot",

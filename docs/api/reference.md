@@ -368,7 +368,7 @@ Package entry-point contracts owned by the DW package (not a registry).
 
 _class_
 
-DWPackage(package_id: 'str', version: 'str', graphs: 'dict[str, GraphSpec]', resources: 'PackageResourceResolver', api_version: 'str' = 'dw-sdk/v1', requires_sdk: 'str' = '>=1.0,<2.0', description: 'str | None' = None, compatibility_id: 'str | None' = None, config: 'Mapping[str, Any]' = <factory>, skills: 'SkillCatalog' = <factory>, agents_md: 'AgentsInstructions' = <factory>)
+DWPackage(package_id: 'str', version: 'str', graphs: 'dict[str, GraphSpec]', resources: 'PackageResourceResolver', api_version: 'str' = 'dw-sdk/v1', requires_sdk: 'str' = '>=2.0,<3.0', description: 'str | None' = None, compatibility_id: 'str | None' = None, config: 'Mapping[str, Any]' = <factory>, skills: 'SkillCatalog' = <factory>, agents_md: 'AgentsInstructions' = <factory>)
 
 Methods: `compute_compatibility_id(self) -> 'str'`, `validate(self) -> 'None'`, `validate_sdk(self, current_version: 'str') -> 'None'`
 

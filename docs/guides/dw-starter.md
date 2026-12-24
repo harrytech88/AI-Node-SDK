@@ -39,9 +39,9 @@ def create_package() -> DWPackage:
     resolver.load_all()
     return DWPackage(
         package_id="my-dw",
-        version="1.0.0",
+        version="2.0.0",
         api_version="dw-sdk/v1",
-        requires_sdk=">=1.0,<2.0",
+        requires_sdk=">=2.0,<3.0",
         graphs={
             "hello": GraphSpec(
                 graph_id="hello",
@@ -58,7 +58,7 @@ def create_package() -> DWPackage:
     )
 ```
 
-`requires_sdk` is checked at load time. A DW built for `1.x` will fail fast on an
+`requires_sdk` is checked at load time. A DW built for `2.x` will fail fast on an
 incompatible SDK instead of running with undefined behaviour.
 
 ## 2. Node

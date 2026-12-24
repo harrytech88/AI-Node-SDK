@@ -564,7 +564,7 @@ outbox with timeout and bounded retries. Delivery is at-least-once; use
   `NodeHooks` (before/after/error) through `GraphServices.node_hooks`.
 - The mock knowledge base uses deterministic hash-vector + lexical hybrid
   retrieval; it is still a demo, not a production embedding database.
-- Current release: `1.0.0`. SBOM and Trivy SARIF scans run in the supply-chain
+- Current release: `2.0.0`. SBOM and Trivy SARIF scans run in the supply-chain
   workflow; see `docs/RELEASE.md` for the release checklist.
 - Standalone tools support optional tokens: `DEBUGGER_API_TOKEN` for the debugger
   and `WORKSPACE_API_TOKEN` for the mock workspace UI/API.
@@ -651,8 +651,8 @@ For a new DW:
 uvx create-dw my-dw
 ```
 
-The scaffold lives in `tools/create-dw`, currently released as `1.0.0`
-(`create-dw-v1.0.0`). It creates an independent project that depends on published
+The scaffold lives in `tools/create-dw`, currently released as `2.0.0`
+(`create-dw-v2.0.0`). It creates an independent project that depends on published
 `dw-sdk`, with optional Docker, CI, tests, lint, pre-commit, VS Code, devcontainer
 and local SDK support. See `tools/create-dw/README.md`.
 
@@ -676,9 +676,9 @@ A DW declares its SDK compatibility:
 ```python
 DWPackage(
     package_id="my-dw",
-    version="1.0.0",
+    version="2.0.0",
     api_version="dw-sdk/v1",
-    requires_sdk=">=1.0,<2.0",
+    requires_sdk=">=2.0,<3.0",
     ...
 )
 ```
@@ -699,9 +699,9 @@ def create_package() -> DWPackage:
     resolver.load_all()
     return DWPackage(
         package_id="my-dw",
-        version="1.0.0",
+        version="2.0.0",
         api_version="dw-sdk/v1",
-        requires_sdk=">=1.0,<2.0",
+        requires_sdk=">=2.0,<3.0",
         graphs={
             "my-graph": GraphSpec(
                 graph_id="my-graph",

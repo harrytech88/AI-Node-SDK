@@ -2,7 +2,7 @@
 
 Scaffold an independent Digital Worker project for `dw-sdk`.
 
-Latest release tag: `create-dw-v1.0.0`. Unreleased changes are listed in
+Latest release tag: `create-dw-v2.0.0`. Changes are listed in
 [`CHANGELOG.md`](CHANGELOG.md).
 
 ```bash
@@ -42,7 +42,7 @@ Flags:
 --components docker,compose,ci,tests,lint,precommit,vscode,devcontainer,git,install
 --package-name <python-package>
 --dw-id <package-id>
---sdk-range ">=1.0,<2.0"
+--sdk-range ">=2.0,<3.0"
 --sdk-mode package|local|vendored
 --sdk-path <path-to-ai-node-sdk>
 --readme-language en|vi|bilingual

@@ -2,7 +2,7 @@
 
 **Updated:** 2026-12-24<br>
 **Scope:** `ai-node-sdk`, `example/sample_dw`, `mockup-services`, `deploy/`, `tools/`
-**Release baseline:** `1.0.0` (`v1.0.0`)
+**Release baseline:** `2.0.0` (`v2.0.0`)
 
 This is the current, actionable register. Historical phase notes are intentionally
 compressed into the summary at the end; the source of truth for current state is

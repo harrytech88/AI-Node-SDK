@@ -2,7 +2,7 @@
 
 All notable changes to this repository are documented here.
 
-## [Unreleased]
+## [2.0.0] — 2026-12-24
 
 ### Added
 
@@ -42,6 +42,8 @@ All notable changes to this repository are documented here.
 
 ### Changed
 
+- Released the SDK, sample, mock services, debugger and `create-dw` at `2.0.0`;
+  default `requires_sdk` / create-dw `--sdk-range` is now `>=2.0,<3.0`.
 - Merged Instruction into Prompt as one resource kind; prompt/instruction content
   now lives under `prompts/` (for example `prompts/instructions/<name>`), and
   `ResourceKind.INSTRUCTION`/`instruction` resource ids were removed.
@@ -66,7 +68,15 @@ All notable changes to this repository are documented here.
 
 ### Removed
 
+- `ResourceKind.INSTRUCTION` and the `instruction`/`instructions` resource id
+  prefixes; resource manifests using them must migrate to `prompts/instructions/<name>`.
 - Unused internal `dw_sdk.context` re-export module (not part of the stable API).
+
+### Upgrade notes
+
+- Update DW packages to `requires_sdk=">=2.0,<3.0"`.
+- Replace manifest `instruction` entries with `prompts/instructions/<name>` and
+  retarget `get_text()` calls to the new resource id.
 
 ## [1.0.0] — 2026-12-03
 
@@ -150,3 +160,4 @@ First stable developer release.
 - The debugger is read-only by default; Flowable write actions remain future work.
 
 [0.2.0]: https://github.com/harrytech88/AI-Node-SDK/releases/tag/v0.2.0
+[2.0.0]: https://github.com/harrytech88/AI-Node-SDK/releases/tag/v2.0.0

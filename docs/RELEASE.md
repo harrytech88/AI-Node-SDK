@@ -3,10 +3,14 @@
 See `docs/RELEASE_1.0_PLAN.md` for the developer-release scope and
 `docs/API_STABILITY.md` for the compatibility contract.
 
-## 0. 1.0.0 developer-release gate — passed 2026-12-03
+## 0. Release gates
 
-This is the reusable gate for future major/minor releases. The 1.0.0 run
-completed every item below.
+- `1.0.0` developer-release gate — passed 2026-12-03.
+- `2.0.0` major-release gate — passed 2026-12-24 (golden DW and pilot updated to
+  the `>=2.0,<3.0` compatibility range).
+
+This is the reusable gate for future major/minor releases. Both runs completed
+every item below.
 
 - [x] Public API frozen and documented.
 - [x] `api_version` / `requires_sdk` enforced at package load.
@@ -18,12 +22,13 @@ completed every item below.
 ## 1. Version
 
 - [ ] Update `ai-node-sdk`, `example`, `mockup-services`, `tools/dw-debugger`
-      package versions.
+      and `tools/create-dw` package versions and `create-dw` latest-tag docs.
 - [ ] Update `sample_dw/version.py` and `example/dw.yaml`.
 - [ ] Update FastAPI/MCP client version strings and Kubernetes image tags.
 - [ ] Run `uv lock`.
 - [ ] Regenerate `docs/api/openapi.json` and `docs/api/reference.md`.
-- [ ] Add a `CHANGELOG.md` entry.
+- [ ] Update `requires_sdk` defaults/examples and create-dw `--sdk-range`.
+- [ ] Add a `CHANGELOG.md` entry (and `tools/create-dw/CHANGELOG.md` if released).
 
 ## 2. Quality gates
 
@@ -73,7 +78,7 @@ Verify:
 
 ## 5. Publish
 
-- [ ] Tag `vX.Y.Z`.
+- [ ] Tag `vX.Y.Z` (and `create-dw-vX.Y.Z` for the scaffolding tool).
 - [ ] Publish release notes from `CHANGELOG.md`.
 - [ ] Push tagged images to the deployment registry.
 - [ ] Update Kubernetes image tags.

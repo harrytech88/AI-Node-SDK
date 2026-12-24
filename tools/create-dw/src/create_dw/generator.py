@@ -38,7 +38,7 @@ class GenerateOptions:
     dw_id: str
     template: str = "minimal"
     components: frozenset[str] = DEFAULT_COMPONENTS
-    sdk_range: str = ">=1.0,<2.0"
+    sdk_range: str = ">=2.0,<3.0"
     sdk_mode: str = DEFAULT_SDK_MODE
     readme_language: str = "en"
     sdk_path: Path | None = None

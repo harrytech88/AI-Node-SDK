@@ -5,8 +5,9 @@ This document defines what DW authors may depend on, and what may change.
 ## Release train
 
 - `0.x`: internal preview; no compatibility guarantee.
-- `1.x`: developer release; stable APIs below are backward compatible.
-- `2.0`: only place for breaking changes to stable APIs.
+- `1.x`: previous developer release line.
+- `2.x`: current developer release; stable APIs below are backward compatible.
+- `3.0`: only place for breaking changes to stable APIs.
 
 ## Stable API
 
@@ -140,9 +141,9 @@ Every `DWPackage` declares:
 ```python
 DWPackage(
     package_id="my-dw",
-    version="1.0.0",
+    version="2.0.0",
     api_version="dw-sdk/v1",
-    requires_sdk=">=1.0,<2.0",
+    requires_sdk=">=2.0,<3.0",
     graphs={...},
     resources=resolver,
 )
@@ -153,7 +154,7 @@ The SDK validates both at load:
 - unsupported `api_version` → fail fast;
 - installed SDK outside `requires_sdk` → fail fast with an upgrade message.
 
-## Change rules for 1.x
+## Change rules for 2.x
 
 Allowed:
 
@@ -165,7 +166,7 @@ Allowed:
 - improving error messages and metrics;
 - adding new Node hooks/policies as opt-in.
 
-Not allowed in 1.x:
+Not allowed in 2.x:
 
 - renaming/removing stable classes, functions or parameters;
 - changing existing default semantics;
@@ -173,6 +174,14 @@ Not allowed in 1.x:
 - changing Flowable variable names/meaning;
 - tightening validation in a way that rejects previously valid data;
 - changing resource manifest `dw-sdk/v1` semantics.
+
+## Migrating from 1.x to 2.0
+
+- Update packages to `requires_sdk=">=2.0,<3.0"`.
+- Replace manifest `instruction` resources with `prompts/instructions/<name>`
+  and update `get_text()`/resource references.
+- Skills may be declared as `skills/...` resources under `resources/`; legacy
+  `skills/` and `.agents/skills/` directories remain supported as fallback.
 
 ## Deprecation
 
