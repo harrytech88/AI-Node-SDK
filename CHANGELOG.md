@@ -2,6 +2,13 @@
 
 All notable changes to this repository are documented here.
 
+## [Unreleased]
+
+### Added
+
+- GitHub Actions PyPI publishing workflow (`.github/workflows/publish-pypi.yml`)
+  using Trusted Publishing for `dw-sdk`.
+
 ## [2.0.0] — 2026-12-24
 
 ### Added
