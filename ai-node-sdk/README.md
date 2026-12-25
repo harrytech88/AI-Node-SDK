@@ -1,6 +1,8 @@
-# dw-sdk
+# ai-dw-sdk
 
-Python Digital Worker AI Node SDK and the reference **AI Node Service** runtime.
+Python Digital Worker AI Node SDK (`dw_sdk`) and the reference **AI Node Service** runtime.
+
+PyPI distribution: `ai-dw-sdk`.
 
 See the repository root `README.md` and `docs/` for the design baseline.
 

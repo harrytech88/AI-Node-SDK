@@ -240,7 +240,7 @@ def create_package() -> DWPackage:
     root = Path(__file__).parent
     return DWPackage(
         package_id="my-dw",
-        version="2.0.0",
+        version="2.0.1",
         graphs={...},
         resources=resolver,
         skills=load_skills(root),

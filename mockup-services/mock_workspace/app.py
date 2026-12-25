@@ -118,7 +118,7 @@ def create_app(
     app = FastAPI(
         title="DW Mock Workspace",
         description="Mock chat web app + email inbox that publishes signed events.",
-        version="2.0.0",
+        version="2.0.1",
         lifespan=lifespan,
     )
     app.state.store = store

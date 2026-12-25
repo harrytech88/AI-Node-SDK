@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.1] — 2026-12-25
+
+### Changed
+
+- Generated projects depend on the `ai-dw-sdk` distribution instead of the
+  unavailable `dw-sdk` name.
+- Vendored SDK license artifact renamed to `ai-dw-sdk-LICENSE`.
+
 ## [2.0.0] — 2026-12-24
 
 ### Added
@@ -38,3 +46,4 @@ First release of the Digital Worker scaffolding tool.
 
 [1.0.0]: https://github.com/harrytech88/AI-Node-SDK/releases/tag/create-dw-v1.0.0
 [2.0.0]: https://github.com/harrytech88/AI-Node-SDK/releases/tag/create-dw-v2.0.0
+[2.0.1]: https://github.com/harrytech88/AI-Node-SDK/releases/tag/create-dw-v2.0.1

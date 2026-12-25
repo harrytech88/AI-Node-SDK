@@ -8,8 +8,10 @@ See `docs/RELEASE_1.0_PLAN.md` for the developer-release scope and
 - `1.0.0` developer-release gate — passed 2026-12-03.
 - `2.0.0` major-release gate — passed 2026-12-24 (golden DW and pilot updated to
   the `>=2.0,<3.0` compatibility range).
+- `2.0.1` packaging fix — 2026-12-25 (`dw-sdk` distribution renamed to
+  `ai-dw-sdk`; `create-dw` regenerated with the new dependency).
 
-This is the reusable gate for future major/minor releases. Both runs completed
+This is the reusable gate for future major/minor releases. All runs completed
 every item below.
 
 - [x] Public API frozen and documented.
@@ -80,7 +82,7 @@ Verify:
 
 - [ ] Tag `vX.Y.Z` (and `create-dw-vX.Y.Z` for the scaffolding tool).
 - [ ] Publish release notes from `CHANGELOG.md` (GitHub Release on the tag).
-- [ ] Publish `dw-sdk` to PyPI through `.github/workflows/publish-pypi.yml`.
+- [ ] Publish `ai-dw-sdk` to PyPI through `.github/workflows/publish-pypi.yml`.
 - [ ] Publish `create-dw` to PyPI through
       `.github/workflows/publish-create-dw-pypi.yml`.
 - [ ] Push tagged images to the deployment registry.
@@ -93,7 +95,7 @@ GitHub:
 
 | PyPI package | Workflow | Release tag | Environment |
 |---|---|---|---|
-| `dw-sdk` | `.github/workflows/publish-pypi.yml` | `v<version>` | `pypi` |
+| `ai-dw-sdk` | `.github/workflows/publish-pypi.yml` | `v<version>` | `pypi` |
 | `create-dw` | `.github/workflows/publish-create-dw-pypi.yml` | `create-dw-v<version>` | `pypi` |
 
 Each workflow builds and tests its package on a published GitHub Release whose
@@ -107,7 +109,7 @@ first upload):
 - Owner: `harrytech88`
 - Repository: `AI-Node-SDK`
 - Workflow:
-  - `publish-pypi.yml` for `dw-sdk`
+  - `publish-pypi.yml` for `ai-dw-sdk` (`AI-DW-SDK` pending publisher)
   - `publish-create-dw-pypi.yml` for `create-dw`
 - Environment: `pypi`
 

@@ -47,7 +47,7 @@ def test_default_sdk_mode_is_package(tmp_path: Path) -> None:
     ProjectGenerator(options(target)).write()
     assert not (target / "dw_sdk").exists()
     assert not (target / "VENDORED_SDK.md").exists()
-    assert '"dw-sdk>=2.0,<3.0"' in (target / "pyproject.toml").read_text()
+    assert '"ai-dw-sdk>=2.0,<3.0"' in (target / "pyproject.toml").read_text()
 
 
 def test_generated_config_disables_optional_integrations(tmp_path: Path) -> None:
@@ -197,13 +197,13 @@ def make_fake_sdk(root: Path) -> Path:
     (packages / "dw_sdk").mkdir(parents=True)
     (packages / "ai_node_service").mkdir(parents=True)
     (packages / "dw_sdk" / "__init__.py").write_text(
-        '"""fake sdk"""\n\n__version__ = "2.0.0"\n'
+        '"""fake sdk"""\n\n__version__ = "2.0.1"\n'
     )
     (packages / "ai_node_service" / "__init__.py").write_text("")
     (ai_node_sdk / "pyproject.toml").write_text(
         "[project]\n"
-        'name = "dw-sdk"\n'
-        'version = "2.0.0"\n'
+        'name = "ai-dw-sdk"\n'
+        'version = "2.0.1"\n'
         'dependencies = ["pydantic>=2.9,<3", "httpx>=0.27,<1"]\n'
     )
     (root / "LICENSE").write_text("MIT License\n")
@@ -221,11 +221,11 @@ def test_vendored_sdk_generation(tmp_path: Path) -> None:
     assert (target / "ai_node_service" / "__init__.py").is_file()
     assert not (target / ".dw-local-sdk").exists()
     assert (target / "VENDORED_SDK.md").is_file()
-    assert (target / "THIRD_PARTY_LICENSES" / "dw-sdk-LICENSE").is_file()
+    assert (target / "THIRD_PARTY_LICENSES" / "ai-dw-sdk-LICENSE").is_file()
     assert (target / "tests" / "test_vendored_sdk.py").is_file()
 
     pyproject = (target / "pyproject.toml").read_text()
-    assert '"dw-sdk' not in pyproject
+    assert '"ai-dw-sdk' not in pyproject
     assert '"pydantic>=2.9,<3"' in pyproject
     assert '"dw_sdk", "ai_node_service"' in pyproject
     assert '"dw_sdk/**" = ["I001"]' in pyproject
@@ -236,7 +236,7 @@ def test_vendored_sdk_generation(tmp_path: Path) -> None:
     assert script.read_text().startswith("#!/usr/bin/env bash")
 
     provenance = (target / "VENDORED_SDK.md").read_text()
-    assert "2.0.0" in provenance
+    assert "2.0.1" in provenance
     assert "DW-AI-NODE-SDK" in provenance
 
 
@@ -248,7 +248,7 @@ def test_vendored_sdk_from_real_checkout_runs(tmp_path: Path) -> None:
     ).write()
 
     pyproject = (target / "pyproject.toml").read_text()
-    assert '"dw-sdk' not in pyproject
+    assert '"ai-dw-sdk' not in pyproject
     result = subprocess.run(
         [sys.executable, "-m", "pytest", "-q"],
         cwd=target,

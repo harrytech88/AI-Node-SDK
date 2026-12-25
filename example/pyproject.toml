@@ -4,17 +4,17 @@ build-backend = "hatchling.build"
 
 [project]
 name = "sample-dw"
-version = "2.0.0"
-description = "Sample Digital Worker package for dw-sdk"
+version = "2.0.1"
+description = "Sample Digital Worker package for ai-dw-sdk"
 requires-python = ">=3.11"
 license = { text = "MIT" }
-dependencies = ["dw-sdk"]
+dependencies = ["ai-dw-sdk"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "pytest-asyncio>=0.24"]
 
 [tool.uv.sources]
-dw-sdk = { workspace = true }
+ai-dw-sdk = { workspace = true }
 
 [tool.hatch.build.targets.wheel]
 packages = ["sample_dw"]

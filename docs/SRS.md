@@ -10,7 +10,7 @@
 
 ### 1.1 Purpose
 
-This SRS defines the functional and non-functional requirements for the Python Digital Worker AI Node SDK (`dw-sdk`) and its hosting AI Node Service runtime. It translates the agreed architecture into implementable and testable requirements for the 1.0 baseline.
+This SRS defines the functional and non-functional requirements for the Python Digital Worker AI Node SDK (`ai-dw-sdk`) and its hosting AI Node Service runtime. It translates the agreed architecture into implementable and testable requirements for the 1.0 baseline.
 
 ### 1.2 Product scope
 
@@ -41,7 +41,7 @@ The MVP does not implement a BPMN engine, Graph engine, SDK Graph Registry, Comp
 
 The solution is composed of:
 
-1. `dw-sdk` Python library.
+1. `ai-dw-sdk` Python library.
 2. AI Node Service application/runtime built on the SDK.
 3. DW package containing Nodes, Graphs, resources, and configuration.
 4. Integrations with Flowable, LangGraph, OpenAI-compatible LLM Gateway, MCP Platform, artifact storage, event ingress, and OpenTelemetry.
@@ -486,7 +486,7 @@ The MVP is accepted when all MUST requirements are implemented and tested, the e
 
 ## 10. Implementation deliverables
 
-1. Python package `dw-sdk` with typed public APIs and documentation.
+1. Python package `ai-dw-sdk` with typed public APIs and documentation.
 2. AI Node Service reference application with Graph dispatch, Flowable adapter and event ingress integration points.
 3. Persistence adapters/contracts for LangGraph checkpointing and durable execution/correlation coordination.
 4. OpenAI-compatible LLM adapter and Platform-authorized MCP integration.

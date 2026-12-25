@@ -140,7 +140,7 @@ def create(
     ),
     package_name: str | None = typer.Option(None, help="Python package name"),
     dw_id: str | None = typer.Option(None, help="DW package id"),
-    sdk_range: str = typer.Option(">=2.0,<3.0", help="dw-sdk version range"),
+    sdk_range: str = typer.Option(">=2.0,<3.0", help="ai-dw-sdk version range"),
     sdk_mode: str | None = typer.Option(
         None,
         "--sdk-mode",

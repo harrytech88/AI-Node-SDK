@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    name: Test and build dw-sdk
+    name: Test and build ai-dw-sdk
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -68,7 +68,7 @@ jobs:
             tools/dw-debugger/tests tools/create-dw/tests -q
 
       - name: Build sdist and wheel
-        run: uv build --package dw-sdk --out-dir dist
+        run: uv build --package ai-dw-sdk --out-dir dist
 
       - name: Validate package metadata
         run: uvx --from twine twine check dist/*
@@ -76,16 +76,16 @@ jobs:
       - name: Upload distributions
         uses: actions/upload-artifact@v4
         with:
-          name: dw-sdk-distributions
+          name: ai-dw-sdk-distributions
           path: dist/
 
   publish:
-    name: Publish dw-sdk to PyPI
+    name: Publish ai-dw-sdk to PyPI
     needs: build
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/p/dw-sdk
+      url: https://pypi.org/p/ai-dw-sdk
     permissions:
       id-token: write
       contents: read
@@ -93,7 +93,7 @@ jobs:
       - name: Download distributions
         uses: actions/download-artifact@v4
         with:
-          name: dw-sdk-distributions
+          name: ai-dw-sdk-distributions
           path: dist/
 
       - name: Publish to PyPI

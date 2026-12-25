@@ -12,7 +12,7 @@ description = "Digital Worker package"
 requires-python = ">=3.11"
 dependencies = [
 {% if sdk_mode == 'vendored' %}{% for dependency in sdk_dependencies %}  "{{ dependency }}",
-{% endfor %}{% else %}  "dw-sdk{{ sdk_range }}",
+{% endfor %}{% else %}  "ai-dw-sdk{{ sdk_range }}",
 {% endif %}]
 
 [dependency-groups]

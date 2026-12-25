@@ -4,7 +4,7 @@
 # Local development stack. Replace registry.example with your platform registry.
 services:
   ai-node-service:
-    image: registry.example/dw/dw-ai-node-service:2.0.0
+    image: registry.example/dw/dw-ai-node-service:2.0.1
     ports:
       - "8000:8000"
     environment:
@@ -42,11 +42,11 @@ services:
       retries: 20
 
   mock-llm:
-    image: registry.example/dw/dw-mock-llm:2.0.0
+    image: registry.example/dw/dw-mock-llm:2.0.1
     ports:
       - "8001:8001"
 
   mock-mcp:
-    image: registry.example/dw/dw-mock-mcp:2.0.0
+    image: registry.example/dw/dw-mock-mcp:2.0.1
     ports:
       - "8002:8002"

@@ -1,6 +1,6 @@
 # DW starter guide
 
-Minimal path for a team building a Digital Worker on `dw-sdk`.
+Minimal path for a team building a Digital Worker on `ai-dw-sdk` (import `dw_sdk`).
 
 > You can generate this structure with:
 >
@@ -15,7 +15,7 @@ Minimal path for a team building a Digital Worker on `dw-sdk`.
 > ```
 >
 > Vendored mode copies `dw_sdk` and `ai_node_service` into the project and removes
-> the `dw-sdk` dependency. It is a fixed snapshot: update it with
+> the `ai-dw-sdk` dependency. It is a fixed snapshot: update it with
 > `scripts/update-vendored-sdk.sh` and review the diff. See
 > `tools/create-dw/README.md` for templates, SDK modes and components.
 
@@ -39,7 +39,7 @@ def create_package() -> DWPackage:
     resolver.load_all()
     return DWPackage(
         package_id="my-dw",
-        version="2.0.0",
+        version="2.0.1",
         api_version="dw-sdk/v1",
         requires_sdk=">=2.0,<3.0",
         graphs={

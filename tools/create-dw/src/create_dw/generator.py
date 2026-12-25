@@ -302,7 +302,7 @@ class ProjectGenerator:
         return [
             self.options.target / "dw_sdk",
             self.options.target / "ai_node_service",
-            self.options.target / "THIRD_PARTY_LICENSES" / "dw-sdk-LICENSE",
+            self.options.target / "THIRD_PARTY_LICENSES" / "ai-dw-sdk-LICENSE",
         ]
 
     def write(self) -> list[Path]:
@@ -342,10 +342,10 @@ class ProjectGenerator:
                 if self.vendor.license_file is not None:
                     shutil.copy2(
                         self.vendor.license_file,
-                        licenses / "dw-sdk-LICENSE",
+                        licenses / "ai-dw-sdk-LICENSE",
                     )
                 else:
-                    (licenses / "dw-sdk-LICENSE").write_text(
+                    (licenses / "ai-dw-sdk-LICENSE").write_text(
                         "No LICENSE file was found in the vendored SDK source. "
                         "Check the upstream project before distributing this build.\n",
                         encoding="utf-8",

@@ -141,7 +141,7 @@ Every `DWPackage` declares:
 ```python
 DWPackage(
     package_id="my-dw",
-    version="2.0.0",
+    version="2.0.1",
     api_version="dw-sdk/v1",
     requires_sdk=">=2.0,<3.0",
     graphs={...},

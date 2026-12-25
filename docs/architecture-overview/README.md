@@ -11,7 +11,7 @@ server or network required.
 | View | Question it answers | Detailed source |
 |---|---|---|
 | System | How do Flowable, the service, Postgres, LangGraph and platform services fit together? | [`../TECHNICAL_ARCHITECTURE.md`](../TECHNICAL_ARCHITECTURE.md) |
-| SDK | What does `dw-sdk` own, and what does it deliberately not own? | [`../API_STABILITY.md`](../API_STABILITY.md), [`../api/reference.md`](../api/reference.md) |
+| SDK | What does `ai-dw-sdk` own, and what does it deliberately not own? | [`../API_STABILITY.md`](../API_STABILITY.md), [`../api/reference.md`](../api/reference.md) |
 | DW package | How should a team structure the Digital Worker they ship? | [`../guides/dw-starter.md`](../guides/dw-starter.md) |
 
 ## Static view

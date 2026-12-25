@@ -21,7 +21,7 @@ COPY tools/dw-debugger /app/tools/dw-debugger
 COPY tools/create-dw /app/tools/create-dw
 
 RUN pip install --no-cache-dir "uv==0.13.9" \
-    && uv sync --frozen --no-dev --package dw-sdk --package sample-dw \
+    && uv sync --frozen --no-dev --package ai-dw-sdk --package sample-dw \
     && rm -rf /app/tools/create-dw
 
 RUN useradd --create-home --uid 10001 dw \

@@ -91,7 +91,7 @@ class DWPackage:
             raise ValueError(
                 "This DW package requires SDK "
                 f"{self.requires_sdk}, but the installed SDK is {current_version}. "
-                "Install a compatible dw-sdk version or update the package metadata."
+                "Install a compatible ai-dw-sdk version or update the package metadata."
             )
 
     def validate(self) -> None:

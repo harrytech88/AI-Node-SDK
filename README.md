@@ -2,7 +2,7 @@
 
 End-to-end implementation of the design in [`docs/`](docs/):
 
-- **`dw-sdk`** — Node contract, per-execution `NodeContext`, capability resources,
+- **`ai-dw-sdk`** (`dw_sdk`) — Node contract, per-execution `NodeContext`, capability resources,
   unified configuration, error model, LLM/MCP/artifact adapters, LangGraph
   suspend/resume helpers, execution-store contracts, Flowable worker, OpenTelemetry
   and evaluation.
@@ -564,7 +564,7 @@ outbox with timeout and bounded retries. Delivery is at-least-once; use
   `NodeHooks` (before/after/error) through `GraphServices.node_hooks`.
 - The mock knowledge base uses deterministic hash-vector + lexical hybrid
   retrieval; it is still a demo, not a production embedding database.
-- Current release: `2.0.0`. SBOM and Trivy SARIF scans run in the supply-chain
+- Current release: `2.0.1`. SBOM and Trivy SARIF scans run in the supply-chain
   workflow; see `docs/RELEASE.md` for the release checklist.
 - Standalone tools support optional tokens: `DEBUGGER_API_TOKEN` for the debugger
   and `WORKSPACE_API_TOKEN` for the mock workspace UI/API.
@@ -651,9 +651,9 @@ For a new DW:
 uvx create-dw my-dw
 ```
 
-The scaffold lives in `tools/create-dw`, currently released as `2.0.0`
-(`create-dw-v2.0.0`). It creates an independent project that depends on published
-`dw-sdk`, with optional Docker, CI, tests, lint, pre-commit, VS Code, devcontainer
+The scaffold lives in `tools/create-dw`, currently released as `2.0.1`
+(`create-dw-v2.0.1`). It creates an independent project that depends on published
+`ai-dw-sdk`, with optional Docker, CI, tests, lint, pre-commit, VS Code, devcontainer
 and local SDK support. See `tools/create-dw/README.md`.
 
 For an unpublished or monorepo-fixed SDK, generate a self-contained project with
@@ -663,7 +663,7 @@ vendored SDK source:
 create-dw my-dw --sdk-mode vendored --sdk-path ../DW-AI-NODE-SDK
 ```
 
-Vendored mode removes the `dw-sdk` dependency, copies `dw_sdk` and
+Vendored mode removes the `ai-dw-sdk` dependency, copies `dw_sdk` and
 `ai_node_service`, and adds `VENDORED_SDK.md` plus
 `scripts/update-vendored-sdk.sh`. It is an explicit fixed-snapshot choice, not the
 default; update it manually and review the diff.
@@ -676,7 +676,7 @@ A DW declares its SDK compatibility:
 ```python
 DWPackage(
     package_id="my-dw",
-    version="2.0.0",
+    version="2.0.1",
     api_version="dw-sdk/v1",
     requires_sdk=">=2.0,<3.0",
     ...
@@ -699,7 +699,7 @@ def create_package() -> DWPackage:
     resolver.load_all()
     return DWPackage(
         package_id="my-dw",
-        version="2.0.0",
+        version="2.0.1",
         api_version="dw-sdk/v1",
         requires_sdk=">=2.0,<3.0",
         graphs={

@@ -4,7 +4,7 @@
 # Vendored DW SDK
 
 This project embeds a fixed copy of the Digital Worker AI Node SDK instead of
-depending on a published `dw-sdk` package.
+depending on a published `ai-dw-sdk` package.
 
 | Item | Value |
 |---|---|
@@ -13,17 +13,17 @@ depending on a published `dw-sdk` package.
 | SDK version | `{{ sdk_version }}` |
 | Vendored on | {{ vendored_date }} |
 | Vendored packages | `dw_sdk`, `ai_node_service` |
-| License | {% if sdk_license_found %}See `THIRD_PARTY_LICENSES/dw-sdk-LICENSE`{% else %}No upstream LICENSE file was found; verify before distribution{% endif %} |
+| License | {% if sdk_license_found %}See `THIRD_PARTY_LICENSES/ai-dw-sdk-LICENSE`{% else %}No upstream LICENSE file was found; verify before distribution{% endif %} |
 
 ## Why
 
-The project must be self-contained and must not resolve `dw-sdk` from a package
+The project must be self-contained and must not resolve `ai-dw-sdk` from a package
 registry. This is useful for monorepos, air-gapped environments and services that
 pin the SDK source exactly.
 
 ## Rules
 
-- Do not add `dw-sdk` to `[project].dependencies`.
+- Do not add `ai-dw-sdk` to `[project].dependencies`.
 - Import from the local `dw_sdk` and `ai_node_service` packages.
 - Keep the vendored files unchanged unless the project needs a deliberate patch.
   Record every patch here so it can be replayed on the next update.

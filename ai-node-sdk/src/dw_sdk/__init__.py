@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-__version__ = "2.0.0"
+__version__ = "2.0.1"
 
 from dw_sdk.agent import AgentLoopResult, ToolExecution, run_agent_loop
 from dw_sdk.artifacts.store import (

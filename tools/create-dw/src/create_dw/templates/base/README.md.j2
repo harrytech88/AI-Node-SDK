@@ -48,7 +48,7 @@ bash scripts/install-git-hooks.sh
 ## Vendored SDK
 
 This project embeds `dw_sdk` and `ai_node_service` source directly. It has no
-`dw-sdk` package dependency, so the build does not need access to a package
+`ai-dw-sdk` package dependency, so the build does not need access to a package
 registry.
 
 > **Warning:** the vendored copy is a fixed snapshot. It does not receive SDK
@@ -138,7 +138,7 @@ bash scripts/install-git-hooks.sh
 ## SDK nhúng trong project
 
 Project chứa trực tiếp source `dw_sdk` và `ai_node_service`. Không có dependency
-`dw-sdk`, nên build không cần truy cập package registry.
+`ai-dw-sdk`, nên build không cần truy cập package registry.
 
 > **Cảnh báo:** bản SDK nhúng là một snapshot cố định. Project sẽ không tự nhận
 > SDK fix qua `uv`. Hãy cập nhật có kiểm soát bằng script bên dưới và review diff.

@@ -2,13 +2,25 @@
 
 All notable changes to this repository are documented here.
 
-## [Unreleased]
+## [2.0.1] — 2026-12-25
 
 ### Added
 
 - GitHub Actions PyPI publishing workflows using Trusted Publishing:
-  `.github/workflows/publish-pypi.yml` for `dw-sdk` and
+  `.github/workflows/publish-pypi.yml` for `ai-dw-sdk` and
   `.github/workflows/publish-create-dw-pypi.yml` for `create-dw`.
+
+### Changed
+
+- Renamed the SDK PyPI distribution from `dw-sdk` (already taken) to
+  `ai-dw-sdk`; Python imports remain `dw_sdk` and `ai_node_service`.
+- `create-dw` 2.0.1 generates projects depending on `ai-dw-sdk>=2.0,<3.0` and
+  renames vendored license artifacts to `ai-dw-sdk-LICENSE`.
+
+### Upgrade notes
+
+- Existing `create-dw` 2.0.0 projects should change the `dw-sdk` dependency in
+  `pyproject.toml` to `ai-dw-sdk`, or regenerate with `create-dw` 2.0.1.
 
 ## [2.0.0] — 2026-12-24
 
@@ -169,3 +181,4 @@ First stable developer release.
 
 [0.2.0]: https://github.com/harrytech88/AI-Node-SDK/releases/tag/v0.2.0
 [2.0.0]: https://github.com/harrytech88/AI-Node-SDK/releases/tag/v2.0.0
+[2.0.1]: https://github.com/harrytech88/AI-Node-SDK/releases/tag/v2.0.1

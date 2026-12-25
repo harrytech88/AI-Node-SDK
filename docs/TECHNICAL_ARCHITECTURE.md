@@ -8,7 +8,7 @@
 
 ## 1. Purpose and scope
 
-This document defines the architecture for the Python Digital Worker AI Node SDK (`dw-sdk`) and the AI Node Service that hosts a DW package. It is the architecture baseline for the 1.0 SRS.
+This document defines the architecture for the Python Digital Worker AI Node SDK (`ai-dw-sdk`) and the AI Node Service that hosts a DW package. It is the architecture baseline for the 1.0 SRS.
 
 The solution uses:
 
@@ -596,7 +596,7 @@ Metrics include execution counts by outcome, Graph/Node duration, suspended-exec
 
 ### 18.1 Offline evaluation
 
-Support Node and Graph tests, golden datasets, sample-based tests, structured-output validation, AI-as-Judge, regression runs, and comparisons across prompt/model/resource versions. A Typer-based CLI may provide `dw-sdk eval run`.
+Support Node and Graph tests, golden datasets, sample-based tests, structured-output validation, AI-as-Judge, regression runs, and comparisons across prompt/model/resource versions. A Typer-based CLI may provide `ai-dw-sdk eval run`.
 
 ### 18.2 Production evaluation
 

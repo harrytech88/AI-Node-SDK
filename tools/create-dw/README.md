@@ -1,8 +1,8 @@
 # create-dw
 
-Scaffold an independent Digital Worker project for `dw-sdk`.
+Scaffold an independent Digital Worker project for `ai-dw-sdk`.
 
-Latest release tag: `create-dw-v2.0.0`. Changes are listed in
+Latest release tag: `create-dw-v2.0.1`. Changes are listed in
 [`CHANGELOG.md`](CHANGELOG.md). Releases are published to PyPI as `create-dw`
 through `.github/workflows/publish-create-dw-pypi.yml`.
 
@@ -11,7 +11,7 @@ uvx create-dw my-dw
 ```
 
 The generated project is a normal Python package that depends on the published
-`dw-sdk`. It does not copy the SDK source, sample DW or mock services.
+`ai-dw-sdk` distribution. It does not copy the SDK source, sample DW or mock services.
 
 ## Interactive wizard
 
@@ -118,9 +118,9 @@ bash scripts/install-git-hooks.sh
 
 | Mode | Behaviour | Use when |
 |---|---|---|
-| `package` | Adds `dw-sdk` as a dependency. | The SDK is published (recommended default). |
-| `local` | Keeps `dw-sdk` as a dependency but points `uv` at a local checkout through `.dw-local-sdk` and `scripts/use-local-sdk.sh`. | Developing the SDK and a DW together. |
-| `vendored` | Copies `dw_sdk` and `ai_node_service` into the project and removes the `dw-sdk` dependency. | The SDK is unpublished, private, or must be fixed inside a monorepo/air-gapped build. |
+| `package` | Adds `ai-dw-sdk` as a dependency. | The SDK is published (recommended default). |
+| `local` | Keeps `ai-dw-sdk` as a dependency but points `uv` at a local checkout through `.dw-local-sdk` and `scripts/use-local-sdk.sh`. | Developing the SDK and a DW together. |
+| `vendored` | Copies `dw_sdk` and `ai_node_service` into the project and removes the `ai-dw-sdk` dependency. | The SDK is unpublished, private, or must be fixed inside a monorepo/air-gapped build. |
 
 ### Vendored SDK mode
 
@@ -146,15 +146,15 @@ my-dw/
 ├── dw_sdk/                       # SDK source copy
 ├── ai_node_service/              # service runtime source copy
 ├── THIRD_PARTY_LICENSES/
-│   └── dw-sdk-LICENSE
+│   └── ai-dw-sdk-LICENSE
 ├── VENDORED_SDK.md               # source commit, version and update rules
 ├── scripts/update-vendored-sdk.sh
-└── tests/test_vendored_sdk.py    # asserts local imports and no dw-sdk dependency
+└── tests/test_vendored_sdk.py    # asserts local imports and no ai-dw-sdk dependency
 ```
 
 The generated `pyproject.toml`:
 
-- removes `dw-sdk`;
+- removes `ai-dw-sdk`;
 - copies the SDK's runtime dependency list;
 - includes `dw_sdk` and `ai_node_service` in the Hatch wheel packages;
 - ignores import-sort (`I001`) for the vendored trees so they remain close to
